@@ -1,0 +1,303 @@
+/* Workbook controls inherit the workspace palette, typography and buttons. */
+#importer {
+  --sheet-stroke: #dde6eb;
+  --sheet-wash: #f5faf9;
+}
+#importer[aria-busy] {
+  opacity: 0.72;
+  cursor: progress;
+}
+.sheet-source,
+.sheet-settings {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 0;
+}
+.sheet-source {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+}
+.sheet-settings {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  align-items: end;
+}
+.sheet-settings label,
+.sheet-settings label.check,
+label.sheet-paste {
+  min-width: 0;
+  margin: 0;
+}
+.sheet-settings label.check {
+  min-height: 39px;
+}
+.sheet-settings input:not([type='checkbox']),
+.sheet-settings select {
+  font-size: 13px;
+}
+#sheetDrop,
+.sheet-paste {
+  border-radius: 9px;
+  min-height: 86px;
+  padding: 12px 16px;
+}
+#sheetDrop {
+  gap: 15px;
+  border: 1px dashed #84b6ad;
+  background: var(--sheet-wash);
+}
+#sheetDrop.dragging {
+  border: 2px dashed var(--green);
+  background: #dbf5ef;
+}
+#sheetDrop button {
+  color: var(--green);
+}
+#sheetDrop span {
+  min-width: 0;
+}
+#sheetDrop b,
+#sheetDrop small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#sheetDrop b {
+  font-size: 13px;
+}
+.sheet-paste {
+  border: 1px solid var(--border);
+  color: var(--ink);
+  cursor: text;
+}
+.sheet-paste:focus-within {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px #63cabb44;
+}
+.sheet-paste textarea {
+  width: 100%;
+  display: block;
+  margin-top: 3px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  font-size: 13px;
+  line-height: 1.4;
+  font-family: inherit;
+  color: var(--ink);
+  padding: 0;
+}
+.sheet-paste textarea::placeholder {
+  color: var(--muted);
+}
+.sheet-help {
+  margin: 11px 20px 15px;
+  font-size: 12px;
+}
+.sheet-tools,
+.sheet-footer {
+  padding: 10px 20px;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+.sheet-tools b {
+  color: var(--ink);
+  font-size: 13px;
+}
+#sheetRange {
+  color: var(--green);
+}
+.sheet-tools button {
+  border-radius: 6px;
+  padding: 5px 10px;
+  min-height: 31px;
+  font-size: 12px;
+}
+.sheet-tools button svg {
+  height: 15px;
+  width: 15px;
+}
+.sheet-footer {
+  padding-block: 16px;
+}
+.sheet-scroll {
+  overflow: auto;
+  max-height: clamp(340px, 52vh, 630px);
+  border-top: 1px solid var(--sheet-stroke);
+  scroll-padding: 113px 0 0 58px;
+  scrollbar-color: #bacbd4 #f6f9fb;
+  overscroll-behavior: contain;
+}
+.sheet-scroll table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.sheet-scroll th,
+.sheet-scroll td {
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--sheet-stroke);
+  border-bottom: 1px solid var(--sheet-stroke);
+}
+.sheet-scroll th:first-child {
+  position: sticky;
+  left: 0;
+  width: 58px;
+  z-index: 1;
+  padding: 0 3px;
+  text-align: center;
+}
+.sheet-scroll thead th {
+  background: #f2f6f9;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 4px 7px 8px;
+  vertical-align: top;
+  box-shadow: inset 0 -1px var(--sheet-stroke);
+}
+.sheet-scroll thead th:first-child {
+  z-index: 3;
+  padding-top: 3px;
+}
+.sheet-scroll thead th:last-child {
+  padding-right: 7px;
+}
+.sheet-scroll thead th.mapped {
+  background: #eaf6f2;
+}
+.sheet-scroll thead .line {
+  gap: 5px;
+  height: 28px;
+}
+.sheet-scroll thead .line b {
+  color: var(--green);
+}
+.sheet-scroll thead .line span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.sheet-scroll th button {
+  width: 19px;
+  height: 22px;
+  min-height: 22px;
+}
+.sheet-scroll th button svg {
+  width: 13px;
+}
+.sheet-scroll th button:hover {
+  background: #fee9e9;
+  color: #9e3930;
+}
+.sheet-scroll thead select,
+.sheet-scroll thead input {
+  display: block;
+  width: 100%;
+  font-size: 12px;
+  padding: 4px 6px;
+  min-height: 29px;
+  height: 29px;
+  margin-top: 4px;
+  border-radius: 5px;
+}
+.sheet-scroll th small {
+  display: block;
+  line-height: 32px;
+  text-align: center;
+  font-size: 11px;
+}
+.sheet-curve {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sheet-scroll td input {
+  display: block;
+  border: 0;
+  padding: 6px 9px;
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+}
+.sheet-scroll td.ignored input {
+  color: var(--muted);
+  background: #eef2f650;
+}
+.sheet-scroll td input:focus {
+  background: #f1fdf9;
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+.sheet-scroll tr.invalid td,
+.sheet-scroll tr.invalid th {
+  background: #fff1ec;
+}
+#sheetResult {
+  padding: 13px 18px;
+  margin: 0 20px 14px;
+  font-size: 13px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+#sheetResult.sheet-errors {
+  color: #922d1f;
+  background: #fff2ed;
+  max-height: 195px;
+  overflow: auto;
+}
+#sheetResult.sheet-errors button {
+  margin-right: 6px;
+  font-size: 12px;
+}
+#sheetResult.sheet-valid {
+  background: #e8f7f1;
+  color: #03614f;
+}
+#sheetResult .line {
+  gap: 15px;
+  margin-top: 4px;
+}
+@media (max-width: 600px) {
+  .sheet-source,
+  .sheet-settings,
+  .sheet-tools,
+  .sheet-footer {
+    padding-inline: 12px;
+    gap: 9px;
+  }
+  .sheet-help,
+  #sheetResult {
+    margin-inline: 12px;
+  }
+  .sheet-tools small {
+    flex-basis: 100%;
+  }
+  #sheetDrop {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+}
+#batchBar {
+  margin: 14px 20px 0;
+  background: var(--sheet-wash);
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+#batchBar label {
+  margin: 0;
+  min-width: 0;
+}
+#batchBar small {
+  flex: 1 1 210px;
+}
+.sheet-scroll :disabled {
+  color: var(--muted);
+  cursor: default;
+}

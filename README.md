@@ -1,12 +1,19 @@
-# StrataField 1.0.1
+# StrataField 1.1.0
 
 A PHP and MySQL workspace for field production, well performance and reservoir screening. The interface is in English. Consulte [Inicio rápido](docs/inicio.md) para leer las instrucciones de instalación en español.
 
 [Release history](CHANGELOG.md) · [Branches, changes and releases](docs/version-control.md)
 
-## If version 1.0 stopped during the connection test
+## New in 1.1.0
 
-The original wizard required MySQL 8.0.19. Version 1.0.1 selects import syntax for your server. If you saw the old minimum-version error, the wizard stopped before creating tables. Apply the four-file installer patch inside the existing StrataField folder, keeping its directory structure. Replace only `src/setup.php`, `src/schema.sql`, `public/install.php` and `public/assets/setup.js`. Keep your private `config/` directory and database. Refresh `/install.php` and retry with the same settings. The second step displays the detected server. If you use containers, rebuild and redeploy the web image, retaining the existing secrets and MySQL volume.
+- Organize wells by country, region, basin, field and primary reservoir.
+- Edit and map Excel, CSV or pasted data in a browser spreadsheet. Preview inserts, updates and skips for production reports and measured-depth well logs.
+- Plot daily production, water cut, GOR, pressure and cumulative oil. View well log curves against depth and export the selected interval.
+- Change field, metric or individual units and inspect the equations in all seven engineering modules.
+
+[Upgrade an existing installation](docs/upgrade.md) · [Import spreadsheets](docs/import.md) · [Validation rules](docs/bulk.md) · [Units and equations](docs/units.md)
+
+**Existing sites** should back up files and MySQL, stop old instances, install the new code, then sign in as administrator and select **Upgrade database**. Keep `config/local.php`, secrets and your database. The upgrade archive overlays a working 1.0.1 installation. New sites and sites that stopped at the original connection test should use the full package and the installer below.
 
 The version check accepts MySQL 5.7.8+, including the [Percona Server 5.7.44-48](https://docs.percona.com/percona-server/5.7/release-notes/5.7.44-48.html) version format, and MariaDB 10.2.7+. Use a maintained database release for new deployments. MySQL versions before 8.0.16 [do not enforce CHECK constraints](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html). Enter and import field records through the application so its validation runs. The importer uses the [older VALUES syntax](https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html) on MySQL before 8.0.19 and on MariaDB.
 
@@ -42,12 +49,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES
 
 ## First field to first calculation
 
-1. In **Wells**, add a field and a well. Record the true vertical and measured depths, tubing, pressure, liquid productivity and fluid properties. The well status is maintained manually. Keep sample and operating assets in separate fields.
+1. In **Asset hierarchy**, add a field, its reservoir and a well. Record the true vertical and measured depths, tubing, pressure, liquid productivity and fluid properties. The well status is maintained manually. Keep sample and operating assets in separate fields.
 2. In **Production log**, record a daily report. Enter oil and water in surface barrels, gas in thousands of standard cubic feet and time on stream in hours. Enter wellhead pressure in **psia**. All timestamps use UTC. Use your agreed field accounting date for the day column.
-3. The CSV import template uses `well,day,oil,gas,water,hours,whp,notes`. Dates use YYYY-MM-DD, with one row per existing well and day. Use UTF-8, decimal points and no thousands separators. WHP and notes may be empty. Import up to 2,000 rows at a time. Duplicate or invalid rows roll back the batch. Correct an existing record using its pencil button. The activity log records before and after values.
+3. Choose **Import data** for Excel, CSV or pasted cells. Match source columns to Qo, Qg, Qw, GOR, Wcut, WHP, date, well, hours and notes. Validate and save each batch. Use the plot buttons above the table to explore the selected period. **Well logs** uses the same spreadsheet workflow for measured depth and named curves.
 4. **Overview** shows the last selected calendar day, its percentage change from the prior day, and daily history. Missing reports are excluded. A partial total can change with reporting coverage. The well table shows each well’s latest report through the selected end date. Check the report dates before comparing.
 5. Choose **Nodal analysis**, **Black-oil PVT**, **Vertical lift**, **Horizontal flow**, **Artificial lift**, **Decline forecast** or **Oil in place**. Start with the illustrative inputs or load an available well. Check every assumption. The well rate is scaled to 24 producing hours and produced GOR uses gross recorded gas divided by oil. Remove any recycled gas before modeling. Volumetrics requires reservoir-specific inputs.
-6. Run a calculation, inspect warnings and export the detailed series. Save a case, change one input, rerun and use **Compare results** to see differences. Saved cases retain a snapshot of numeric inputs, methods, warnings and output data. Use the case name to record the test date and interpretation.
+6. Choose a unit preset or individual units and review the displayed equation. Run a calculation, inspect warnings and export the detailed series. Save a case, change one input, rerun and use **Compare results** to see differences. Saved cases retain a snapshot of numeric inputs, methods, warnings and output data. Use the case name to record the test date and interpretation.
 7. **Paper library** supports topics, title fragments, author, publication and DOI searches. Bookmarks are private per account. See [Literature guide](docs/literature.md) for coverage, reading paths, supplementary DOI or RIS imports and the Crossref scripts. The bundled [CSV](data/papers.csv) holds metadata and links. [OnePetro](https://onepetro.org/pages/terms) controls access and permissions for full texts.
 
 ## Scope and access
@@ -58,9 +65,15 @@ Read [Engineering calculations and validation](docs/engineering.md) before using
 
 ## Tests
 
+Node.js 20+ is only needed for the JavaScript tests. Spreadsheet features use the bundled [SheetJS Community Edition 0.20.3](https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz) with the [Apache 2.0 license](public/assets/vendor/LICENSE-SheetJS.txt). The application loads it from your own web server.
+
 ```sh
 php tests/engineering.php
 php tests/database-version.php
+php tests/bulk.php
+node tests/sheets.js
+node tests/importer.js
+node tests/units.js
 python3 -B tools/test_catalog.py
 sh deploy/check.sh http://127.0.0.1:8080
 ```

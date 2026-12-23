@@ -1,0 +1,213 @@
+.assetPath,
+.assetGroups,
+.logFilters {
+  margin-bottom: var(--gap);
+}
+.assetPath,
+.assetGroup,
+.logFilters {
+  padding: 18px 22px;
+}
+.assetPath {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: linear-gradient(110deg, #103044, #115b5a);
+  color: white;
+}
+.assetPath div {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.assetPath small {
+  color: #bce1df;
+  display: block;
+  margin-bottom: 4px;
+}
+.assetPath strong {
+  font-size: 16px;
+}
+.assetPath .ic {
+  color: #62b3a3;
+}
+.assetGroup,
+.plotTools {
+  border-top: 1px solid var(--border);
+}
+.assetGroup > div + div:not(:empty) {
+  margin-top: 14px;
+}
+.wellChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px 4px 11px;
+  background: #f4f8fa;
+  border: 1px solid #e1e9ed;
+  border-radius: 8px;
+}
+.wellChip .link {
+  font-weight: 600;
+}
+.productionData select,
+.logFilters select {
+  max-width: 215px;
+  width: auto;
+}
+.plotTools {
+  background: #f8fafc;
+  padding: 12px 20px;
+  gap: 6px;
+}
+.plotTools strong {
+  margin-right: 8px;
+}
+.plotTools button {
+  font-size: 12px;
+  min-height: 31px;
+  padding: 4px 11px;
+}
+.plotTools button[aria-pressed='true'] {
+  background: #daf3ec;
+  color: #006854;
+  border-color: #89cbbb;
+}
+.legendBar {
+  font-size: 12px;
+  margin: 15px 22px;
+  gap: 18px;
+}
+.legendBar small,
+.logFilters small {
+  margin-left: auto;
+}
+.legendBar .dot {
+  margin-right: 4px;
+}
+#prodPlot {
+  padding-bottom: 10px;
+}
+.productionData .scroll,
+.samples .scroll {
+  max-height: 63vh;
+}
+.productionData th,
+.samples th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.productionData td,
+.productionData th {
+  padding: 11px 13px;
+}
+.productionData td:nth-child(n + 3):nth-child(-n + 9) {
+  text-align: right;
+}
+.productionData td:first-child,
+.productionData th:first-child,
+.samples td:first-child,
+.samples th:first-child {
+  position: sticky;
+  left: 0;
+  box-shadow: 1px 0 #e7edf2;
+}
+.productionData td:first-child,
+.samples td:first-child {
+  background: white;
+  font-weight: 600;
+}
+.productionData th:first-child,
+.samples th:first-child {
+  z-index: 2;
+}
+.logFilters,
+.logLayout {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.logFilters .line {
+  align-items: flex-end;
+}
+.logFilters label,
+.track label,
+.logFilters input,
+.logFilters select {
+  margin-bottom: 0;
+  margin-top: 0;
+}
+.logFilters input {
+  max-width: 120px;
+}
+.logFilters .link {
+  min-height: 38px;
+}
+.logLayout {
+  display: grid;
+  grid-template-columns: minmax(265px, 31%) minmax(0, 1fr);
+  align-items: start;
+}
+.track select,
+.track label {
+  width: 100%;
+  min-width: 0;
+}
+.track svg {
+  width: 100%;
+  display: block;
+}
+.track text {
+  font-size: 11px;
+  fill: #5c6f82;
+}
+.track small {
+  display: block;
+  margin: 0 18px 14px;
+  text-align: center;
+}
+.blankLog {
+  padding: 55px 20px;
+  text-align: center;
+}
+.blankLog > .ic {
+  width: 45px;
+  height: 45px;
+  margin-bottom: 14px;
+  color: var(--green);
+}
+.blankLog p {
+  max-width: 430px;
+  margin: 12px auto 20px;
+}
+@media (max-width: 830px) {
+  .logLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .track svg {
+    max-height: 390px;
+  }
+  .assetPath {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .assetPath .ic {
+    display: none;
+  }
+  .productionData .cap,
+  .logFilters,
+  .plotTools {
+    padding: 14px;
+  }
+  .logFilters select,
+  .productionData select {
+    max-width: 100%;
+  }
+  .logFilters small,
+  .legendBar small {
+    margin-left: 0;
+  }
+}

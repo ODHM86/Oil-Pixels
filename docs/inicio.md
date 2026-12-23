@@ -2,9 +2,11 @@
 
 La aplicación se instala desde el navegador y usa PHP, MySQL, CSS y JavaScript. La interfaz y los nombres de los controles están en inglés.
 
-## Si el asistente solicitó MySQL 8.0.19
+## Actualizar a la versión 1.1.0
 
-La versión 1.0.1 admite MySQL desde 5.7.8, incluida la cadena de versión 5.7.44-48 de Percona, y MariaDB desde 10.2.7. Descomprime el parche dentro de la carpeta de StrataField, junto a `src/` y `public/`. Reemplaza solo los cuatro archivos del parche. Conserva la carpeta `config/`, la clave y la base de datos. Recarga `/install.php` y repite la conexión. Si usas MySQL 5.7, registra los datos mediante la aplicación para que se validen antes de guardarse.
+StrataField admite MySQL desde 5.7.8, incluida la cadena de versión 5.7.44-48 de Percona, y MariaDB desde 10.2.7. Si el asistente anterior se detuvo al comprobar la versión y la base de datos está vacía, usa el paquete completo y vuelve a abrir `/install.php`.
+
+Para actualizar una instalación activa de 1.0.1, detén la escritura de datos y guarda una copia de seguridad de MySQL, los archivos y la configuración. Descomprime `StrataField-1.1.0-upgrade.zip` dentro de la carpeta existente que contiene `public/` y `src/`. Fusiona las carpetas, reemplaza los archivos incluidos y conserva `config/local.php`, el catálogo y los secretos. El usuario de MySQL necesita permisos `CREATE` y `REFERENCES` durante la migración. Inicia sesión como administrador en la página habitual y pulsa **Upgrade database**. Comprueba los pozos, las fechas y los totales antes de reabrir el acceso. Consulta la [guía de actualización](upgrade.md).
 
 ## Instalación local con Docker Compose
 
@@ -22,10 +24,12 @@ Para instalar en un servidor PHP existente, consulta [README](../README.md). Con
 
 ## Uso inicial
 
-1. En **Wells**, registra el campo y los pozos. Usa pies para profundidades, pulgadas para diámetros y psia para presiones absolutas.
-2. En **Production log**, guarda los volúmenes diarios o descarga la plantilla de **Import CSV**. El gas se registra en miles de pies cúbicos estándar. Si se repite un pozo y fecha, el sistema rechaza el lote completo. Corrige un registro existente con el lápiz.
-3. En **Overview**, revisa la fecha, la cobertura y los totales. Un día sin reporte queda en blanco. El estado de cada pozo se actualiza manualmente.
-4. En **Nodal analysis**, selecciona un pozo. Revisa los supuestos, las horas de operación y el gas de levantamiento reciclado. Ejecuta **Run calculation** y guarda el escenario con **Save case**. Cambia la presión en cabeza, vuelve a calcular y compara los resultados.
-5. En **Paper library**, busca por DOI, título o autor. El filtro **PVT correlations** muestra 138 candidatos. **PVT & fluids** agrega 1.632 registros. La cobertura es parcial. El acceso al texto completo depende del editor.
+1. En **Asset hierarchy**, registra país, región, cuenca, campo y yacimiento. Crea pozos o asigna su yacimiento principal con el lápiz. Los datos anteriores sin clasificación aparecen como **Unassigned**.
+2. En **Production log**, pulsa **Import data** para cargar Excel o CSV o pegar celdas. Asigna cada columna y su unidad, selecciona cómo tratar duplicados y usa **Validate & preview** antes de guardar. Una hoja puede tener hasta 50.000 filas. Cada lote se guarda por separado, con un máximo de 5.000 filas y 50.000 mediciones de curvas. Los botones de la tabla permiten graficar caudales, GOR, corte de agua, presión y petróleo acumulado.
+3. En **Well logs**, selecciona el pozo, pulsa **Import logs** y asigna profundidad medida, curvas y unidades. Usa el mismo nombre de registro para corregir profundidades existentes. Consulta la [guía de importación](import.md).
+4. En cada módulo de ingeniería, elige **Field**, **Metric** o **Customize units**. Consulta la ecuación y abre **Equation notes and sources** para revisar las variables y limitaciones.
+5. En **Overview**, revisa la fecha, la cobertura y los totales. Un día sin reporte queda en blanco. El estado de cada pozo se actualiza manualmente.
+6. En **Nodal analysis**, selecciona un pozo. Revisa los supuestos, las horas de operación y el gas de levantamiento reciclado. Ejecuta **Run calculation** y guarda el escenario con **Save case**. Cambia la presión en cabeza, vuelve a calcular y compara los resultados.
+7. En **Paper library**, busca por DOI, título o autor. El filtro **PVT correlations** muestra 138 candidatos. **PVT & fluids** agrega 1.632 registros. La cobertura es parcial. El acceso al texto completo depende del editor.
 
 Los modelos sirven para evaluación preliminar. Antes de tomar decisiones operativas, contrasta los resultados con ensayos de pozo, datos PVT de laboratorio, límites de presión y curvas del fabricante. Consulta [métodos y limitaciones](engineering.md).

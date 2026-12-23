@@ -4,6 +4,8 @@ Choose Compose for a single host or Kubernetes for a cluster. Both use PHP 8.4 w
 
 Run the commands from the unpacked project root. The examples use a POSIX shell, OpenSSL and curl. Save the project in a private location. The generated files contain secrets and belong outside source control, web roots and support bundles.
 
+For existing installations follow the [1.1.0 upgrade procedure](upgrade.md) before restoring traffic. Keep the database volume and secrets. For large imports allow JSON request bodies of up to 16,000,000 bytes through the reverse proxy or ingress.
+
 ## Docker Compose
 
 Install Docker with Compose v2 and start its engine. On a new installation run
@@ -35,12 +37,12 @@ You need a configured kubectl context, permission to deploy in a dedicated names
 Replace the example registry with your own and choose a new tag for every release. Build for the architecture of the cluster. For example, on an ARM laptop deploying to x86 nodes, use `docker buildx build --platform linux/amd64 --push -t "$IMAGE" .` in place of the two Docker commands below.
 
 ```sh
-IMAGE=registry.example.com/engineering/stratafield:1.0.1
+IMAGE=registry.example.com/engineering/stratafield:1.1.0
 docker build -t "$IMAGE" .
 docker push "$IMAGE"
 ```
 
-In `deploy/kubernetes/kustomization.yaml`, set `newName` to the repository (for example `registry.example.com/engineering/stratafield`) and `newTag` to the matching tag (for example `"1.0.1"`). If the registry needs authentication, configure an image pull secret in the target namespace and reference it under `spec.template.spec.imagePullSecrets` in the Deployment. For a local cluster with a preloaded `localhost/stratafield:local` image, the supplied image settings can be used unchanged.
+In `deploy/kubernetes/kustomization.yaml`, set `newName` to the repository (for example `registry.example.com/engineering/stratafield`) and `newTag` to the matching tag (for example `"1.1.0"`). If the registry needs authentication, configure an image pull secret in the target namespace and reference it under `spec.template.spec.imagePullSecrets` in the Deployment. For a local cluster with a preloaded `localhost/stratafield:local` image, the supplied image settings can be used unchanged.
 
 ### 2. Provision a fresh namespace
 

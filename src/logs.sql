@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS sf_well_logs (
+ well_id INT UNSIGNED NOT NULL,
+ log_name VARCHAR(90) COLLATE utf8mb4_bin NOT NULL,
+ curve_units JSON NOT NULL,
+ version INT UNSIGNED NOT NULL DEFAULT 1,
+ PRIMARY KEY(well_id,log_name),
+ FOREIGN KEY(well_id) REFERENCES sf_wells(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS sf_log_samples (
+ well_id INT UNSIGNED NOT NULL,
+ log_name VARCHAR(90) COLLATE utf8mb4_bin NOT NULL,
+ depth DECIMAL(10,3) NOT NULL,
+ readings JSON NOT NULL,
+ updated_by INT UNSIGNED NOT NULL,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ version INT UNSIGNED NOT NULL DEFAULT 1,
+ PRIMARY KEY(well_id,log_name,depth),
+ FOREIGN KEY(well_id,log_name) REFERENCES sf_well_logs(well_id,log_name),
+ FOREIGN KEY(updated_by) REFERENCES sf_users(id),
+ CHECK(depth BETWEEN 0 AND 1000000)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

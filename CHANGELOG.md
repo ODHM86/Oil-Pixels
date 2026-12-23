@@ -2,9 +2,18 @@
 
 The first two tags reproduce the previously delivered ZIP files. They record the source at each release, including the bundled bibliography. They contain no site configuration or database records.
 
+## v1.1.0
+
+- Added a browser upgrade for existing databases and extended fresh setup for the six-level asset hierarchy and well log storage.
+- Added an editable spreadsheet with Excel, CSV and paste support, column and unit mapping, validation, duplicate policies, audited updates and a check for changes since preview.
+- Added reservoir filters, production plots, GOR and water cut, measured-depth curve tracks, and Excel and CSV exports.
+- Added unit presets, custom unit choices, and equations with notes and references across the seven engineering modules.
+
+See the [upgrade instructions](docs/upgrade.md), [spreadsheet guide](docs/import.md) and [verification record](docs/verification.md).
+
 ## v1.0.1
 
-Use this version for the corrected database installer.
+This release corrected the original database installer.
 
 - Added support for MySQL 5.7 and MariaDB, including recognition of Percona version strings.
 - Updated citation imports and database schema compatibility.

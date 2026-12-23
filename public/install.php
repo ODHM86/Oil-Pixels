@@ -14,7 +14,7 @@ $hasKey=strlen(setupKey())>=16;
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up StrataField</title><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="assets/main.css">
-<script src="assets/setup.js?v=1.0.1" defer></script></head><body class="auth">
+<script src="assets/setup.js?v=1.1.0" defer></script></head><body class="auth">
 <main class="authbox wizard">
 <div class="brand"><img src="assets/mark.svg" alt="">StrataField</div>
 <div class="steps"><b>01 &nbsp; Database</b><b>02 &nbsp; Workspace</b><b>03 &nbsp; Ready</b></div>

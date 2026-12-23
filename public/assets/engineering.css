@@ -1,0 +1,108 @@
+.eng-display {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+.eng-units {
+  padding: 11px 0;
+  border-block: 1px solid var(--border);
+  font-size: 13px;
+}
+.eng-units summary,
+.equation summary {
+  width: fit-content;
+  color: var(--green);
+  font-size: 12px;
+  padding: 8px 0 0;
+}
+.eng-units select {
+  min-height: 34px;
+  padding: 6px 5px;
+  font-size: 13px;
+}
+.eng-units p {
+  font-size: 12px;
+  margin: 12px 0 2px;
+}
+.controls #calc label span {
+  color: var(--green);
+  white-space: nowrap;
+}
+.equation {
+  padding: 15px 20px;
+  background: linear-gradient(108deg, #f4fbfa 0%, white 80%);
+}
+.equation h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+}
+.equation h2 span {
+  border-radius: 6px;
+  min-width: 26px;
+  text-align: center;
+  background: #d9f2ed;
+  font:
+    italic 600 16px/26px Georgia,
+    serif;
+  color: #006652;
+}
+.equation .math {
+  margin: 10px 0 6px;
+  font:
+    18px/1.55 'Cambria Math',
+    'STIX Two Math',
+    Georgia,
+    serif;
+  color: #103d43;
+  overflow-wrap: anywhere;
+}
+.equation .math sub,
+.equation .math sup {
+  font-size: 70%;
+  line-height: 0;
+}
+.equation p {
+  color: #4d6277;
+  font-size: 13px;
+  margin: 8px 0;
+}
+.equation .basis {
+  margin: 0;
+  font-size: 12px;
+}
+.equation details[open] summary {
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--border);
+}
+.eq-links {
+  display: flex;
+  gap: 6px 18px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.eq-links a {
+  color: #006d5a;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  text-underline-offset: 3px;
+}
+.eq-links .ic {
+  width: 13px;
+  height: 13px;
+}
+.eng-display .metrics b {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .equation {
+    padding: 13px;
+  }
+  .equation .math {
+    font-size: 17px;
+  }
+}

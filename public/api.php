@@ -3,6 +3,8 @@ declare(strict_types=1);
 require __DIR__.'/../src/base.php';
 require __DIR__.'/../src/operations.php';
 require __DIR__.'/../src/Engineering.php';
+require __DIR__.'/../src/Assets.php';
+require __DIR__.'/../src/Bulk.php';
 secureHeaders();
 protect(function() {
     global $db,$user;
@@ -27,9 +29,17 @@ protect(function() {
     }
     $user=one('SELECT u.id,u.email,u.name,u.role,s.csrf FROM sf_sessions s JOIN sf_users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>NOW() AND u.enabled=1',[$sid]);
     if (!$user) fail('Sign in to continue.',401);
-    if ($action==='init') reply(['user'=>$user,'schema'=>Engineering::schema()]);
+    if ($action==='init') reply(['user'=>$user,'schema'=>Engineering::schema(),'upgrade'=>!currentSchema()]);
     if (!hash_equals($user['csrf'],$_SERVER['HTTP_X_CSRF']??'')) fail('Refresh this page to renew your session.',403);
+    if ($action==='upgrade') {
+        if ($user['role']!=='admin') fail('Administrator access required.',403);
+        upgradeWorkspace();
+        reply(['ok'=>true]);
+    }
+    if ($action!=='logout' && !currentSchema()) fail('Sign in as an administrator to upgrade to StrataField 1.1.0.',409);
     switch ($action) {
+        case 'wellLogs': reply(wellLogs($d));
+        case 'logSamples': reply(logSamples($d));
         case 'logout': query('DELETE FROM sf_sessions WHERE id=?',[$sid]); cookieSession('');reply(['ok'=>true]);
         case 'dashboard': reply(dashboard($d));
         case 'production': reply(production($d));
@@ -61,6 +71,8 @@ protect(function() {
             reply(['ok'=>true]);
     }
     if ($user['role']==='viewer') fail('Read-only account.',403);
+    if ($action==='bulkPreview') reply(bulkPreview($d));
+    if ($action==='bulkCommit') reply(bulkCommit($d));
     $db->beginTransaction();
     switch ($action) {
         case 'addUser':
@@ -77,12 +89,8 @@ protect(function() {
                 audit('Account access','User '.$id.(!empty($d['enabled'])?' enabled':' disabled'));
             }
             break;
-        case 'field':
-            $name=clean($d['name'],'field name');
-            query("INSERT INTO sf_fields(name,basin) VALUES(?,?)",[$name,clean($d['basin'],'basin',90,true)]);
-            $id=(int)$db->lastInsertId();
-            audit('Added field',$name);
-            break;
+        case 'field': $id=saveField($d);break;
+        case 'reservoir': addReservoir($d);break;
         case 'well': saveWell($d);break;
         case 'record': writeProduction($d);break;
         case 'import':

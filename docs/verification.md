@@ -1,5 +1,23 @@
 # Verification record
 
+## StrataField 1.1.0
+
+The release checks used disposable loopback databases and synthetic data on 23 December 2026. No field records or database credentials are packaged.
+
+| Scope | Result |
+| --- | --- |
+| Server | Fresh install and 1.0.1 upgrade passed with PHP 8.4.23 on MySQL 5.7.24 and 8.4.0. Checked 90 daily totals before and after upgrade. Checked the Percona 5.7.44-48 version string only. |
+| Database and engineering | 18 version checks, 60 bulk validation and SQL checks, 1,148 engineering checks and all seven unit conversion suites passed. |
+| Access and data | 163 HTTP checks passed on 8.4, including access restrictions on schema updates, reservoir filtering and stale edits. The earlier 140-check suite passed on both database versions. |
+| Scale | Inserted and updated 5,000 daily reports and 50,000 curve values per batch. Checked stale previews, cross-field rejection, sparse changes, log unit consistency and interval reads. |
+| Browser | Headless Firefox displayed the hierarchy, production charts, editable spreadsheet, all seven equation panels and both unit presets. Imported an XLSX with formatted dates and percentages, simulated a clipboard paste, loaded XLS and CSV logs, exported workbooks, changed depth units and reviewed 5,001 log samples across two saves. Checked production and logs at phone width. |
+| Files | The SheetJS CE 0.20.3 browser bundle comes from the [upstream archive](https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz). Its SHA-256 is `cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41`. |
+| Limitations | No live Percona, MariaDB, Docker or Kubernetes deployment was exercised in this release. Application tests do not establish field calibration or performance on a production database. |
+
+See [Upgrade instructions](upgrade.md), [Spreadsheet import](import.md) and [validation checks](bulk.md).
+
+## StrataField 1.0 baseline
+
 Tests ran against isolated data on 22 December 2026 using PHP 8.4.23, MySQL 8.4.0 and headless Chromium. The checks used a separate local MySQL instance and the PHP development server. No production records or real credentials are included.
 
 | Scope | Outcome |

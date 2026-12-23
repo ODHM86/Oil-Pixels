@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 function saveWell(array $d): void {
+    global $db;
     $name=clean($d['name']??null,'well name');
     $values=[
         'name'=>$name,
@@ -21,6 +22,12 @@ function saveWell(array $d): void {
     } else {
         if (!one('SELECT id FROM sf_fields WHERE id=?',[$d['field_id']??0])) throw new InvalidArgumentException('Select a field first.');
         query('INSERT INTO sf_wells(field_id,name,status,lift,tvd,md,tubing_id,api,gas_sg,temp_f,pr,pi,rsb) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[$d['field_id'],...array_values($values)]);
+    }
+    $wellId=$before['id']??(int)$db->lastInsertId();
+    if (!$before || array_key_exists('reservoir',$d)) {
+        if ($before) $before['reservoir']=one('SELECT r.name FROM sf_well_reservoirs a JOIN sf_reservoirs r ON r.id=a.reservoir_id WHERE a.well_id=?',[$wellId])['name']??null;
+        $values['reservoir']=assetName($d['reservoir']??'');
+        assignReservoir($before['field_id']??(int)$d['field_id'],$wellId,$values['reservoir']);
     }
     audit($before?'Updated well':'Added well',$name,['before'=>$before,'after'=>$values]);
 }
@@ -47,30 +54,45 @@ function writeProduction(array $d): void {
     audit($before?'Corrected production':'Recorded production',"{$w['field']} / {$w['name']} · $day",['before'=>$before,'after'=>['day'=>$day,'well_id'=>$w['id']]+$values]);
 }
 function dashboard(array $d): array {
-    $fields=allRows("SELECT * FROM sf_fields ORDER BY demo,name");
+    $fields=allRows("SELECT f.id,f.name,f.demo,b.name basin,r.name region,c.name country,a.version
+        FROM sf_fields f JOIN sf_field_basins a ON a.field_id=f.id JOIN sf_basins b ON b.id=a.basin_id
+        JOIN sf_regions r ON r.id=b.region_id JOIN sf_countries c ON c.id=r.country_id ORDER BY f.demo,f.name");
     $field=(int)($d['field']??0)?:($fields[0]['id']??0);
     $last=one("SELECT MAX(p.day) AS day FROM sf_production p JOIN sf_wells w ON w.id=p.well_id WHERE w.field_id=?",[$field])['day'];
     $end=ymd(($d['end']??'')?:($last?:date('Y-m-d')));
-    $days=(int)num($d['days']??30,'Days',1,366);
+    $days=(int)num($d['days']??30,'Days',1,20000);
     $start=date('Y-m-d',strtotime("$end -".($days-1)." days"));
-    $wells=allRows("SELECT w.*,p.day,p.oil,p.gas,p.water,p.hours,p.whp FROM sf_wells w LEFT JOIN sf_production p
+    if ($start<'1900-01-01') {
+        $start='1900-01-01';
+        $days=1+(int)((strtotime($end)-strtotime($start))/86400);
+    }
+    $reservoirs=allRows("SELECT id,name FROM sf_reservoirs WHERE field_id=? ORDER BY name",[$field]);
+    $wells=allRows("SELECT w.*,r.name reservoir,r.id reservoir_id,p.day,p.oil,p.gas,p.water,p.hours,p.whp FROM sf_wells w
+        LEFT JOIN sf_well_reservoirs a ON a.well_id=w.id LEFT JOIN sf_reservoirs r ON r.id=a.reservoir_id AND r.field_id=w.field_id
+        LEFT JOIN sf_production p
         ON p.well_id=w.id AND p.day=(SELECT MAX(z.day) FROM sf_production z WHERE z.well_id=w.id AND z.day<=?)
         WHERE w.field_id=? ORDER BY w.name",[$end,$field]);
     $series=allRows("SELECT p.day,SUM(p.oil) oil,SUM(p.gas) gas,SUM(p.water) water,COUNT(*) reports
         FROM sf_production p JOIN sf_wells w ON w.id=p.well_id WHERE w.field_id=? AND p.day BETWEEN ? AND ? GROUP BY p.day ORDER BY p.day",[$field,$start,$end]);
     $cases=allRows("SELECT c.id,c.name,c.mode,c.well_id,c.created_at,u.name AS author,w.name well,f.name field FROM sf_cases c
         JOIN sf_users u ON u.id=c.created_by LEFT JOIN sf_wells w ON w.id=c.well_id LEFT JOIN sf_fields f ON f.id=w.field_id ORDER BY c.id DESC");
-    return compact('fields','field','wells','series','cases','start','end','days','last');
+    return compact('reservoirs','fields','field','wells','series','cases','start','end','days','last');
 }
 function production(array $d): array {
     $args=[(int)$d['field'],ymd($d['start']),ymd($d['end'])];
     $where=" FROM sf_production p JOIN sf_wells w ON w.id=p.well_id WHERE w.field_id=? AND p.day BETWEEN ? AND ?";
     if(!empty($d['well'])) { $where.=' AND p.well_id=?'; $args[]=(int)$d['well']; }
+    if (!empty($d['reservoir'])) {
+        $where.=' AND EXISTS (SELECT 1 FROM sf_well_reservoirs a WHERE a.well_id=w.id AND a.reservoir_id=?)';
+        $args[]=(int)$d['reservoir'];
+    }
     $total=one("SELECT COUNT(*) AS n, SUM(oil) oil, SUM(gas) gas, SUM(water) water $where",$args);
     $offset=max(0,(int)($d['offset']??0));
     $limit=!empty($d['export'])?1000:50;
     $rows=allRows("SELECT p.*, w.name well $where ORDER BY day DESC, w.name LIMIT $limit OFFSET $offset",$args);
-    return compact('rows','total');
+    $series=!empty($d['export'])?[]:allRows("SELECT p.day,SUM(p.oil) oil,SUM(p.gas) gas,SUM(p.water) water,AVG(p.whp) whp
+        $where GROUP BY p.day ORDER BY p.day",$args);
+    return compact('rows','total','series');
 }
 function papers(array $d): array {
     global $user;

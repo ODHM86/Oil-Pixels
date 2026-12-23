@@ -20,6 +20,8 @@
 /backups/
 *.sql
 !/src/schema.sql
+!/src/assets.sql
+!/src/logs.sql
 *.sql.gz
 *.dump
 *.sqlite*

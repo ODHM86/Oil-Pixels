@@ -4,6 +4,8 @@ Use these deterministic estimates to screen cases, identify missing data and pla
 
 ## Input conventions
 
+The table lists native calculation units. Use the [display unit controls](units.md) to convert inputs and results in the browser.
+
 | Quantity | Basis |
 | --- | --- |
 | Pressure | Absolute psia. Convert a gauge reading using local atmospheric pressure. A pressure difference is in psi. |

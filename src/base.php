@@ -28,8 +28,8 @@ function fail(string $error, int $status=422): never { reply(['error'=>$error], 
 function requestData(): array {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_X_STRATAFIELD'] ?? '') !== '1'
         || !str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')) fail('JSON request required.',405);
-    $body=file_get_contents('php://input',false,null,0,4000001);
-    if (strlen($body)>4000000) fail('Split the file into smaller batches.',413);
+    $body=file_get_contents('php://input',false,null,0,16000001);
+    if (strlen($body)>16000000) fail('Split the file into smaller batches.',413);
     $data=json_decode($body,true,32);
     if (!is_array($data)) fail('Invalid JSON.',400);
     return $data;

@@ -28,6 +28,8 @@ const addDay = (s, n) => new Date(Date.parse(s) + 864e5 * n).toISOString().slice
 const cut = (r) => (+r.oil + +r.water > 0 ? (100 * r.water) / (+r.oil + +r.water) : null);
 const obj = (f) => Object.fromEntries(new FormData(f));
 const paths = {
+  assets: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
+  logs: 'M3 3h18v18H3zM8 3v18m6-18-3 5 6 4-5 4 4 5M3 8h5M3 13h5M3 18h5',
   overview: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   wells: 'M4 21h16M6 21l5-18h2l5 18M7 15h10M8 9h8M8 15l8 5M16 15l-8 5M8 5h8',
   production: 'M3 20h18M6 16V9m6 7V4m6 12v-5',
@@ -153,6 +155,8 @@ function login() {
   user = null;
   panel.close();
   document.body.className = 'auth';
+  db = null;
+  ++requestId;
   root.innerHTML = `<main class="authbox">${brand}<h1>Sign in</h1><p>Open your field operations workspace.</p>
     <form>${input('email', 'Email', '', 'email', 'required autocomplete="email"')}${input('password', 'Password', '', 'password', 'required autocomplete="current-password"')}
     <p id="issue" role="alert" hidden></p><button class="primary wide">Sign in</button></form></main>`;
@@ -165,6 +169,9 @@ function login() {
 async function start() {
   const init = await api('init');
   ({ user, schema } = init);
+  db = null;
+  if (init.upgrade) return showUpgrade();
+  resetWorkspace();
   document.body.className = '';
   page = 'overview';
   period = { field: 0, days: 30, end: '' };
@@ -196,6 +203,10 @@ async function refresh() {
   await render();
 }
 const titles = {
+  assets: 'Asset hierarchy',
+  logs: 'Well logs',
+  importProduction: 'Import production',
+  importLogs: 'Import well logs',
   overview: 'Field overview',
   wells: 'Well directory',
   production: 'Production log',
@@ -206,11 +217,13 @@ const titles = {
 };
 const title = (p) => schema[p]?.label || titles[p];
 const navGroups = () => [
-  ['Operations', ['overview', 'wells', 'production']],
+  ['Operations', ['overview', 'assets', 'wells', 'production', 'logs']],
   ['Engineering', ['pvt', 'nodal', 'vlp', 'horizontal', 'lift', 'decline', 'volumetrics', 'cases']],
   ['Workspace', ['papers', 'audit', ...(user.role === 'admin' ? ['users'] : [])]],
 ];
 function navigate(k) {
+  if (!discardImport()) return;
+  reservoirFilter = '';
   page = k;
   offset = 0;
   wellFilter = '';
@@ -222,12 +235,13 @@ function navigate(k) {
 }
 function shell() {
   document.body.classList.remove('opened');
-  const group = navGroups().find((g) => g[1].includes(page))[0];
+  const parent = { importProduction: 'production', importLogs: 'logs' }[page] || page;
+  const group = navGroups().find((g) => g[1].includes(parent))[0];
   document.title = title(page) + ' · StrataField';
   root.innerHTML = `<aside>${brand}<nav>${navGroups()
     .map(
       ([name, keys]) =>
-        `<div class="navtitle">${name}</div>${keys.map((k) => button('nav', k === 'overview' ? 'Overview' : k === 'wells' ? 'Wells' : title(k), k, page === k ? 'active' : '', k)).join('')}`,
+        `<div class="navtitle">${name}</div>${keys.map((k) => button('nav', k === 'overview' ? 'Overview' : k === 'wells' ? 'Wells' : title(k), k, parent === k ? 'active' : '', k)).join('')}`,
     )
     .join('')}</nav>
     <div class="account"><button data-act="profile"><span class="avatar">${esc(
@@ -246,10 +260,15 @@ function shell() {
     <div class="grow"></div><button data-act="search" class="finder">${icon('search')}<span>Find a well or tool</span><kbd>⌘ K</kbd></button>
     ${tool('guide', 'Help and units', 'help')}</header><main id="content" data-group="${group}"></main></div>`;
   $('#field').onchange = guard(async (e) => {
+    if (!discardImport()) {
+      e.target.value = db.field;
+      return;
+    }
     if (e.target.value === 'new') {
       e.target.value = db.field;
       return fieldForm();
     }
+    resetWorkspace();
     period.field = +e.target.value;
     period.end = '';
     activeWell = '';
@@ -276,7 +295,7 @@ async function render() {
   const turn = ++requestId;
   shell();
   const content = $('#content');
-  if (!field() && ['overview', 'wells', 'production'].includes(page)) {
+  if (!field() && ['overview', 'assets', 'wells', 'production', 'logs'].includes(page)) {
     content.innerHTML =
       heading(addBtn()) +
       empty(
@@ -286,7 +305,12 @@ async function render() {
     return;
   }
   if (page === 'overview') overview();
-  else if (page === 'wells') directory();
+  else if (page === 'assets') assetPage();
+  else if (page === 'logs') await wellLogsPage(turn);
+  else if (page === 'importProduction' || page === 'importLogs') {
+    if (canWrite() && db.wells.length) return openImport(page === 'importLogs' ? 'logs' : 'production');
+    return navigate(page === 'importLogs' ? 'logs' : 'production');
+  } else if (page === 'wells') directory();
   else if (page === 'production') await logPage(turn);
   else if (schema[page]) await engineering(turn);
   else if (page === 'cases') cases();
@@ -323,7 +347,15 @@ function roundMax(v) {
 function chart(
   el,
   series,
-  { dates = [], zero = true, xLabel = '', yLabel = '', rightLabel = '', marker = null } = {},
+  {
+    dates = [],
+    zero = true,
+    xLabel = '',
+    yLabel = '',
+    rightLabel = '',
+    marker = null,
+    markerUnits = ['STB/d', 'psia'],
+  } = {},
 ) {
   const width = Math.max(320, el.clientWidth || 650),
     height = el.clientHeight || 250;
@@ -375,7 +407,7 @@ function chart(
   for (let i = 0; i <= n; i++) {
     let v = minX + ((maxX - minX) * i) / (n || 1);
     if (dates.length) v = Math.round(v);
-    svg += `<text x="${x(v)}" y="${top + h + 22}" text-anchor="${i === n && !rightLabel ? 'end' : 'middle'}">${dates.length ? date(dates[v]) : tick(v)}</text>`;
+    svg += `<text x="${x(v)}" y="${top + h + 22}" text-anchor="${i === n && !rightLabel ? 'end' : 'middle'}">${dates.length ? date(dates[v], dates.length > 365) : tick(v)}</text>`;
   }
   if (xLabel) svg += `<text x="${left + w / 2}" y="${height - 1}" text-anchor="middle">${esc(xLabel)}</text>`;
   series.forEach((s, i) => {
@@ -393,7 +425,7 @@ function chart(
   });
   if (marker && marker.every(Number.isFinite)) {
     const [mx, my] = [x(marker[0]), y(marker[1], false)];
-    svg += `<path d="M${left} ${my}H${mx}V${top + h}" stroke="#986429" stroke-dasharray="4 3" fill="none"/><circle cx="${mx}" cy="${my}" r="5.5" fill="#de942f" stroke="white" stroke-width="2"><title>Operating point · ${sig(marker[0])} STB/d · ${sig(marker[1])} psia</title></circle>`;
+    svg += `<path d="M${left} ${my}H${mx}V${top + h}" stroke="#986429" stroke-dasharray="4 3" fill="none"/><circle cx="${mx}" cy="${my}" r="5.5" fill="#de942f" stroke="white" stroke-width="2"><title>Operating point · ${sig(marker[0])} ${esc(markerUnits[0])} · ${sig(marker[1])} ${esc(markerUnits[1])}</title></circle>`;
   }
   el.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${width} ${height}">${svg}<path class="cross" stroke="#8696ab" stroke-dasharray="3 3"/></svg><div class="tip" hidden></div>`;
   const tip = $('.tip', el),
@@ -504,6 +536,7 @@ function wellTable(rows, editing = true) {
   return table(
     [
       'Well',
+      'Reservoir',
       'Status',
       'Lift method',
       'Last report',
@@ -516,7 +549,7 @@ function wellTable(rows, editing = true) {
     rows
       .map(
         (w) => `<tr>
-    <td>${button('detail', w.name, '', 'link wellname', w.id)}</td><td>${badges(w.status)}</td><td>${esc(w.lift)}</td><td>${date(w.day, true)}</td>
+    <td>${button('detail', w.name, '', 'link wellname', w.id)}</td><td>${esc(w.reservoir)}</td><td>${badges(w.status)}</td><td>${esc(w.lift)}</td><td>${date(w.day, true)}</td>
     <td>${fmt(w.oil, 1)}</td><td>${fmt(w.gas, 1)}</td><td>${fmt(w.water, 1)}</td><td>${cut(w) === null ? '—' : fmt(cut(w), 1) + '%'}</td><td>${editing && canWrite() ? tool('well', 'Edit well', 'edit', w.id) : tool('detail', 'Well details', 'arrow', w.id)}</td></tr>`,
       )
       .join(''),
@@ -530,30 +563,17 @@ function directory() {
         : ' ',
       field().basin + ' · Latest reports through ' + date(db.end, true),
     ) +
-    `<section class="card"><div class="cap"><h2>${db.wells.length} wells</h2><input class="small" type="search" placeholder="Filter by well, status or lift" aria-label="Filter wells" id="filter"></div><div id="list">${wellTable(db.wells)}</div></section>`;
+    `<section class="card"><div class="cap"><h2>${db.wells.length} wells</h2><input class="small" type="search" placeholder="Well, reservoir, status or lift" aria-label="Filter wells" id="filter"></div><div id="list">${wellTable(db.wells)}</div></section>`;
   $('#filter').oninput = (e) =>
     ($('#list').innerHTML = wellTable(
       db.wells.filter((w) =>
-        (w.name + ' ' + w.status + ' ' + w.lift).toLowerCase().includes(e.target.value.toLowerCase()),
+        (w.name + ' ' + w.status + ' ' + w.reservoir + ' ' + w.lift)
+          .toLowerCase()
+          .includes(e.target.value.toLowerCase()),
       ),
     ));
 }
 
-function fieldForm() {
-  modal(
-    'Add field',
-    input('name', 'Field name') + input('basin', 'Basin or location', '', 'text', 'maxlength="90"'),
-    'Create field',
-    async (d) => {
-      const r = await api('field', d);
-      period.field = r.id;
-      period.end = '';
-      page = 'wells';
-      wellFilter = '';
-      await refresh();
-    },
-  );
-}
 function wellForm(id) {
   const w = well(id) || {};
   const fields = [
@@ -569,7 +589,12 @@ function wellForm(id) {
   ];
   modal(
     w.id ? 'Edit well' : 'Add well',
-    `<p>${esc(field().name)} · Enter measured values or documented estimates.</p>${input('name', 'Well name', w.name)}<div class="pair">${select('status', 'Current status', Object.keys(states), w.status)}${select('lift', 'Lift method', ['Natural flow', 'ESP', 'Gas lift', 'Rod pump', 'PCP', 'Other'], w.lift)}${fields.map(([k, t]) => number(k, t, w[k])).join('')}</div>`,
+    `<p>${esc(field().name)} · Enter measured values or documented estimates.</p>${input('name', 'Well name', w.name)}${assetInput(
+      'reservoir',
+      'Primary reservoir',
+      w.reservoir,
+      db.reservoirs.map((r) => r.name),
+    )}<div class="pair">${select('status', 'Current status', Object.keys(states), w.status)}${select('lift', 'Lift method', ['Natural flow', 'ESP', 'Gas lift', 'Rod pump', 'PCP', 'Other'], w.lift)}${fields.map(([k, t]) => number(k, t, w[k])).join('')}</div>`,
     'Save well',
     async (d) => {
       await api('well', { ...d, field_id: db.field, id: w.id, version: w.version });
@@ -594,7 +619,7 @@ function detail(id) {
     ]
       .map(([k, v]) => `<div>${k}<b>${v}</b></div>`)
       .join('')}</div>
-  <div class="line wrap">${button('wellLog', 'Production log', 'production', '', id)}${button('analyze', 'Nodal analysis', 'nodal', 'primary', id)}${canWrite() ? button('well', 'Edit well', 'edit', '', id) : ''}</div>`,
+  <div class="line wrap">${button('wellLog', 'Production log', 'production', '', id)}${button('openLogs', 'Well logs', 'logs', '', id)}${button('analyze', 'Nodal analysis', 'nodal', 'primary', id)}${canWrite() ? button('well', 'Edit well', 'edit', '', id) : ''}</div>`,
   );
 }
 function record(id) {
@@ -620,27 +645,6 @@ function record(id) {
 function pager(count, size = 50) {
   return `<div class="pager"><span>${count ? fmt(offset + 1) + '–' + fmt(Math.min(offset + size, count)) + ' of ' : ''}${fmt(count)} records</span><div class="line">${offset ? button('offset', 'Previous', '', '', offset - size) : ''}${offset + size < count ? button('offset', 'Next', 'arrow', 'reverse', offset + size) : ''}</div></div>`;
 }
-const scope = () => ({ field: db.field, well: wellFilter, start: db.start, end: db.end, offset });
-async function logPage(turn) {
-  const { rows, total } = await api('production', scope());
-  if (turn !== requestId) return;
-  currentRows = rows;
-  $('#content').innerHTML =
-    heading(
-      (canWrite() && db.wells.length ? button('import', 'Import CSV', 'upload') : '') +
-        button('export', 'Export CSV', 'download') +
-        addBtn(),
-    ) +
-    `<section class="card"><div class="cap wrap"><div class="line wrap"><select id="wellFilter" aria-label="Filter by well">${opts([['', 'All wells'], ...wellOpts()], wellFilter)}</select>${dateBtn()}</div>
-    <small>Period totals &nbsp; ${fmt(total.oil, 2)} STB oil · ${fmt(total.gas, 2)} Mscf gas · ${fmt(total.water, 2)} bbl water</small></div>
-    ${rows.length ? table(['Well', 'Date', 'Oil · STB', 'Gas · Mscf', 'Water · bbl', 'Hours', 'WHP · psia', 'Notes', ''], rows.map((r) => `<tr><td>${button('detail', r.well, '', 'link', r.well_id)}</td><td>${date(r.day, true)}</td>${['oil', 'gas', 'water', 'hours', 'whp'].map((k) => `<td>${fmt(r[k], 3)}</td>`).join('')}<td class="notes">${esc(r.notes)}</td><td>${canWrite() ? tool('record', 'Correct production', 'edit', r.id) : ''}</td></tr>`).join('')) : empty('No reports for this well and period. Select another date range or add a report.')}${pager(+total.n)}</section>`;
-  $('#wellFilter').onchange = (e) => {
-    wellFilter = e.target.value;
-    offset = 0;
-    guard(render)();
-  };
-}
-const columns = ['well', 'day', 'oil', 'gas', 'water', 'hours', 'whp', 'notes'];
 function csv(name, rows, keys) {
   if (!rows.length) return toast('No data to export');
   const cell = (v) => {
@@ -657,76 +661,6 @@ function csv(name, rows, keys) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
-function readCSV(s) {
-  const out = [];
-  let row = [],
-    v = '',
-    quoted = false;
-  s = s.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  for (let i = 0; i <= s.length; i++) {
-    const c = s[i] ?? '\n';
-    if (c === '"') {
-      if (quoted && s[i + 1] === '"') {
-        v += '"';
-        i++;
-      } else quoted = !quoted;
-    } else if (!quoted && (c === ',' || c === '\n')) {
-      row.push(v.trim());
-      v = '';
-      if (c === '\n') {
-        if (row.some(Boolean)) out.push(row);
-        row = [];
-      }
-    } else v += c;
-  }
-  if (quoted) throw Error('Unclosed CSV quote.');
-  return out;
-}
-function importCSV() {
-  let rows = [];
-  modal(
-    'Import daily production',
-    `<p>Use one row per well and calendar day. The import stops on duplicates or errors. Up to 2,000 rows per file. Dates use YYYY-MM-DD.</p>
-  ${button('sample', 'Download CSV template', 'download')}<label>CSV for ${esc(field().name)}<input type="file" accept=".csv,text/csv" required></label><div id="preview"></div>`,
-    'Import records',
-    async () => {
-      if (!rows.length) throw Error('Choose a valid file.');
-      await api('import', { rows });
-      wellFilter = '';
-      offset = 0;
-      period.end = '';
-      await refresh();
-      toast(fmt(rows.length) + ' reports imported');
-    },
-  );
-  $('input[type=file]', panel).onchange = guard(async (e) => {
-    rows = [];
-    $('#issue', panel).hidden = true;
-    $('#preview').innerHTML = '';
-    const f = e.target.files[0];
-    if (!f) return;
-    if (f.size > 2500000) throw Error('Choose a file under 2.5 MB.');
-    const [keys, ...records] = readCSV(await f.text());
-    if (keys?.join(',') !== columns.join(',')) throw Error('Use the template columns in order.');
-    if (!records.length || records.length > 2000) throw Error('Use 1–2,000 rows.');
-    const parsed = records.map((line, i) => {
-      const w = db.wells.find((w) => w.name === line[0]);
-      if (!w || line.length !== keys.length)
-        throw Error('Unknown well or invalid column count at data row ' + (i + 1) + '.');
-      return { well_id: w.id, ...Object.fromEntries(keys.map((k, j) => [k, line[j]])) };
-    });
-    rows = parsed;
-    $('#preview').innerHTML =
-      `<p>${fmt(rows.length)} rows · first five shown</p>` +
-      table(
-        keys,
-        records
-          .slice(0, 5)
-          .map((r) => '<tr>' + r.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>')
-          .join(''),
-      );
-  });
-}
 function datesForm() {
   modal(
     'Reporting period',
@@ -734,7 +668,8 @@ function datesForm() {
     'Apply dates',
     async (d) => {
       const days = 1 + (Date.parse(d.end) - Date.parse(d.start)) / 864e5;
-      if (days < 1 || days > 366) throw Error('Choose between 1 and 366 days.');
+      if (d.start < '1900-01-01' || d.end > '2099-12-31') throw Error('Choose dates within 1900–2099.');
+      if (days < 1 || days > 20000) throw Error('Choose between 1 and 20,000 days.');
       period = { field: db.field, days, end: d.end };
       offset = 0;
       await refresh();
@@ -742,175 +677,6 @@ function datesForm() {
   );
 }
 
-function wellInputs(w) {
-  if (!w) return {};
-  const d = { ...w, pressure: w.pr };
-  if (+w.hours > 0 && +w.oil + +w.water > 0) {
-    d.rate = (((+w.oil + +w.water) * 24) / w.hours).toFixed(3);
-    d.water_cut = cut(w).toFixed(3);
-    if (+w.oil > 0) {
-      d.qi = ((w.oil * 24) / w.hours).toFixed(3);
-      d.gor = ((1000 * w.gas) / w.oil).toFixed(3);
-    }
-  }
-  return d;
-}
-async function engineering(turn) {
-  const mode = page,
-    m = schema[mode],
-    w = well(activeWell);
-  const inputs = currentCase?.result.inputs || (result?.mode === mode ? result.inputs : wellInputs(w));
-  const groups = [...new Set(m.fields.map((f) => f.group))];
-  const exampleKeys =
-    w && !currentCase && !result ? m.fields.filter((f) => inputs[f.key] == null).map((f) => f.key) : [];
-  const controls = groups
-    .map(
-      (g) =>
-        `<h3>${esc(g)}</h3><div class="pair">${m.fields
-          .filter((f) => f.group === g)
-          .map((f) =>
-            number(
-              f.key,
-              f.label + (exampleKeys.includes(f.key) ? ' *' : '') + ' · ' + f.unit,
-              inputs[f.key] ?? f.default,
-              `min="${f.min}" max="${f.max}" required title="${f.min} – ${f.max}"`,
-            ),
-          )
-          .join('')}</div>`,
-    )
-    .join('');
-  const tip = currentCase
-    ? 'Saved snapshot · ' + currentCase.name
-    : w
-      ? 'Prefilled from well and available data through ' +
-        date(w.day, true) +
-        '. Check all values, including example defaults. Gas volume must exclude injected gas.'
-      : 'Illustrative inputs. Replace with calibrated field values.';
-  $('#content').innerHTML =
-    heading(button('nav', 'Saved cases', 'cases', '', 'cases'), m.description) +
-    `<div class="eng"><section class="card controls"><div class="cap"><h2>Inputs</h2>${button('reset', 'Reset', '', 'link')}</div>
-    ${mode === 'volumetrics' ? '' : `<label>Load well<select id="source">${opts([['', 'Example inputs'], ...wellOpts()], activeWell)}</select></label>`}
-    <p class="hint">${esc(tip)}${exampleKeys.length ? '<br><b>* Example value. Verify before use.</b>' : ''}</p><form id="calc">${controls}<p role="alert" id="issue" hidden></p>
-    <button class="primary wide">${icon('run')} Run calculation</button></form></section>
-    <div id="results"></div></div>`;
-  if ($('#source'))
-    $('#source').onchange = guard(async (e) => {
-      activeWell = e.target.value;
-      result = currentCase = compare = null;
-      await render();
-    });
-  const form = $('#calc');
-  form.oninput = () => {
-    $('#results').classList.add('stale');
-    $$('#results button,#results select').forEach((el) => (el.disabled = true));
-    $('#issue').hidden = true;
-    $('#dirty')?.remove();
-    $('#results').insertAdjacentHTML(
-      'afterbegin',
-      '<p id="dirty" class="warning">Inputs changed. Run the calculation to update these results.</p>',
-    );
-  };
-  form.onsubmit = guard(async (e) => {
-    e.preventDefault();
-    const btn = $('.primary', form);
-    $('#issue').hidden = true;
-    btn.disabled = true;
-    try {
-      const submitted = obj(form);
-      const r = await api('compute', { mode, inputs: submitted });
-      if (turn !== requestId || JSON.stringify(submitted) !== JSON.stringify(obj(form))) return;
-      currentCase = compare = null;
-      result = r;
-      outputs();
-    } finally {
-      btn.disabled = false;
-    }
-  });
-  if (currentCase) {
-    result = currentCase.result;
-    outputs();
-  } else if (result?.mode === mode) outputs();
-  else if (form.checkValidity()) form.requestSubmit();
-  else
-    $('#results').innerHTML = empty(
-      'Some well inputs are outside this model’s range. Review them before running.',
-    );
-}
-function outputs() {
-  const r = result,
-    el = $('#results');
-  el.className = '';
-  const prev = db.cases.filter((c) => c.mode === page && c.id !== currentCase?.id);
-  const palette = ['#099d86', '#497fe8', '#e19830', '#9464c7', '#ba5a72'];
-  el.innerHTML = `<section class="card output">
-    <div class="cap wrap"><h2>${currentCase ? esc(currentCase.name) : 'Results'}</h2>
-    <div class="line">${button('resultsCsv', 'CSV', 'download')}${canWrite() ? button('saveCase', 'Save case', 'plus', 'save') : ''}</div></div>
-    <div class="metrics">${r.metrics.map((m) => `<div><small>${esc(m.label)}</small><b>${sig(m.value)} <small>${esc(m.unit)}</small></b></div>`).join('')}</div>
-    <p class="method">${esc(r.method)}</p></section>
-    <div class="warning">Screening estimates only. Verify against field tests, PVT measurements and equipment limits before operational use. ${r.warnings.map((s) => '<br>' + esc(s)).join('')}</div>
-    ${
-      prev.length
-        ? `<section class="card compare"><label>Compare results<select id="compare">${opts([['', 'Choose another saved case'], ...prev.map((c) => [c.id, c.name + ' · ' + c.created_at])], compare?.id)}</select></label>${
-            compare
-              ? table(
-                  ['Parameter', 'Current', 'Saved', 'Change'],
-                  r.metrics
-                    .map((m) => {
-                      const v = compare.result.metrics.find((n) => n.label === m.label)?.value;
-                      return `<tr><td>${esc(m.label)} · ${esc(m.unit)}</td><td>${sig(m.value)}</td><td>${sig(v)}</td><td>${sig(v != null && m.value != null ? m.value - v : null)}</td></tr>`;
-                    })
-                    .join(''),
-                )
-              : ''
-          }</section>`
-        : ''
-    }
-    ${r.charts
-      .map(
-        (ch, i) => `<section class="card plot"><div class="cap"><h2>${esc(ch.title)}</h2></div>
-      <div class="legend">${ch.series.map((s, j) => `<span><i class="dot" style="background:${palette[j % 5]}"></i>${esc(s.label)}</span>`).join('')}</div>
-      <div class="chart" id="plot${i}"></div></section>`,
-      )
-      .join('')}
-    ${
-      r.rows.length
-        ? `<details class="card"><summary>Computed data · ${r.rows.length} rows</summary>${table(
-            Object.keys(r.rows[0]).map(esc),
-            r.rows
-              .map(
-                (row) =>
-                  '<tr>' +
-                  Object.keys(r.rows[0])
-                    .map((k) => '<td>' + (typeof row[k] === 'string' ? esc(row[k]) : sig(row[k])) + '</td>')
-                    .join('') +
-                  '</tr>',
-              )
-              .join(''),
-          )}</details>`
-        : ''
-    }`;
-  if ($('#compare'))
-    $('#compare').onchange = guard(async (e) => {
-      const id = e.target.value;
-      compare = id ? await api('case', { id }) : null;
-      if (result === r && $('#results') === el && !$('#dirty')) outputs();
-    });
-  r.charts.forEach((ch, i) => {
-    const plot = $('#plot' + i);
-    plot.redraw = () =>
-      chart(
-        plot,
-        ch.series.map((s, j) => ({ ...s, color: palette[j % 5] })),
-        {
-          xLabel: ch.xLabel,
-          yLabel: ch.yLabel,
-          zero: false,
-          marker: r.mode === 'nodal' && i === 0 ? r.metrics.slice(0, 2).map((m) => m.value) : null,
-        },
-      );
-    plot.redraw();
-  });
-}
 function cases() {
   $('#content').innerHTML =
     heading('', 'Saved inputs and results across all fields. Open a snapshot to compare or rerun it.') +
@@ -996,7 +762,7 @@ function quickFind() {
   };
 }
 document.addEventListener('keydown', (e) => {
-  if (user && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !panel.open) {
+  if (user && db && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !panel.open) {
     e.preventDefault();
     quickFind();
   }
@@ -1015,6 +781,7 @@ document.addEventListener(
       case 'menu':
         return document.body.classList.toggle('opened');
       case 'logout':
+        if (!discardImport()) return;
         await api('logout');
         return login();
       case 'profile':
@@ -1039,12 +806,23 @@ document.addEventListener(
         return quickFind();
       case 'guide':
         return modal(
-          'Using StrataField',
+          'StrataField 1.1.0',
           `<h3>Production records</h3><p>Each well has one report per calendar day. Enter oil in STB, water in bbl, gas in Mscf (1,000 scf) and time on stream in hours. The overview compares the last day with the day before. Missing reports stay blank.</p>
-      <h3>Engineering cases</h3><p>Use absolute pressure in psia, depths in feet and temperature in °F. Well inputs use the latest report through the selected date. Target rates are scaled to 24 hours on stream. Verify assumptions and remove any recycled lift gas from the measured GOR.</p>
+      <h3>Engineering cases</h3><p>Choose field or metric units in each module. Pressures are absolute. Expand the equations for the method, variables and assumptions. Well inputs use the latest report through the selected date. Target rates are scaled to 24 hours on stream. Verify assumptions and remove any recycled lift gas from the measured GOR.</p>
       <p>Save cases to compare alternatives. The engineering guide included with the package details the models and limitations.</p>
       ${button('nav', 'Browse papers', 'papers', 'primary', 'papers')}`,
         );
+      case 'editField':
+        return fieldForm(field());
+      case 'addReservoir':
+        return reservoirForm();
+      case 'openLogs':
+        if (!discardImport()) return;
+        window.logContext = { well_id: +id, log_name: '' };
+        panel.close();
+        page = 'logs';
+        offset = 0;
+        return render();
       case 'newfield':
         return fieldForm();
       case 'well':
@@ -1054,12 +832,15 @@ document.addEventListener(
       case 'record':
         return record(id);
       case 'wellLog':
+        if (!discardImport()) return;
+        reservoirFilter = '';
         page = 'production';
         offset = 0;
         wellFilter = id;
         panel.close();
         return render();
       case 'analyze':
+        if (!discardImport()) return;
         page = 'nodal';
         activeWell = id;
         result = currentCase = compare = null;
@@ -1084,42 +865,15 @@ document.addEventListener(
         window.scrollTo(0, 0);
         return render();
       case 'import':
-        return importCSV();
-      case 'sample':
-        return csv(
-          'daily-template',
-          [
-            {
-              well: db.wells[0].name,
-              day: today(),
-              oil: '',
-              gas: '',
-              water: '',
-              hours: 24,
-              whp: '',
-              notes: '',
-            },
-          ],
-          columns,
-        );
-      case 'export': {
-        const filter = scope(),
-          rows = [];
-        let count;
-        do {
-          const r = await api('production', { ...filter, offset: rows.length, export: true });
-          if (!r.rows.length) break;
-          rows.push(...r.rows);
-          count = r.total.n;
-        } while (rows.length < count);
-        return csv('production-' + filter.start + '-' + filter.end, rows, columns);
-      }
+        return navigate('importProduction');
+      case 'export':
+        return exportProduction(id || 'csv');
       case 'reset':
         activeWell = '';
         currentCase = compare = result = null;
         return render();
       case 'resultsCsv':
-        return csv(result.mode, result.rows, Object.keys(result.rows[0] || {}));
+        return exportEngineering();
       case 'saveCase':
         return modal(
           'Save engineering case',
@@ -1200,23 +954,46 @@ document.addEventListener(
       case 'change': {
         const c = currentRows.find((a) => a.id == id),
           d = JSON.parse(c.changes);
-        const keys = [...new Set([...Object.keys(d.before || {}), ...Object.keys(d.after || {})])];
+        const details = (values, prefix = '') =>
+          Object.fromEntries(
+            Object.entries(values || {}).flatMap(([k, v]) =>
+              v && typeof v === 'object' ? Object.entries(details(v, prefix + k + ' · ')) : [[prefix + k, v]],
+            ),
+          );
+        const before = details(d.before),
+          after = details(d.after);
+        const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+        const summary = details(
+          Object.fromEntries(Object.entries(d).filter(([k]) => !['before', 'after'].includes(k))),
+        );
         return modal(
           c.action,
-          table(
-            ['Property', 'Previous', 'New'],
-            keys
-              .map(
-                (k) =>
-                  `<tr><td>${esc(k)}</td><td class="notes">${esc(d.before?.[k] ?? '—')}</td><td class="notes">${esc(d.after?.[k] ?? '—')}</td></tr>`,
+          (Object.keys(summary).length
+            ? table(
+                ['Property', 'Value'],
+                Object.entries(summary)
+                  .map(([k, v]) => `<tr><td>${esc(k)}</td><td class="notes">${esc(v ?? '—')}</td></tr>`)
+                  .join(''),
               )
-              .join(''),
-          ),
+            : '') +
+            (keys.length
+              ? table(
+                  ['Property', 'Previous', 'New'],
+                  keys
+                    .map(
+                      (k) =>
+                        `<tr><td>${esc(k)}</td><td class="notes">${esc(before[k] ?? '—')}</td><td class="notes">${esc(after[k] ?? '—')}</td></tr>`,
+                    )
+                    .join(''),
+                )
+              : ''),
         );
       }
     }
   }),
 );
-start().catch((e) => {
-  if (!root.innerHTML) root.innerHTML = empty(e.message);
-});
+window.addEventListener('DOMContentLoaded', () =>
+  start().catch((e) => {
+    if (!root.innerHTML) root.innerHTML = empty(e.message);
+  }),
+);

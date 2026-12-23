@@ -93,7 +93,21 @@ def field_operations(engineer, viewer, tag):
     check(any(f['id'] == fid and f['name'] == tag and f['basin'] == field['basin']
               for f in initial['fields']) and not initial['wells'], 'Isolated QA field')
 
-    well = dict(name=tag + ' W1', field_id=fid, status='Producing', lift='ESP',
+    viewer.api('upgrade', 403)
+    engineer.api('upgrade', 403)
+    viewer.api('bulkPreview', 403)
+    viewer.api('bulkCommit', 403)
+    viewer.api('reservoir', 403, field=fid, name='North')
+    engineer.api('reservoir', field=fid, name='North')
+    engineer.api('reservoir', 409, field=fid, name='North')
+    change = dict(field, id=fid, country='Test country', region='Test region', version=1)
+    engineer.api('field', **change)
+    engineer.api('field', 422, **dict(change, country='Stale'))
+    location = next(f for f in dashboard()['fields'] if f['id']==fid)
+    check(location['country']=='Test country' and location['region']=='Test region'
+          and location['version']==2, 'Field path with stale edit protection')
+
+    well = dict(name=tag + ' W1', reservoir='North', field_id=fid, status='Producing', lift='ESP',
                 tvd=7100, md=7450, tubing_id=2.441, api=34, gas_sg=0.75,
                 temp_f=172, pr=3500, pi=1.65, rsb=450)
     viewer.api('well', 403, **well)
@@ -109,6 +123,7 @@ def field_operations(engineer, viewer, tag):
     check(float(current['tubing_id']) == 2.875 and current['version'] == first['version'] + 1,
           'Stale well edit rejected')
 
+    check(current['reservoir']=='North', 'Well assigned to field reservoir')
     window = dict(field=fid, well=wid, start='2024-02-01', end='2024-02-29')
 
     def production():
@@ -122,6 +137,9 @@ def field_operations(engineer, viewer, tag):
     engineer.api('record', **row)
     engineer.api('record', 409, **row)
     original, = production()['rows']
+    selected = viewer.api('production', **window, reservoir=current['reservoir_id'])
+    check(len(selected['series'])==1 and float(selected['series'][0]['oil'])==100.5, 'Reservoir plot by day')
+    check(not viewer.api('production', **window, reservoir=4294967295)['rows'], 'Reservoir filter')
     check(original['well_id'] == wid and original['notes'] == tag, 'QA record identity')
     corrected = dict(row, id=original['id'], version=original['version'], oil=101.25)
     engineer.api('record', **corrected)
