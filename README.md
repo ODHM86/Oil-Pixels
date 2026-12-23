@@ -1,6 +1,12 @@
-# StrataField 1.0
+# StrataField 1.0.1
 
 A PHP and MySQL workspace for field production, well performance and reservoir screening. The interface is in English. Consulte [Inicio rápido](docs/inicio.md) para leer las instrucciones de instalación en español.
+
+## If version 1.0 stopped during the connection test
+
+The original wizard required MySQL 8.0.19. Version 1.0.1 selects import syntax for your server. If you saw the old minimum-version error, the wizard stopped before creating tables. Apply the four-file installer patch inside the existing StrataField folder, keeping its directory structure. Replace only `src/setup.php`, `src/schema.sql`, `public/install.php` and `public/assets/setup.js`. Keep your private `config/` directory and database. Refresh `/install.php` and retry with the same settings. The second step displays the detected server. If you use containers, rebuild and redeploy the web image, retaining the existing secrets and MySQL volume.
+
+The version check accepts MySQL 5.7.8+, including the [Percona Server 5.7.44-48](https://docs.percona.com/percona-server/5.7/release-notes/5.7.44-48.html) version format, and MariaDB 10.2.7+. Use a maintained database release for new deployments. MySQL versions before 8.0.16 [do not enforce CHECK constraints](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html). Enter and import field records through the application so its validation runs. The importer uses the [older VALUES syntax](https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html) on MySQL before 8.0.19 and on MariaDB.
 
 ## Start locally with Docker Compose
 
@@ -18,7 +24,7 @@ For private cluster installation, TLS, backups and recovery see [Deployment](doc
 
 ## Alternative installation on a PHP host
 
-1. Use PHP 8.2–8.4 with PDO MySQL and mbstring, and MySQL 8.0.19 or newer. PHP 8.4 and MySQL 8.4 were tested. Serve only the `public/` directory. Keep `config/`, `data/` and `src/` as siblings outside the document root. No package managers, external fonts or CDN are required.
+1. Use PHP 8.2–8.4 with PDO MySQL and mbstring, and a compatible MySQL or MariaDB server. Check [tested versions](docs/verification.md). Serve only the `public/` directory. Keep `config/`, `data/` and `src/` as siblings outside the document root. No package managers, external fonts or CDN are required.
 2. Provision an empty UTF-8 database and a dedicated account. Use a generated password in place of the placeholder and restrict the database account host to the actual web server. For a same-machine example an administrator can run
 
 ```sql
@@ -52,6 +58,7 @@ Read [Engineering calculations and validation](docs/engineering.md) before using
 
 ```sh
 php tests/engineering.php
+php tests/database-version.php
 python3 -B tools/test_catalog.py
 sh deploy/check.sh http://127.0.0.1:8080
 ```

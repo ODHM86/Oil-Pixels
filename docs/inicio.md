@@ -2,6 +2,10 @@
 
 La aplicación se instala desde el navegador y usa PHP, MySQL, CSS y JavaScript. La interfaz y los nombres de los controles están en inglés.
 
+## Si el asistente solicitó MySQL 8.0.19
+
+La versión 1.0.1 admite MySQL desde 5.7.8, incluida la cadena de versión 5.7.44-48 de Percona, y MariaDB desde 10.2.7. Descomprime el parche dentro de la carpeta de StrataField, junto a `src/` y `public/`. Reemplaza solo los cuatro archivos del parche. Conserva la carpeta `config/`, la clave y la base de datos. Recarga `/install.php` y repite la conexión. Si usas MySQL 5.7, registra los datos mediante la aplicación para que se validen antes de guardarse.
+
 ## Instalación local con Docker Compose
 
 Descomprime el ZIP y abre una terminal en la carpeta que contiene `compose.yaml`. Con Docker Compose v2 activo, OpenSSL y una terminal compatible con sh, ejecuta

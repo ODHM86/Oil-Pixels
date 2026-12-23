@@ -1,17 +1,57 @@
 <?php
 declare(strict_types=1);
+
+/**
+ * VERSION() identifies the database, not the PHP client library. MariaDB
+ * can additionally report a 5.5.5 compatibility prefix during the handshake.
+ */
+function parseDatabaseVersion(string $reported, string $hint=''): array {
+    $raw=trim($reported);
+    $prefix=(bool)preg_match('/^5\.5\.5-(?=\d+\.\d+\.\d+)/', $raw);
+    $maria=$prefix || stripos($raw.' '.$hint, 'MariaDB')!==false;
+    if ($prefix) $raw=substr($raw,6);
+    if (!preg_match('/^(\d+\.\d+\.\d+)(?:-\d+)?/', $raw, $match)) {
+        throw new InvalidArgumentException('Could not identify the database version. Run SELECT VERSION() on the database server and check the result.');
+    }
+    $version=$match[1];
+    $engine=$maria?'MariaDB':(stripos($hint,'Percona')!==false?'Percona Server for MySQL':'MySQL');
+    $minimum=$maria?'10.2.7':'5.7.8';
+    if (version_compare($version,$minimum,'<')) {
+        throw new InvalidArgumentException("Detected $engine $version. The audit log needs JSON support. Use MySQL 5.7.8+ or MariaDB 10.2.7+, or start the bundled MySQL 8.4 service.");
+    }
+    return [
+        'label'=>$engine.' '.$match[0],
+        'rowAlias'=>!$maria && version_compare($version,'8.0.19','>='),
+        'enforcesChecks'=>$maria || version_compare($version,'8.0.16','>=')
+    ];
+}
+
+function databaseVersion(): array {
+    global $db;
+    $info=one('SELECT VERSION() AS reported, @@version_comment AS flavor');
+    return parseDatabaseVersion((string)$info['reported'], $info['flavor'].' '.$db->getAttribute(PDO::ATTR_SERVER_VERSION));
+}
+
+function paperUpdateClause(bool $rowAlias): string {
+    // MariaDB and older MySQL accept VALUES(column). Modern MySQL deprecates it.
+    $updates=[];
+    foreach (['title','year','authors','publication','topic'] as $column) {
+        $updates[]=$column.'='.($rowAlias?"incoming.$column":"VALUES($column)");
+    }
+    return ($rowAlias?' AS incoming':'').' ON DUPLICATE KEY UPDATE '.implode(',',$updates);
+}
+
 function importPapers(string $path): int {
     if (!is_readable($path)) throw new InvalidArgumentException('Bibliography missing. Restore data/papers.csv.');
+    $onDuplicate=paperUpdateClause(databaseVersion()['rowAlias']);
     $file=fopen($path,'rb');
     $header=fgetcsv($file,0,',','"','');
     if ($header!==['doi','title','year','authors','publication','topic','url']) throw new InvalidArgumentException('Unexpected bibliography header.');
     $values=[]; $count=0;
-    $flush=function() use (&$values) {
+    $flush=function() use (&$values,$onDuplicate) {
         if (!$values) return;
         $markers=implode(',',array_fill(0,(int)(count($values)/6),'(?,?,?,?,?,?)'));
-        query("INSERT INTO sf_papers(doi,title,year,authors,publication,topic) VALUES $markers
-            AS incoming ON DUPLICATE KEY UPDATE title=incoming.title,year=incoming.year,authors=incoming.authors,
-            publication=incoming.publication,topic=incoming.topic",$values);
+        query("INSERT INTO sf_papers(doi,title,year,authors,publication,topic) VALUES $markers".$onDuplicate,$values);
         $values=[];
     };
     while (($r=fgetcsv($file,0,',','"',''))!==false) {
@@ -65,10 +105,10 @@ function setup(array $data): array {
     $c=config()??array_intersect_key($data,array_flip(['host','port','database','user','password']));
     if ($local && is_file(LOCAL_CONFIG)) fail('Local setup is locked.',409);
     try { $db=database($c); }
-    catch (PDOException $e) {fail('Could not connect to MySQL. Check the server, database, username and password.');}
-    if (version_compare($db->getAttribute(PDO::ATTR_SERVER_VERSION),'8.0.19','<')) fail('MySQL 8.0.19 or newer is required.');
+    catch (PDOException $e) {fail('Could not connect to MySQL or MariaDB. Check the server, database, username and password.');}
+    $server=databaseVersion();
     if (installed()) fail('Installation already complete.',409);
-    if (($data['step']??'')==='test') return ['ok'=>true];
+    if (($data['step']??'')==='test') return ['ok'=>true,'server'=>$server['label'],'enforcesChecks'=>$server['enforcesChecks']];
     if (($data['step']??'')!=='install') fail('Unknown setup action.');
     if (!one("SELECT GET_LOCK(CONCAT('sf_',MD5(DATABASE())),3) AS locked")['locked'] || installed()) fail('Setup is locked.',409);
     foreach (explode(';',file_get_contents(__DIR__.'/schema.sql')) as $sql) if (trim($sql)!=='') $db->exec($sql);

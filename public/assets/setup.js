@@ -34,8 +34,11 @@ if (db) {
         });
         const data = await res.json();
         if (!res.ok) throw Error(data.error);
-        if (form === db) show(1);
-        else {
+        if (form === db) {
+          get('#server').textContent = 'Connected to ' + data.server + '.' +
+            (data.enforcesChecks ? '' : ' This server ignores SQL CHECK constraints. Enter and import field data through StrataField so the application can validate it.');
+          show(1);
+        } else {
           get('#ready p').textContent =
             'Setup is locked. ' +
             data.count.toLocaleString() +

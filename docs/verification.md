@@ -16,3 +16,15 @@ Tests ran against isolated data on 22 December 2026 using PHP 8.4.23, MySQL 8.4.
 | Pending infrastructure tests | No Docker engine or live Kubernetes cluster was available. Build and run the images, test a volume restart, restore a backup, verify TLS, check network policies and load-test the intended infrastructure before shared operation |
 
 The automated numerical examples cover a limited set of correlations and conditions. They do not establish accuracy for any producing asset. No vendor comparison, field calibration, regulatory assessment or independent security audit has been performed.
+
+## Installer update 1.0.1
+
+Fresh setups passed on three isolated servers using PHP 8.4.23. Each server imported and re-imported all 64,074 records without duplicates and passed the 140 HTTP integration checks.
+
+| Live server | Citation updates | SQL CHECK enforcement |
+| --- | --- | --- |
+| MySQL 5.7.24 | VALUES(column) | Application validation only |
+| MySQL 8.4.0 | Row alias | Enabled |
+| MariaDB 11.4.5 | VALUES(column) | Enabled |
+
+We also applied the four-file patch to the original 1.0 archive, verified the updated runtime files against 1.0.1 and installed it with manually supplied MySQL 5.7 credentials. The 140 HTTP checks passed again. The 18 version fixtures in `tests/database-version.php` include Percona's 5.7.44-48, MariaDB's 5.5.5 compatibility prefix and the 8.0.19 MySQL syntax change. The exact Percona build was tested as a version string only.

@@ -14,7 +14,7 @@ $hasKey=strlen(setupKey())>=16;
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up StrataField</title><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="assets/main.css">
-<script src="assets/setup.js" defer></script></head><body class="auth">
+<script src="assets/setup.js?v=1.0.1" defer></script></head><body class="auth">
 <main class="authbox wizard">
 <div class="brand"><img src="assets/mark.svg" alt="">StrataField</div>
 <div class="steps"><b>01 &nbsp; Database</b><b>02 &nbsp; Workspace</b><b>03 &nbsp; Ready</b></div>
@@ -23,17 +23,18 @@ $hasKey=strlen(setupKey())>=16;
 <?php if (!$ok): ?><p>Check PHP 8.2+, pdo_mysql, mbstring and the data/papers.csv file.</p><?php endif; ?>
 <?php if (!$hasKey): ?><p>Set INSTALL_TOKEN to a random value of at least 16 characters. For a traditional installation, allow the PHP process to write to the private config directory and reload.</p><?php endif; ?>
 <?php else: ?>
-<form id="db"><h1>Connect to MySQL</h1>
+<form id="db"><h1>Connect to MySQL or MariaDB</h1>
 <p><?=$remote?'Database credentials are supplied by the server. Use the installation token from your deployment secrets.':'Read your one-time setup token from the private config/install.key file. Use an empty database and a dedicated MySQL account.'?></p>
 <label>Setup token<input name="token" type="password" autocomplete="off" required minlength="16"></label>
 <?php if (!$remote): ?>
 <div class="pair"><label>Host<input name="host" value="127.0.0.1" required></label><label>Port<input name="port" type="number" value="3306" required></label></div>
 <label>Database name<input name="database" value="stratafield" required pattern="[A-Za-z0-9_]+"></label>
-<div class="pair"><label>MySQL user<input name="user" required></label><label>MySQL password<input name="password" type="password" required autocomplete="off"></label></div>
+<div class="pair"><label>Database user<input name="user" required></label><label>Database password<input name="password" type="password" required autocomplete="off"></label></div>
 <?php endif; ?>
 <button class="primary wide">Test connection &amp; continue →</button></form>
 <form id="admin" hidden><h1>Create an administrator</h1>
-<p>Use this account to invite your field team and manage access.</p>
+<p id="server" role="status"></p>
+<p>Use this account to add your field team and manage access.</p>
 <label>Full name<input name="name" required maxlength="90" autocomplete="name"></label>
 <label>Email<input name="email" type="email" required autocomplete="email"></label>
 <label>Password · 12 to 72 bytes<input name="password" type="password" required autocomplete="new-password" minlength="12" maxlength="72"></label>
