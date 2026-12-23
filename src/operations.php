@@ -1,0 +1,91 @@
+<?php
+declare(strict_types=1);
+function saveWell(array $d): void {
+    $name=clean($d['name']??null,'well name');
+    $values=[
+        'name'=>$name,
+        'status'=>choice($d['status']??null,['Producing','Shut in','Workover','Idle'],'status'),
+        'lift'=>choice($d['lift']??null,['Natural flow','ESP','Gas lift','Rod pump','PCP','Other'],'lift type')
+    ];
+    foreach(['tvd'=>[1,60000],'md'=>[1,90000],'tubing_id'=>[.1,36],'api'=>[1,100],'gas_sg'=>[.1,4],
+        'temp_f'=>[1,600],'pr'=>[1,50000],'pi'=>[.0001,100000],'rsb'=>[0,100000]] as $k=>[$min,$max]) {
+        $values[$k]=num($d[$k]??null,$k,$min,$max);
+    }
+    if ($values['md']<$values['tvd']) throw new InvalidArgumentException('MD must be at least TVD.');
+    $before=null;
+    if (!empty($d['id'])) {
+        $before=one('SELECT * FROM sf_wells WHERE id=? FOR UPDATE',[$d['id']]);
+        if (!$before || $before['version']!==(int)($d['version']??0)) fail('The well changed. Reload before editing.',409);
+        $set=implode('=?,',array_keys($values)).'=?';
+        query("UPDATE sf_wells SET $set, version=version+1 WHERE id=?",[...array_values($values),$d['id']]);
+    } else {
+        if (!one('SELECT id FROM sf_fields WHERE id=?',[$d['field_id']??0])) throw new InvalidArgumentException('Select a field first.');
+        query('INSERT INTO sf_wells(field_id,name,status,lift,tvd,md,tubing_id,api,gas_sg,temp_f,pr,pi,rsb) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[$d['field_id'],...array_values($values)]);
+    }
+    audit($before?'Updated well':'Added well',$name,['before'=>$before,'after'=>$values]);
+}
+function writeProduction(array $d): void {
+    global $user;
+    $w=one('SELECT w.id,w.name,f.name AS field FROM sf_wells w JOIN sf_fields f ON f.id=w.field_id WHERE w.id=?',[$d['well_id']??0]);
+    if (!$w) throw new InvalidArgumentException('Select a well in this field.');
+    $day=ymd($d['day']??null);
+    $values=[];
+    foreach(['oil','gas','water','hours'] as $k) $values[$k]=round(num($d[$k]??null,$k,0,$k==='hours'?24:1000000000),3);
+    if (!$values['hours'] && array_sum($values)>0) throw new InvalidArgumentException('Nonzero volumes require positive producing hours.');
+    $values['whp']=($d['whp']??'')===''?null:round(num($d['whp'],'Wellhead pressure',.001,50000),3);
+    $values['notes']=clean($d['notes']??'','notes',500,true);
+    $before=null;
+    if (!empty($d['id'])) {
+        $before=one('SELECT * FROM sf_production WHERE id=? FOR UPDATE',[$d['id']]);
+        if (!$before || $before['version']!==(int)($d['version']??0)) fail('Another user changed this record. Reload and review it.',409);
+        query('UPDATE sf_production SET well_id=?, day=?,oil=?,gas=?,water=?,hours=?,whp=?,notes=?,updated_by=?,version=version+1 WHERE id=?',
+          [$w['id'],$day,...array_values($values),$user['id'],$d['id']]);
+    } else {
+        query('INSERT INTO sf_production(well_id,day,oil,gas,water,hours,whp,notes,updated_by) VALUES(?,?,?,?,?,?,?,?,?)',
+          [$w['id'],$day,...array_values($values),$user['id']]);
+    }
+    audit($before?'Corrected production':'Recorded production',"{$w['field']} / {$w['name']} · $day",['before'=>$before,'after'=>['day'=>$day,'well_id'=>$w['id']]+$values]);
+}
+function dashboard(array $d): array {
+    $fields=allRows("SELECT * FROM sf_fields ORDER BY demo,name");
+    $field=(int)($d['field']??0)?:($fields[0]['id']??0);
+    $last=one("SELECT MAX(p.day) AS day FROM sf_production p JOIN sf_wells w ON w.id=p.well_id WHERE w.field_id=?",[$field])['day'];
+    $end=ymd(($d['end']??'')?:($last?:date('Y-m-d')));
+    $days=(int)num($d['days']??30,'Days',1,366);
+    $start=date('Y-m-d',strtotime("$end -".($days-1)." days"));
+    $wells=allRows("SELECT w.*,p.day,p.oil,p.gas,p.water,p.hours,p.whp FROM sf_wells w LEFT JOIN sf_production p
+        ON p.well_id=w.id AND p.day=(SELECT MAX(z.day) FROM sf_production z WHERE z.well_id=w.id AND z.day<=?)
+        WHERE w.field_id=? ORDER BY w.name",[$end,$field]);
+    $series=allRows("SELECT p.day,SUM(p.oil) oil,SUM(p.gas) gas,SUM(p.water) water,COUNT(*) reports
+        FROM sf_production p JOIN sf_wells w ON w.id=p.well_id WHERE w.field_id=? AND p.day BETWEEN ? AND ? GROUP BY p.day ORDER BY p.day",[$field,$start,$end]);
+    $cases=allRows("SELECT c.id,c.name,c.mode,c.well_id,c.created_at,u.name AS author,w.name well,f.name field FROM sf_cases c
+        JOIN sf_users u ON u.id=c.created_by LEFT JOIN sf_wells w ON w.id=c.well_id LEFT JOIN sf_fields f ON f.id=w.field_id ORDER BY c.id DESC");
+    return compact('fields','field','wells','series','cases','start','end','days','last');
+}
+function production(array $d): array {
+    $args=[(int)$d['field'],ymd($d['start']),ymd($d['end'])];
+    $where=" FROM sf_production p JOIN sf_wells w ON w.id=p.well_id WHERE w.field_id=? AND p.day BETWEEN ? AND ?";
+    if(!empty($d['well'])) { $where.=' AND p.well_id=?'; $args[]=(int)$d['well']; }
+    $total=one("SELECT COUNT(*) AS n, SUM(oil) oil, SUM(gas) gas, SUM(water) water $where",$args);
+    $offset=max(0,(int)($d['offset']??0));
+    $limit=!empty($d['export'])?1000:50;
+    $rows=allRows("SELECT p.*, w.name well $where ORDER BY day DESC, w.name LIMIT $limit OFFSET $offset",$args);
+    return compact('rows','total');
+}
+function papers(array $d): array {
+    global $user;
+    $text=clean($d['q']??'','search',140,true);
+    $args=[$user['id']];
+    $where=" FROM sf_papers p LEFT JOIN sf_bookmarks b ON p.doi=b.doi AND b.user_id=? WHERE 1=1";
+    if (!empty($d['topic'])) { $where.=' AND topic=?'; $args[]=$d['topic']; }
+    if (!empty($d['saved'])) $where.=' AND b.doi IS NOT NULL';
+    if ($text!=='') {
+        $where.=" AND (p.title LIKE ? OR p.authors LIKE ? OR p.doi LIKE ? OR p.publication LIKE ?)";
+        $args=array_merge($args,array_fill(0,4,'%'.addcslashes($text,'\\%_').'%'));
+    }
+    $count=one("SELECT COUNT(*) n $where",$args)['n'];
+    $offset=max(0,(int)($d['offset']??0));
+    $rows=allRows("SELECT p.*,b.doi IS NOT NULL AS saved $where ORDER BY p.year DESC,p.doi LIMIT 25 OFFSET $offset",$args);
+    $topics=allRows('SELECT topic,COUNT(*) AS n FROM sf_papers GROUP BY topic ORDER BY topic');
+    return compact('rows','topics','count');
+}

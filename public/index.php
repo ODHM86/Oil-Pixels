@@ -1,0 +1,20 @@
+<?php
+require __DIR__.'/../src/base.php';
+secureHeaders();
+if (!empty($_SERVER["PATH_INFO"])) {http_response_code(404);exit;}
+try {
+    if (!config()) {header('Location: install.php');exit;}
+    $db=database(config());
+    if (!installed()) {header('Location: install.php');exit;}
+} catch(Throwable $e) {
+    http_response_code(503);exit('StrataField cannot connect to MySQL. Verify the database service and settings.');
+}
+?>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StrataField</title>
+<link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="assets/main.css">
+<script defer src="assets/app.js"></script>
+</head><body><div id="root"></div><dialog id="panel"></dialog><div id="notice" role="status"></div>
+<noscript>Enable JavaScript to use StrataField.</noscript></body></html>

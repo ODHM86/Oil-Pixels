@@ -1,0 +1,110 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../src/base.php';
+require __DIR__.'/../src/operations.php';
+require __DIR__.'/../src/Engineering.php';
+secureHeaders();
+protect(function() {
+    global $db,$user;
+    $d=requestData();
+    $action=$d['action']??'';
+    $db=database(config()??[]);
+    $sid=hash('sha256',$_COOKIE['strata_sid']??'');
+    if ($action==='login') {
+        $email=strtolower(clean($d['email']??'','email',190));
+        $key=hash('sha256',$email.'|'.$_SERVER['REMOTE_ADDR']);
+        query('DELETE FROM sf_attempts WHERE started_at < NOW() - INTERVAL 15 MINUTE');
+        query('INSERT INTO sf_attempts(id,failures,started_at) VALUES(?,1,NOW()) ON DUPLICATE KEY UPDATE failures=failures+1',[$key]);
+        if (one('SELECT failures FROM sf_attempts WHERE id=?',[$key])['failures']>10) fail('Too many attempts. Try again in 15 minutes.',429);
+        $u=one("SELECT id,password_hash FROM sf_users WHERE email=? AND enabled=1",[$email]);
+        if (!password_verify((string)($d['password']??''),$u['password_hash']??'$2y$12$wNcch1jThfYdHUWajkzBR.KiGDo6XnyZWW8TUXgn5axBauUOHusJ.') || !$u) fail('Invalid email or password.',401);
+        query('DELETE FROM sf_attempts WHERE id=?',[$key]);
+        query('DELETE FROM sf_sessions WHERE id=? OR expires_at<=NOW()',[$sid]);
+        $secret=bin2hex(random_bytes(32));
+        query('INSERT INTO sf_sessions(id,user_id,csrf,expires_at) VALUES(?,?,?,NOW()+INTERVAL 8 HOUR)',[hash('sha256',$secret),$u['id'],bin2hex(random_bytes(32))]);
+        cookieSession($secret);
+        reply(['ok'=>true]);
+    }
+    $user=one('SELECT u.id,u.email,u.name,u.role,s.csrf FROM sf_sessions s JOIN sf_users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>NOW() AND u.enabled=1',[$sid]);
+    if (!$user) fail('Sign in to continue.',401);
+    if ($action==='init') reply(['user'=>$user,'schema'=>Engineering::schema()]);
+    if (!hash_equals($user['csrf'],$_SERVER['HTTP_X_CSRF']??'')) fail('Refresh this page to renew your session.',403);
+    switch ($action) {
+        case 'logout': query('DELETE FROM sf_sessions WHERE id=?',[$sid]); cookieSession('');reply(['ok'=>true]);
+        case 'dashboard': reply(dashboard($d));
+        case 'production': reply(production($d));
+        case 'papers': reply(papers($d));
+        case 'bookmark':
+            query(!empty($d['save'])?'INSERT IGNORE INTO sf_bookmarks(user_id,doi) VALUES(?,?)':'DELETE FROM sf_bookmarks WHERE user_id=? AND doi=?',[$user['id'],$d['doi']]);reply(['ok'=>true]);
+        case 'compute': reply(Engineering::run($d['mode'],$d['inputs']??[]));
+        case 'case':
+            $case=one('SELECT * FROM sf_cases WHERE id=?',[$d['id']]);
+            if (!$case) fail('Case unavailable.',404);
+            $case['result']=json_decode($case['result'],true);
+            reply($case);
+        case 'users':
+            if ($user['role']!=='admin') fail('Administrator access required.',403);
+            reply(['rows'=>allRows("SELECT id,name,email,role,enabled FROM sf_users ORDER BY name")]);
+        case 'audit':
+            $offset=max(0,(int)($d['offset']??0));
+            reply(['rows'=>allRows("SELECT a.*,u.name FROM sf_audit a JOIN sf_users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 50 OFFSET $offset"),'count'=>one("SELECT COUNT(*) n FROM sf_audit")['n']]);
+        case 'password':
+            $prev=one('SELECT password_hash FROM sf_users WHERE id=?',[$user['id']]);
+            if (!password_verify($d['old']??'',$prev['password_hash'])) fail('Incorrect current password.');
+            $new=$d['password']??'';
+            if (strlen($new)<12 || strlen($new)>72 || str_contains($new,"\0")) fail('Use 12–72 bytes.');
+            $db->beginTransaction();
+            query("UPDATE sf_users SET password_hash=? WHERE id=?",[password_hash($new,PASSWORD_DEFAULT),$user['id']]);
+            query("DELETE FROM sf_sessions WHERE user_id=? AND id<>?",[$user['id'],$sid]);
+            audit('Password changed',$user['name']);
+            $db->commit();
+            reply(['ok'=>true]);
+    }
+    if ($user['role']==='viewer') fail('Read-only account.',403);
+    $db->beginTransaction();
+    switch ($action) {
+        case 'addUser':
+        case 'toggleUser':
+            if ($user['role']!=='admin') fail('Administrator access required.',403);
+            if ($action==='addUser') {
+                account($d,choice($d['role'],['viewer','engineer','admin'],'role'));
+                audit('Account created',$d['email'].' · '.$d['role']);
+            } else {
+                $id=(int)$d['id'];
+                if ($id===$user['id']) fail('You cannot disable your own account.');
+                query('UPDATE sf_users SET enabled=? WHERE id=?',[(int)!empty($d['enabled']),$id]);
+                query('DELETE FROM sf_sessions WHERE user_id=?',[$id]);
+                audit('Account access','User '.$id.(!empty($d['enabled'])?' enabled':' disabled'));
+            }
+            break;
+        case 'field':
+            $name=clean($d['name'],'field name');
+            query("INSERT INTO sf_fields(name,basin) VALUES(?,?)",[$name,clean($d['basin'],'basin',90,true)]);
+            $id=(int)$db->lastInsertId();
+            audit('Added field',$name);
+            break;
+        case 'well': saveWell($d);break;
+        case 'record': writeProduction($d);break;
+        case 'import':
+            if (empty($d['rows']) || count($d['rows'])>2000) fail('Use 1–2,000 data rows per batch.');
+            foreach ($d['rows'] as $i=>$row) {
+                unset($row['id']);
+                try {writeProduction($row);}
+                catch (InvalidArgumentException $e) {throw new InvalidArgumentException('Data row '.($i+1).'. '.$e->getMessage());}
+                catch(PDOException $e) {
+                    if (($e->errorInfo[1]??0)===1062) throw new InvalidArgumentException('Duplicate well and date at data row '.($i+1).'. No rows imported.');
+                    throw $e;
+                }
+            }
+            break;
+        case 'saveCase':
+            $result=Engineering::run($d['mode'],$d['inputs']);
+            $name=clean($d['name'],'case name',120);
+            query("INSERT INTO sf_cases(name,mode,well_id,result,created_by) VALUES (?,?,?,?,?)",[$name,$d['mode'],($d['well_id']??null)?:null,json_encode($result,JSON_THROW_ON_ERROR),$user['id']]);
+            audit('Saved case',$name.' · '.$d['mode']);
+            break;
+        default: fail('Unknown action.',404);
+    }
+    $db->commit();
+    reply(['ok'=>true,'id'=>$id??null]);
+});

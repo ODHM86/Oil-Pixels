@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - mysql.yaml
+  - web.yaml
+images:
+  # Set these to a registry your nodes can access and a unique release tag.
+  - name: stratafield
+    newName: localhost/stratafield
+    newTag: local
+configMapGenerator:
+  - name: stratafield-database
+    literals:
+      - DB_HOST=stratafield-mysql
+      - DB_PORT=3306
+      - DB_NAME=stratafield
+      - DB_USER=stratafield
+  - name: stratafield-web
+    literals:
+      - APP_HTTPS=0

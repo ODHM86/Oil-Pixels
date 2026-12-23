@@ -1,0 +1,21 @@
+# Optional. Replace both hostnames, choose your IngressClass and provision TLS.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: stratafield
+spec:
+  ingressClassName: replace-with-your-class
+  tls:
+    - hosts: [stratafield.example.com]
+      secretName: stratafield-tls
+  rules:
+    - host: stratafield.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: stratafield
+                port:
+                  number: 80

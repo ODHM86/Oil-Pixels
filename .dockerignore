@@ -1,0 +1,19 @@
+# Only runtime code, packaged data and server configuration enter the build.
+**
+!public/
+!public/**
+!src/
+!src/**
+!data/
+!data/papers.csv
+!deploy/
+!deploy/apache.conf
+!deploy/php.ini
+**/.env*
+**/.DS_Store
+**/*.bak
+**/*.log
+**/*.sql.gz
+
+!tools/
+!tools/import.php
