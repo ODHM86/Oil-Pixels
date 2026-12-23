@@ -1,7 +1,40 @@
-/.env*
-/config/local.php
-/config/install.key
-/config/*.tmp
+# Installer secrets and local configuration
+.env*
+/config/*
+!/config/README.txt
+*.key
+*.pem
+*.p12
+*.pfx
+*.cnf
+/secrets/
+
+# Only the public citation catalog belongs in data/. Keep field reports local.
+/data/*
+*.csv
+!/data/papers.csv
+*.xlsx
+*.xls
+/exports/
+/uploads/
+/backups/
+*.sql
+!/src/schema.sql
+*.sql.gz
+*.dump
+*.sqlite*
+*.bak
+*.zip
+*.tar
+*.tar.gz
+*.bundle
+
+# Local tools and system files
 __pycache__/
+*.py[cod]
 .DS_Store
 *.log
+*.tmp
+*.swp
+/.idea/
+/.vscode/

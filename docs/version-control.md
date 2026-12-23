@@ -1,0 +1,50 @@
+# Working with StrataField in Git
+
+The main development branch is `main`. The tags `v1.0.0` and `v1.0.1` preserve the two original source packages. See the [release history](../CHANGELOG.md). The MySQL compatibility fix is in `v1.0.1`.
+
+## Review or install a release
+
+Run these commands from your local StrataField repository.
+
+```sh
+git fetch origin --tags
+git log --oneline --decorate --graph --all
+git diff --stat v1.0.0 v1.0.1
+git archive --format=zip --prefix=StrataField/ --output=../StrataField-source-v1.0.1.zip v1.0.1
+```
+
+Git stores the application source and the public DOI catalog. Keep deployment secrets, production exports and backups outside Git. Back up MySQL separately using the [deployment guide](deployment.md). Checking out an older tag leaves the database schema unchanged.
+
+## Make a change
+
+Create a branch with a descriptive name, edit the relevant files and run the tests. For example, for a change to the PHP installer use
+
+```sh
+git switch main
+git pull --ff-only
+git switch -c fix/installer
+# Edit src/setup.php and its tests.
+php tests/database-version.php
+php tests/engineering.php
+python3 -B tools/test_catalog.py
+git status --short
+git add src/setup.php tests/database-version.php
+git diff --cached
+git commit -m "Improve installer compatibility"
+git push -u origin fix/installer
+```
+
+Open a pull request into `main` on GitHub. Review the changes and test with a disposable database when the schema or installer changes. After merging, pull the updated main branch.
+
+## Mark a new release
+
+Update the changelog and version references in the reviewed changes. After testing the merged commit, choose a new tag. For example, a future patch release could use the following commands.
+
+```sh
+git switch main
+git pull --ff-only
+git tag -a v1.0.2 -m "StrataField 1.0.2"
+git push origin v1.0.2
+```
+
+Use a new tag for each release. The tags track the code. Deployment is a separate step.

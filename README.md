@@ -2,6 +2,8 @@
 
 A PHP and MySQL workspace for field production, well performance and reservoir screening. The interface is in English. Consulte [Inicio rápido](docs/inicio.md) para leer las instrucciones de instalación en español.
 
+[Release history](CHANGELOG.md) · [Branches, changes and releases](docs/version-control.md)
+
 ## If version 1.0 stopped during the connection test
 
 The original wizard required MySQL 8.0.19. Version 1.0.1 selects import syntax for your server. If you saw the old minimum-version error, the wizard stopped before creating tables. Apply the four-file installer patch inside the existing StrataField folder, keeping its directory structure. Replace only `src/setup.php`, `src/schema.sql`, `public/install.php` and `public/assets/setup.js`. Keep your private `config/` directory and database. Refresh `/install.php` and retry with the same settings. The second step displays the detected server. If you use containers, rebuild and redeploy the web image, retaining the existing secrets and MySQL volume.
