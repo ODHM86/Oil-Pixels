@@ -37,6 +37,8 @@ services:
       DB_USER: stratafield
       DB_PASSWORD: ${STRATA_DB_PASSWORD:?Run sh deploy/init-env.sh}
       INSTALL_TOKEN: ${STRATA_INSTALL_TOKEN:?Run sh deploy/init-env.sh}
+      TELEMETRY_TOKEN: "${TELEMETRY_TOKEN:-}"
+      TELEMETRY_FIELD_ID: "${TELEMETRY_FIELD_ID:-}"
       APP_HTTPS: "${STRATA_HTTPS:-0}"
     ports:
       - "127.0.0.1:${STRATA_PORT:-8080}:8080"

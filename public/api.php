@@ -5,6 +5,8 @@ require __DIR__.'/../src/operations.php';
 require __DIR__.'/../src/Engineering.php';
 require __DIR__.'/../src/Assets.php';
 require __DIR__.'/../src/Bulk.php';
+require_once __DIR__.'/../src/Platform.php';
+require_once __DIR__.'/../src/Telemetry.php';
 secureHeaders();
 protect(function() {
     global $db,$user;
@@ -29,15 +31,24 @@ protect(function() {
     }
     $user=one('SELECT u.id,u.email,u.name,u.role,s.csrf FROM sf_sessions s JOIN sf_users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>NOW() AND u.enabled=1',[$sid]);
     if (!$user) fail('Sign in to continue.',401);
-    if ($action==='init') reply(['user'=>$user,'schema'=>Engineering::schema(),'upgrade'=>!currentSchema()]);
+    if ($action==='init') {
+        $user['installer']=$user['role']==='admin' && (int)$user['id']===installerId();
+        reply(['user'=>$user,'schema'=>Engineering::schema(),'upgrade'=>!platformReady(),'version'=>STRATA_VERSION]);
+    }
     if (!hash_equals($user['csrf'],$_SERVER['HTTP_X_CSRF']??'')) fail('Refresh this page to renew your session.',403);
     if ($action==='upgrade') {
-        if ($user['role']!=='admin') fail('Administrator access required.',403);
-        upgradeWorkspace();
+        upgradePlatform();
         reply(['ok'=>true]);
     }
-    if ($action!=='logout' && !currentSchema()) fail('Sign in as an administrator to upgrade to StrataField 1.1.0.',409);
+    if ($action!=='logout' && !platformReady()) fail('Sign in as the original installer to upgrade to StrataField 1.2.0.',409);
     switch ($action) {
+        case 'telemetry': reply(telemetryHistory($d));
+        case 'projects':
+        case 'project': reply(readProjects($d));
+        case 'administration':
+            requireInstaller();
+            reply(['version'=>STRATA_VERSION,'migrations'=>allRows('SELECT version,applied_at FROM sf_migrations ORDER BY applied_at DESC,version DESC'),
+                'gatewayField'=>telemetryField(),'signedPackages'=>class_exists('ZipArchive') && function_exists('sodium_crypto_sign_verify_detached')]);
         case 'wellLogs': reply(wellLogs($d));
         case 'logSamples': reply(logSamples($d));
         case 'logout': query('DELETE FROM sf_sessions WHERE id=?',[$sid]); cookieSession('');reply(['ok'=>true]);
@@ -53,9 +64,10 @@ protect(function() {
             $case['result']=json_decode($case['result'],true);
             reply($case);
         case 'users':
-            if ($user['role']!=='admin') fail('Administrator access required.',403);
+            requireInstaller();
             reply(['rows'=>allRows("SELECT id,name,email,role,enabled FROM sf_users ORDER BY name")]);
         case 'audit':
+            requireInstaller();
             $offset=max(0,(int)($d['offset']??0));
             reply(['rows'=>allRows("SELECT a.*,u.name FROM sf_audit a JOIN sf_users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 50 OFFSET $offset"),'count'=>one("SELECT COUNT(*) n FROM sf_audit")['n']]);
         case 'password':
@@ -71,15 +83,16 @@ protect(function() {
             reply(['ok'=>true]);
     }
     if ($user['role']==='viewer') fail('Read-only account.',403);
+    if ($action==='saveProject') reply(saveProject($d));
     if ($action==='bulkPreview') reply(bulkPreview($d));
     if ($action==='bulkCommit') reply(bulkCommit($d));
     $db->beginTransaction();
     switch ($action) {
         case 'addUser':
         case 'toggleUser':
-            if ($user['role']!=='admin') fail('Administrator access required.',403);
+            requireInstaller();
             if ($action==='addUser') {
-                account($d,choice($d['role'],['viewer','engineer','admin'],'role'));
+                account($d,choice($d['role'],['viewer','engineer'],'role'));
                 audit('Account created',$d['email'].' · '.$d['role']);
             } else {
                 $id=(int)$d['id'];

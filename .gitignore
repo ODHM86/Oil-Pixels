@@ -22,6 +22,10 @@
 !/src/schema.sql
 !/src/assets.sql
 !/src/logs.sql
+!/src/telemetry.sql
+!/src/platform.sql
+*.ed25519
+!/public/samples/*.csv
 *.sql.gz
 *.dump
 *.sqlite*

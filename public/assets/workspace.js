@@ -13,9 +13,9 @@ function discardImport() {
 }
 function showUpgrade() {
   document.body.className = 'auth';
-  const admin = user.role === 'admin';
-  root.innerHTML = `<main class="authbox">${brand}<h1>Upgrade to 1.1.0</h1>
-    <p>${admin ? 'Back up your database and stop other application versions before continuing. The upgrade adds asset and well log tables, links existing wells and preserves production, cases and accounts. The database user needs CREATE and REFERENCES during this step.' : 'Ask an administrator to sign in and upgrade this workspace.'}</p>
+  const admin = user.installer;
+  root.innerHTML = `<main class="authbox">${brand}<h1>Administration · 1.2.0</h1>
+    <p>${admin ? 'Back up your database and stop other application versions before continuing. Finish the upgrade by adding project, installer and telemetry tables. Production, cases, logs and accounts are preserved. The database user needs CREATE and REFERENCES during this step.' : 'Ask the original installer to sign in and upgrade this workspace.'}</p>
     <p role="alert" id="issue" hidden></p>
     <div class="line">${button('logout', 'Sign out')}${admin ? '<button class="primary grow" id="upgrade">Upgrade database</button>' : ''}</div></main>`;
   if (admin)

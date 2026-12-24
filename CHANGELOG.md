@@ -2,6 +2,16 @@
 
 The first two tags reproduce the previously delivered ZIP files. They record the source at each release, including the bundled bibliography. They contain no site configuration or database records.
 
+## v1.2.0
+
+- Restricted administration to the installation creator and introduced signed upgrade packages.
+- Added production and drilling twins with signal review, a read-only telemetry gateway and simulated remote controls.
+- Added a surface network editor, hydraulic checks and neural rate sweeps.
+- Added a seismic-pick and petrophysics wizard with 3D grid inspection, exports and single-phase reservoir pressure simulation.
+- Added field-scoped saved projects, neural sensitivity tools in all seven engineering calculators, public EIA and SEG examples, spreadsheet outlier flags and citation similarity.
+
+Read [Administration](docs/administration.md) before updating, especially the one-time bridge for 1.1.0. See the [model scope](docs/product-review.md).
+
 ## v1.1.0
 
 - Added a browser upgrade for existing databases and extended fresh setup for the six-level asset hierarchy and well log storage.

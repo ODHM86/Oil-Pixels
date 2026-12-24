@@ -61,6 +61,18 @@ spec:
                 secretKeyRef:
                   name: stratafield-secrets
                   key: STRATA_INSTALL_TOKEN
+            - name: TELEMETRY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: stratafield-telemetry
+                  key: TELEMETRY_TOKEN
+                  optional: true
+            - name: TELEMETRY_FIELD_ID
+              valueFrom:
+                secretKeyRef:
+                  name: stratafield-telemetry
+                  key: TELEMETRY_FIELD_ID
+                  optional: true
           startupProbe:
             httpGet:
               path: /health.php

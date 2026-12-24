@@ -1,19 +1,21 @@
-# StrataField 1.1.0
+# StrataField 1.2.0
 
 A PHP and MySQL workspace for field production, well performance and reservoir screening. The interface is in English. Consulte [Inicio rápido](docs/inicio.md) para leer las instrucciones de instalación en español.
 
 [Release history](CHANGELOG.md) · [Branches, changes and releases](docs/version-control.md)
 
-## New in 1.1.0
+## New in 1.2.0
 
-- Organize wells by country, region, basin, field and primary reservoir.
-- Edit and map Excel, CSV or pasted data in a browser spreadsheet. Preview inserts, updates and skips for production reports and measured-depth well logs.
-- Plot daily production, water cut, GOR, pressure and cumulative oil. View well log curves against depth and export the selected interval.
-- Change field, metric or individual units and inspect the equations in all seven engineering modules.
+- **[Installer administration](docs/administration.md)** manages user access, migration history, audit information and signed package upgrades. Only the original installer can enter this section.
+- **[Digital twin](docs/twin.md)** covers drilling and production scenarios, historical replay, authenticated read-only telemetry ingestion and signal quality. Remote operations are simulations only. Plant control requires a separately commissioned control system.
+- **[Surface network](docs/network.md)** connects well snapshots, pipes, junctions, separators and outlets. Review steady-state hydraulics and compare rate scenarios with a local neural surrogate.
+- **[Geomodeling](docs/geomodel.md)** turns interpreted seismic horizons and petrophysical controls into a 3D grid and a single-phase pressure simulation with one producer.
+- **[Field intelligence](docs/intelligence.md)** evaluates local neural models on field data and two public examples. Use sensitivity analysis in each engineering module and inspect solver checks before copying a candidate.
+- **[Product workflow review](docs/product-review.md)** explains what can be done in this release and which commercial capabilities are still outside its scope.
 
-[Upgrade an existing installation](docs/upgrade.md) · [Import spreadsheets](docs/import.md) · [Validation rules](docs/bulk.md) · [Units and equations](docs/units.md)
+**Existing 1.1.0 sites** should follow the [one-time admin bridge and package procedure](docs/administration.md) before deploying. Back up files and MySQL, keep your configuration and stop older instances. The installation package, bridge ZIP and signed update serve different purposes. For immutable deployments use the new web image and the installer-only schema migration. For a fresh site use the full package and the setup wizard.
 
-**Existing sites** should back up files and MySQL, stop old instances, install the new code, then sign in as administrator and select **Upgrade database**. Keep `config/local.php`, secrets and your database. The upgrade archive overlays a working 1.0.1 installation. New sites and sites that stopped at the original connection test should use the full package and the installer below.
+[Spreadsheet imports](docs/import.md) · [Validation rules](docs/bulk.md) · [Units and equations](docs/units.md) · [Earlier upgrades](docs/upgrade.md)
 
 The version check accepts MySQL 5.7.8+, including the [Percona Server 5.7.44-48](https://docs.percona.com/percona-server/5.7/release-notes/5.7.44-48.html) version format, and MariaDB 10.2.7+. Use a maintained database release for new deployments. MySQL versions before 8.0.16 [do not enforce CHECK constraints](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html). Enter and import field records through the application so its validation runs. The importer uses the [older VALUES syntax](https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html) on MySQL before 8.0.19 and on MariaDB.
 
@@ -33,7 +35,7 @@ For private cluster installation, TLS, backups and recovery see [Deployment](doc
 
 ## Alternative installation on a PHP host
 
-1. Use PHP 8.2–8.4 with PDO MySQL and mbstring, and a compatible MySQL or MariaDB server. Check [tested versions](docs/verification.md). Serve only the `public/` directory. Keep `config/`, `data/` and `src/` as siblings outside the document root. No package managers, external fonts or CDN are required.
+1. Use PHP 8.2–8.4 with PDO MySQL and mbstring (plus zip and sodium for signed package upgrades), and a compatible MySQL or MariaDB server. Check [tested versions](docs/verification.md). Serve only the `public/` directory. Keep `config/`, `data/` and `src/` as siblings outside the document root. No package managers, external fonts or CDN are required.
 2. Provision an empty UTF-8 database and a dedicated account. Use a generated password in place of the placeholder and restrict the database account host to the actual web server. For a same-machine example an administrator can run
 
 ```sql
@@ -59,9 +61,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES
 
 ## Scope and access
 
-One installation is one shared organization. Viewers can see and export field records, cases and audit information, calculate scenarios and bookmark articles. Engineers can also edit field data and save cases. Administrators can add or disable accounts in **Team access**. Select your name to change your password. Sessions are stored in MySQL, expire after eight hours and are revoked when access is disabled. Share initial passwords through a secure channel. Use separate installations for teams requiring data isolation.
+One installation is one shared organization. Viewers can inspect and export shared records, calculate scenarios and bookmark articles. Engineers can edit field data and save cases and projects. Only the original installer can view audit information, apply upgrades or manage accounts under **Administration**. Select your name to change your password. Sessions are stored in MySQL, expire after eight hours and are revoked when access is disabled. Share initial passwords through a secure channel. Use separate installations for teams requiring data isolation.
 
-Read [Engineering calculations and validation](docs/engineering.md) before using results. Models are deterministic screening tools for conventional oil wells. Match PVT, flow gradients and performance to measured data. Artificial lift provides preliminary ESP duty and continuous gas lift sensitivities. Equipment selection, operating limits, unloading valves, electrical systems and field safety require independent design and review. Decline is a scenario based on entered parameters. This release has no compositional simulator, 3D geological modeling, log interpretation, live SCADA integration, OSDU connector or independent commercial benchmark.
+Read [Engineering calculations and validation](docs/engineering.md) before using results. Models are deterministic screening tools for conventional oil wells. Match PVT, flow gradients and performance to measured data. Artificial lift provides preliminary ESP duty and continuous gas lift sensitivities. Equipment selection, operating limits, unloading valves, electrical systems and field safety require independent design and review. Decline is a scenario based on entered parameters. This release has no compositional or coupled multiphase reservoir simulator, direct equipment control, OSDU connector or independent commercial benchmark.
 
 ## Tests
 
@@ -74,6 +76,10 @@ php tests/bulk.php
 node tests/sheets.js
 node tests/importer.js
 node tests/units.js
+node tests/ml.js
+node tests/twin.js
+node tests/network.js
+node tests/geomodel.js
 python3 -B tools/test_catalog.py
 sh deploy/check.sh http://127.0.0.1:8080
 ```

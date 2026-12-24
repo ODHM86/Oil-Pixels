@@ -1,0 +1,97 @@
+# Digital twin for production and drilling
+
+Open **Digital twin** and select a well. Pick **Production** or **Drilling**, then choose a data source. Use **Field** or **Metric** to switch the form, trend, review ranges and CSV export. Click a tile or select the signal above the trend.
+
+| Source | Data and controls |
+| --- | --- |
+| Daily reports | Production only. Review up to 120 recorded days through the workspace end date. Replay or drag the slider. The rates reflect calendar-day volumes. Missing dates break the line. |
+| Simulator | Recalculate an illustrative hour at 30-second intervals. Change inputs under **Remote operations** and select **Run scenario**. Review results with the slider. |
+| PLC gateway | Inspect observations forwarded by a site gateway. While the tab is visible the browser polls every five seconds after the preceding request finishes. Only the newest 120 points within seven days are shown. |
+
+**Remote operations are simulated.** The application cannot change PLC settings or move equipment. Production reports, gateway data and simulations are separate. Selecting **Open simulator** uses the well record and model defaults. It does not fit controls to live measurements. **CSV** exports the full loaded series in the selected units, including source and quality.
+
+Engineers and the installation administrator can save simulation inputs, selected units, signal, well and applied review bands under a new scenario name. Other users can load these shared scenarios within the same field. Loading recalculates using the current well properties. To preserve an exact output series, export the CSV as well. Viewer changes remain local.
+
+## Read-only PLC integration
+
+A plant historian or an approved site gateway pushes JSON snapshots to StrataField over HTTPS. The gateway performs equipment-specific protocol translation, tag mapping, scaling, time alignment and quality assessment. There is no embedded Modbus, OPC UA or vendor PLC driver. The application keeps no controller credentials. A validated gateway connection, clock synchronization and protection of the operational network remain site responsibilities. Refer to [NIST SP 800-82 Rev. 3](https://csrc.nist.gov/pubs/sp/800/82/r3/final) when planning the industrial network boundary. Use the site’s alarm and safety systems for actual operations.
+
+1. In **Gateway guide**, read the site's numeric field ID and well ID. The server accepts one configured field per installation. The credential can submit samples for wells in that field.
+2. In the PHP environment set `TELEMETRY_FIELD_ID` to the positive field ID and `TELEMETRY_TOKEN` to a dedicated random 32–512 byte secret. Keep the token out of JavaScript, URLs, logs and Git. The Compose web service reads these two environment variables. Kubernetes can supply the same keys from the optional `stratafield-telemetry` Secret in the application namespace. Recreate or restart web instances when changing credentials. Leaving either setting unset disables ingestion.
+3. Restrict access to the endpoint to the authorized gateway. Use HTTPS. If TLS terminates at a trusted reverse proxy, set `APP_HTTPS=1` only behind the TLS boundary. The development server also accepts loopback. The endpoint requires a server-to-server request without an `Origin` header.
+4. Send `POST` to `telemetry.php` relative to the installation URL. Use `Content-Type: application/json` and `X-StrataField-Telemetry` with the dedicated token. Do not use an administrator password or a browser cookie. Keep each request within 4,096 bytes. A single request represents one well and one stream at one UTC second.
+
+The following two synthetic payloads illustrate the shape. Replace the well ID and timestamp for each request. The wire contract always uses field units, regardless of the selected display units.
+
+```json
+{
+  "mode": "production",
+  "well_id": 1,
+  "sampled_at": "2026-01-01T00:00:00Z",
+  "quality": "good",
+  "readings": {
+    "oil_stbd": 800,
+    "water_bbld": 200,
+    "gas_mscfd": 720,
+    "whp_psia": 345
+  }
+}
+```
+
+```json
+{
+  "mode": "drilling",
+  "well_id": 1,
+  "sampled_at": "2026-01-01T00:00:00Z",
+  "quality": "good",
+  "readings": {
+    "md_ft": 8400,
+    "wob_klbf": 22,
+    "rpm": 90,
+    "torque_lbft": 6200,
+    "rop_ft_h": 42,
+    "bit_in": 8.5
+  }
+}
+```
+
+- Production requires stock-tank oil in STB/d, water in bbl/d, gas in thousands of standard cubic feet per day and absolute wellhead pressure in psia. Drilling requires measured depth in ft, weight on bit in klbf, rotary speed in rpm, torque in lbf·ft, penetration rate in ft/h and diameter in inches. Use JSON numbers. Unknown channels and extra top-level properties are rejected.
+- A `good` snapshot requires all listed measurements. A snapshot marked `uncertain` or `bad` may use an empty `readings` object. The interface hides unreliable measurements, displays quality and breaks the trend. The server rejects samples older than 600 seconds or more than five seconds ahead of server UTC. Data older than 30 seconds are marked stale. A failed poll retains the last observations with a connection warning.
+- A successful insert returns HTTP 201. Duplicate well, stream and sample time returns 409 without replacing the earlier sample. Disabled ingestion returns 404. Check credentials or request origin on 401, HTTPS on 403, body size on 413, content type on 415 and sample validation on 422.
+- Each accepted insert removes at most 100 expired samples from that same well and stream. Dormant streams may retain older rows in storage. Use a site-managed retention policy for physical deletion and the historian for archival storage.
+
+## Models and units
+
+**Production** uses constant liquid [productivity index](https://glossary.slb.com/terms/p/productivity_index_pi) `J` in STB/d/psi, reservoir pressure `Pr` in psia and drawdown `d` as a percentage. The starting rate `q₀` is the latest reported liquid scaled to 24 producing hours when it lies between zero and `J Pr` and the report has positive producing hours. Otherwise the starting rate is `0.2 J Pr`. The default water cut and GOR use reported ratios where available, otherwise 20% and 800 scf/STB. The model caps default GOR at 100,000 scf/STB.
+
+At minute 15 a prescribed target is applied. For elapsed time `t` in minutes following that step and positive time constant `τ` in minutes, the simulator uses a [first-order response](https://ctms.engin.umich.edu/CTMS/index.php?example=Introduction&section=SystemAnalysis).
+
+```text
+q* = J Pr d / 100
+qL = q* + (q₀ − q*) exp(−t / τ)
+Pwf = Pr − qL / J
+qo = qL (1 − Wcut / 100)
+qw = qL − qo
+qg = qo GOR / 1000
+```
+
+Liquid and oil use surface barrels per day. Gas is in Mscf/d. For measured data, water cut is `100 qw / (qo + qw)` and GOR is `1000 qg / qo`. A zero denominator produces a blank value. The simulated pressure is flowing bottomhole pressure. The gateway reports absolute wellhead pressure. This approximation omits multiphase tubing hydraulics, pressure transient modeling, lift response and field calibration.
+
+**Drilling** starts at the selected well's measured depth. The prescribed rate of penetration ramps linearly from initial to final between minutes 15 and 25, then stays constant. Each 30-second interval advances measured depth by `(R₁ + R₂) Δt / 2` with time in hours. Weight, speed, diameter and torque remain fixed in the simulation.
+
+Mechanical specific energy estimates work per removed rock volume following [Teale's specific-energy concept](https://www.sciencedirect.com/science/article/pii/0148906265900227) and the [review of drilling energy models](https://www.mdpi.com/1996-1073/15/9/3162).
+
+```text
+A = π D² / 4
+MSE = (1000 W + 120 π N T / R) / A
+```
+
+With `D` in inches, `W` in klbf, `N` in rpm, `T` in lbf·ft and `R` in ft/h, MSE is in psi. A zero penetration rate leaves MSE undefined. Surface torque may include string friction. The model does not infer rock strength, predict well control or recommend drilling settings.
+
+## Signal review
+
+Use **Review below** and **Review above** to apply optional advisory bands to the selected channel. The latest five flags are displayed. The local model requires at least 32 consecutive usable samples. Missing or poor-quality values break the window, as do intervals greater than a day for daily reports or 30 seconds for gateway data.
+
+The neural estimator uses the preceding three values. Training excludes the final point and the preceding eight comparison targets. On those eight one-step predictions the application compares mean absolute error against persistence, which repeats the prior value. The neural estimate is used only if its error is lower. Constant histories use a constant baseline. The latest reading is flagged when its absolute residual exceeds the largest of four times the selected model's comparison error, 2% of the expected magnitude, or a floor of 0.000001 native units. This heuristic can miss faults or flag normal changes. It provides no independent safety assurance.
+
+Run `node tests/twin.js` for deterministic model checks. The optional `tests/twin.py` loopback integration test writes synthetic readings and requires a disposable sample installation. Run `python3 -B tests/twin.py --help` for the test options.

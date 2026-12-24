@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/Assets.php';
+require_once __DIR__.'/Platform.php';
 
 /**
  * VERSION() identifies the database, not the PHP client library. MariaDB
@@ -114,11 +115,13 @@ function setup(array $data): array {
     if (!one("SELECT GET_LOCK(CONCAT('sf_',MD5(DATABASE())),3) AS locked")['locked'] || installed()) fail('Setup is locked.',409);
     foreach (explode(';',file_get_contents(__DIR__.'/schema.sql')) as $sql) if (trim($sql)!=='') $db->exec($sql);
     createAssetTables();
+    createPlatformTables();
     $db->beginTransaction();
     $uid=account($data['admin']??[],'admin');
     $user=['id'=>$uid];
     if (!empty($data['sample'])) sampleField($uid);
     populateAssets();
+    registerPlatform($uid);
     $n=importPapers(PAPER_FILE);
     audit('Installation','Workspace initialized with '.number_format($n).' citations.');
     if ($local) {

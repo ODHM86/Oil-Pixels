@@ -55,16 +55,6 @@ function populateAssets(): void {
     }
     query("INSERT INTO sf_migrations(version) VALUES('1.1.0')");
 }
-function upgradeWorkspace(): void {
-    global $db;
-    if (!one("SELECT GET_LOCK(CONCAT('sf_',MD5(DATABASE())),3) AS locked")['locked']) fail('Upgrade in progress. Reload shortly.',409);
-    if (currentSchema()) return;
-    createAssetTables();
-    $db->beginTransaction();
-    populateAssets();
-    audit('Upgrade','StrataField 1.1.0 · asset hierarchy and well logs');
-    $db->commit();
-}
 function saveField(array $d): int {
     global $db;
     $name=clean($d['name']??'','field name');

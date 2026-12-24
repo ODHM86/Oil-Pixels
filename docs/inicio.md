@@ -2,7 +2,13 @@
 
 La aplicación se instala desde el navegador y usa PHP, MySQL, CSS y JavaScript. La interfaz y los nombres de los controles están en inglés.
 
-## Actualizar a la versión 1.1.0
+## Actualizar de 1.1.0 a 1.2.0
+
+Haz una copia de seguridad de MySQL y los archivos. Pausa la escritura y conserva la configuración privada. Solo la cuenta que realizó la instalación original puede administrar el sistema. En un servidor PHP tradicional habilita las extensiones zip y sodium. Extrae el puente `StrataField-1.1.0-admin-bridge.zip` en la raíz de StrataField una sola vez. Inicia sesión como instalador y abre `upgrade.php` en el mismo sitio. Selecciona `StrataField-1.2.0-upgrade.zip` sin descomprimir, comprueba la firma, confirma el respaldo, instala y continúa con **Upgrade database**. En Docker y Kubernetes despliega la imagen nueva y realiza la migración con la cuenta del instalador. Lee la [guía de administración](administration.md).
+
+En **Modeling**, abre **Digital twin** para simular operaciones de producción y perforación o consultar telemetría de solo lectura. Los controles remotos son simulados. **Surface network** permite construir redes de recolección. **Geomodeling** genera una malla 3D a partir de horizontes sísmicos interpretados y controles petrofísicos para simular presión en una fase. **Field intelligence** compara predicciones de la red neuronal con una referencia sencilla. Consulta los [límites de los modelos](product-review.md).
+
+## Actualización anterior a 1.1.0
 
 StrataField admite MySQL desde 5.7.8, incluida la cadena de versión 5.7.44-48 de Percona, y MariaDB desde 10.2.7. Si el asistente anterior se detuvo al comprobar la versión y la base de datos está vacía, usa el paquete completo y vuelve a abrir `/install.php`.
 

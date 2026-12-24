@@ -1,0 +1,345 @@
+#twWorkspace,
+.twStack {
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+}
+.twStack {
+  align-content: start;
+}
+.twBar {
+  display: flex;
+  align-items: flex-end;
+  padding: 15px 18px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.twBar label {
+  margin: 0;
+  max-width: 220px;
+}
+.twBar select {
+  min-width: 110px;
+  margin-bottom: 0;
+}
+.twBar [name='twWell'] {
+  min-width: 135px;
+}
+.twSwitch {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  background: #eef3f7;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.twSwitch button {
+  padding: 5px 12px;
+  min-height: 31px;
+  border: 1px solid transparent;
+  background: none;
+  color: #526678;
+  box-shadow: none;
+}
+.twSwitch button[aria-pressed='true'] {
+  background: #fff;
+  border-color: var(--border);
+  box-shadow: 0 1px 3px #16243212;
+  color: var(--green);
+}
+#twStatus {
+  margin-left: auto;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+}
+.twFlag,
+.twRemote .cap span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 14px;
+  background: #eef3f8;
+  color: #485e72;
+}
+.twFlag::before {
+  content: '';
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tw-online {
+  background: #dbf7ed;
+  color: #00665b;
+}
+.tw-warn {
+  background: #ffede1;
+  color: #943d17;
+}
+.tw-model,
+.twRemote .cap span {
+  background: #ebf1ff;
+  color: #3f5ca4;
+}
+#twMessage {
+  font-size: 13px;
+  color: #576c82;
+  margin: -5px 2px;
+}
+#twMessage.twWarning {
+  padding: 11px 16px;
+  border: 1px solid #f8d3bf;
+  background: #fff4ea;
+  border-radius: 10px;
+  color: #903d17;
+}
+.twStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.twTile.card {
+  display: grid;
+  align-content: start;
+  position: relative;
+  padding: 17px;
+  gap: 6px;
+  text-align: left;
+  justify-content: stretch;
+  transition: border-color 0.12s;
+  min-height: 105px;
+  white-space: normal;
+}
+.twTile.card:hover {
+  background: #f9fcfd;
+}
+.twTile.card[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 -3px var(--accent);
+}
+.twTile span {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.twTile span::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.twTile strong {
+  font-size: clamp(18px, 1.65vw, 25px);
+  font-weight: 650;
+  letter-spacing: -0.3px;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.twTile small {
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.twTile .spark {
+  position: static;
+  width: 100%;
+  height: 25px;
+  display: block;
+  justify-self: end;
+  max-width: 110px;
+}
+.twLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(296px, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.twMain .chart {
+  height: clamp(220px, 26vh, 320px);
+}
+.twMain .cap select {
+  width: auto;
+}
+#twTime,
+.twForm,
+.twInner,
+#twPanel,
+#twEvents > small {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px 18px;
+  flex-wrap: wrap;
+}
+#twTime input[type='range'] {
+  flex: 1;
+  min-width: 75px;
+  border: 0;
+  padding: 0;
+  accent-color: var(--green);
+}
+#twTime small {
+  white-space: nowrap;
+}
+#twInference {
+  background: #f3f8fb;
+  border: 1px solid #dbe7ef;
+  border-radius: 9px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  margin: 0 19px;
+  padding: 14px;
+}
+#twInference > strong {
+  color: #37556d;
+}
+#twInference > div {
+  display: grid;
+  gap: 4px;
+}
+.twForm {
+  align-items: flex-end;
+}
+.twForm label {
+  flex: 1;
+  min-width: 128px;
+  margin: 0;
+}
+.twForm input {
+  margin-bottom: 0;
+}
+#twEquipment {
+  margin: 0 19px;
+  border-radius: 10px;
+  background: linear-gradient(107deg, #10273d, #144e5a);
+  overflow: hidden;
+}
+#twEquipment svg {
+  display: block;
+  width: 100%;
+  max-height: 164px;
+}
+#twPanel,
+.twInner {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#twPanel p {
+  font-size: 13px;
+  margin: 0;
+}
+#twPanel .wide,
+.twInner select {
+  margin: 0;
+}
+#twPanel label {
+  font-size: 12px;
+  min-width: 0;
+  margin: 0 0 12px;
+}
+#twInputs .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+#twInputs input {
+  margin-bottom: 0;
+}
+#twUnsaved {
+  color: #9a5910;
+  margin-bottom: 10px;
+  display: block;
+}
+.twInner {
+  padding-top: 0;
+}
+.twNotes summary {
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 16px 20px;
+}
+.twNotes > div {
+  font-size: 13px;
+  padding: 0 20px 10px;
+}
+@media (max-width: 1100px) {
+  .twLayout {
+    grid-template-columns: minmax(0, 1.65fr) minmax(268px, 1fr);
+  }
+  .twBar {
+    gap: 10px;
+  }
+  .twStats {
+    gap: 10px;
+  }
+  .twTile.card {
+    padding: 12px;
+  }
+}
+@media (max-width: 940px) {
+  .twLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .twStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .twBar label {
+    flex-grow: 1;
+    max-width: 100%;
+  }
+  .twTile.card {
+    min-height: 88px;
+  }
+  .twTile .spark {
+    height: 19px;
+  }
+  .twBar {
+    padding: 12px;
+  }
+  #twStatus {
+    margin-left: 0;
+  }
+}
+@media (max-width: 460px) {
+  .twSwitch {
+    width: 100%;
+  }
+  .twSwitch button {
+    flex: 1;
+  }
+  .twBar label {
+    min-width: 108px;
+  }
+  .twBar [name='twWell'],
+  .twBar select {
+    min-width: 0;
+  }
+  .twMain .chart {
+    margin: 0 9px;
+  }
+  .twMain .cap {
+    padding: 15px;
+  }
+  .twTile span {
+    font-size: 12px;
+  }
+  .twTile span::before {
+    flex-shrink: 0;
+  }
+  .twRemote .cap span {
+    font-size: 11px;
+  }
+  #twInference {
+    margin: 0 12px;
+  }
+}

@@ -28,6 +28,11 @@ const addDay = (s, n) => new Date(Date.parse(s) + 864e5 * n).toISOString().slice
 const cut = (r) => (+r.oil + +r.water > 0 ? (100 * r.water) / (+r.oil + +r.water) : null);
 const obj = (f) => Object.fromEntries(new FormData(f));
 const paths = {
+  twin: 'M3 4h18v16H3zM3 12h4l2-5 4 10 2-5h6',
+  network: 'M4 4h5v5H4zM15 15h5v5h-5zM15 4h5v5h-5zM9 6h6M7 9v8h8',
+  geomodel: 'M2 7l10-5 10 5-10 5zM2 7v10l10 5 10-5V7M12 12v10M2 12l10 5 10-5',
+  intelligence: 'M3 20V4m0 16h18M6 16l4-5 4 2 6-8m-5 1 5-1 0 5',
+  administration: 'M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6',
   assets: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
   logs: 'M3 3h18v18H3zM8 3v18m6-18-3 5 6 4-5 4 4 5M3 8h5M3 13h5M3 18h5',
   overview: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -152,6 +157,7 @@ async function api(action, data = {}) {
   return response;
 }
 function login() {
+  document.dispatchEvent(new Event('sf:logout'));
   user = null;
   panel.close();
   document.body.className = 'auth';
@@ -214,12 +220,18 @@ const titles = {
   papers: 'Paper library',
   audit: 'Activity log',
   users: 'Team access',
+  administration: 'Administration',
+  intelligence: 'Field intelligence',
+  twin: 'Digital twin',
+  network: 'Surface network',
+  geomodel: 'Geomodeling',
 };
 const title = (p) => schema[p]?.label || titles[p];
 const navGroups = () => [
   ['Operations', ['overview', 'assets', 'wells', 'production', 'logs']],
+  ['Modeling', ['twin', 'network', 'geomodel', 'intelligence']],
   ['Engineering', ['pvt', 'nodal', 'vlp', 'horizontal', 'lift', 'decline', 'volumetrics', 'cases']],
-  ['Workspace', ['papers', 'audit', ...(user.role === 'admin' ? ['users'] : [])]],
+  ['Workspace', ['papers', ...(user.installer ? ['administration'] : [])]],
 ];
 function navigate(k) {
   if (!discardImport()) return;
@@ -235,8 +247,11 @@ function navigate(k) {
 }
 function shell() {
   document.body.classList.remove('opened');
-  const parent = { importProduction: 'production', importLogs: 'logs' }[page] || page;
-  const group = navGroups().find((g) => g[1].includes(parent))[0];
+  const parent =
+    { importProduction: 'production', importLogs: 'logs', users: 'administration', audit: 'administration' }[
+      page
+    ] || page;
+  const group = navGroups().find((g) => g[1].includes(parent))?.[0] || 'Administration';
   document.title = title(page) + ' · StrataField';
   root.innerHTML = `<aside>${brand}<nav>${navGroups()
     .map(
@@ -258,7 +273,7 @@ function shell() {
     ${opts([...db.fields.map((f) => [f.id, f.name]), ...(canWrite() ? [['new', '+ Add field']] : [])], db.field)} </select>${icon('down')}</div>
     ${field()?.demo ? '<span class="demo">Sample data</span>' : ''}
     <div class="grow"></div><button data-act="search" class="finder">${icon('search')}<span>Find a well or tool</span><kbd>⌘ K</kbd></button>
-    ${tool('guide', 'Help and units', 'help')}</header><main id="content" data-group="${group}"></main></div>`;
+    ${user.installer ? tool('nav', 'Administration', 'administration', 'administration') : ''}${tool('guide', 'Help and units', 'help')}</header><main id="content" data-group="${group}"></main></div>`;
   $('#field').onchange = guard(async (e) => {
     if (!discardImport()) {
       e.target.value = db.field;
@@ -293,9 +308,13 @@ const addBtn = () =>
     : '';
 async function render() {
   const turn = ++requestId;
+  if (['users', 'audit', 'administration'].includes(page) && !user.installer) page = 'overview';
   shell();
   const content = $('#content');
-  if (!field() && ['overview', 'assets', 'wells', 'production', 'logs'].includes(page)) {
+  if (
+    !field() &&
+    ['overview', 'assets', 'wells', 'production', 'logs', 'twin', 'network', 'geomodel'].includes(page)
+  ) {
     content.innerHTML =
       heading(addBtn()) +
       empty(
@@ -315,8 +334,14 @@ async function render() {
   else if (schema[page]) await engineering(turn);
   else if (page === 'cases') cases();
   else if (page === 'papers') await library(turn);
+  else if (page === 'twin') await openTwin(turn);
+  else if (page === 'geomodel') await openGeomodel(turn);
+  else if (page === 'network') await openNetwork(turn);
+  else if (page === 'intelligence') await openIntelligence(turn);
+  else if (page === 'administration') await openAdministration(turn);
   else if (page === 'users') await users(turn);
-  else await audit(turn);
+  else if (page === 'audit') await audit(turn);
+  if (turn === requestId) attachAdvisor();
 }
 
 function spark(values, color, key) {
@@ -707,6 +732,27 @@ async function library(turn) {
        .join('') || empty('No matching records. Try another term or topic.')
    }
     ${data.count > 25 ? pager(+data.count, 25) : ''}</section>`;
+  const titles = data.rows.map((r) => r.title);
+  $$('article', $('#content')).forEach((article, index) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'link sf-related';
+    b.textContent = 'Similar on this page';
+    b.onclick = () => {
+      const ranked = FieldML.related(titles, index);
+      const matches = ranked
+        .map(
+          ({ i, score }) =>
+            `<p><a href="https://doi.org/${esc(encodeURI(data.rows[i].doi))}" target="_blank" rel="noopener noreferrer">${esc(titles[i])}</a><br><small>Title similarity · ${fmt(score * 100, 1)}%</small></p>`,
+        )
+        .join('');
+      modal(
+        'Related citations',
+        `<p>Term-weighted title similarity within these results. These scores do not measure study quality.</p>${matches || empty('No overlapping weighted title terms on this page.')}`,
+      );
+    };
+    $('.grow', article).append(b);
+  });
   $('#lookup').onsubmit = guard(async (e) => {
     e.preventDefault();
     const d = obj(e.target);
@@ -722,7 +768,8 @@ async function users(turn) {
   if (turn !== requestId) return;
   $('#content').innerHTML =
     heading(
-      button('newUser', 'Add user', 'plus', 'primary'),
+      button('nav', 'Administration', 'administration', '', 'administration') +
+        button('newUser', 'Add user', 'plus', 'primary'),
       'Everyone in this workspace can see all fields and cases.',
     ) +
     `<section class="card">${table(['Name', 'Email', 'Role', 'Access', ''], data.rows.map((u) => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.role)}</td><td>${u.enabled ? 'Enabled' : 'Disabled'}</td><td>${u.id === user.id ? 'You' : button(u.enabled ? 'disable' : 'enable', u.enabled ? 'Disable' : 'Enable', '', '', u.id)}</td></tr>`).join(''))}</section>`;
@@ -732,7 +779,10 @@ async function audit(turn) {
   if (turn !== requestId) return;
   currentRows = data.rows;
   $('#content').innerHTML =
-    heading('', 'Changes to records and workspace access, newest first.') +
+    heading(
+      button('nav', 'Administration', 'administration', '', 'administration'),
+      'Changes to records and workspace access, newest first.',
+    ) +
     `<section class="card">${table(['Action', 'Description', 'User', 'UTC', ''], data.rows.map((a) => `<tr><td>${esc(a.action)}</td><td class="notes">${esc(a.summary)}</td><td>${esc(a.name)}</td><td>${esc(a.created_at)}</td><td>${a.changes ? button('change', 'Details', '', 'link', a.id) : ''}</td></tr>`).join(''))}${pager(data.count)}</section>`;
 }
 
@@ -806,7 +856,7 @@ document.addEventListener(
         return quickFind();
       case 'guide':
         return modal(
-          'StrataField 1.1.0',
+          'StrataField 1.2.0',
           `<h3>Production records</h3><p>Each well has one report per calendar day. Enter oil in STB, water in bbl, gas in Mscf (1,000 scf) and time on stream in hours. The overview compares the last day with the day before. Missing reports stay blank.</p>
       <h3>Engineering cases</h3><p>Choose field or metric units in each module. Pressures are absolute. Expand the equations for the method, variables and assumptions. Well inputs use the latest report through the selected date. Target rates are scaled to 24 hours on stream. Verify assumptions and remove any recycled lift gas from the measured GOR.</p>
       <p>Save cases to compare alternatives. The engineering guide included with the package details the models and limitations.</p>
@@ -925,7 +975,7 @@ document.addEventListener(
           'Add user',
           input('name', 'Full name') +
             input('email', 'Email', '', 'email') +
-            select('role', 'Access', ['viewer', 'engineer', 'admin'], 'viewer') +
+            select('role', 'Access', ['viewer', 'engineer'], 'viewer') +
             input(
               'password',
               'Initial password · 12–72 bytes',
@@ -933,7 +983,7 @@ document.addEventListener(
               'password',
               'required autocomplete="new-password" minlength="12"',
             ) +
-            '<p>Viewers can read and calculate. Engineers can edit field data. Administrators can also manage access.</p>',
+            '<p>Viewers can read and calculate. Engineers can edit field data. The original installer manages access.</p>',
           'Create user',
           async (d) => {
             await api('addUser', d);

@@ -1,0 +1,27 @@
+StrataField 1.2.0 public examples
+
+eia-oil.csv
+U.S. Energy Information Administration, U.S. Field Production of Crude Oil,
+series MCRFPUS2. Monthly average rate, thousand barrels per day.
+https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=MCRFPUS2&f=M
+https://www.eia.gov/dnav/pet/hist_xls/MCRFPUS2m.xls
+https://www.eia.gov/about/copyrights_reuse.php
+Public-domain government data. Transcribed from the Data 1 sheet into UTF-8
+CSV using YYYY-MM and the published value. The 1,281 observations run from
+January 1920 to September 2026. A US aggregate is not a well measurement.
+
+seg-logs.csv
+Society of Exploration Geophysicists, Geophysical Tutorials 2016.
+Brendon Hall, Facies classification using machine learning, The Leading Edge,
+35(10), 906–909, 2016. https://doi.org/10.1190/tle35100906.1
+https://github.com/seg/tutorials-2016/tree/master/1610_Facies_classification
+https://raw.githubusercontent.com/seg/tutorials-2016/master/1610_Facies_classification/training_data.csv
+https://github.com/seg/tutorials-2016/blob/master/LICENSE
+The source repository uses Apache License 2.0 (see LICENSE-SEG.txt).
+This derivative selects 471 samples of the SHRIMPLIN well. Eight columns are
+retained, reordered and relabeled to include units. Source values and facies
+codes are unchanged. PHIND is the average neutron and density porosity.
+The facies label is excluded from the porosity model.
+
+These examples are independent of the synthetic Cedar Ridge and dome models.
+Their inclusion does not imply endorsement by the sources.

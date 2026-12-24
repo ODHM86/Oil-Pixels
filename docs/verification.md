@@ -1,5 +1,21 @@
 # Verification record
 
+## StrataField 1.2.0
+
+QA used disposable databases, synthetic operations and two public examples. No live field or control system was connected.
+
+| Area | Result |
+| --- | --- |
+| Installation and compatibility | PHP 8.4.23 with MySQL 8.4.0 and 5.7.24. Fresh installations and 1.1.0 upgrades passed. The 5.7.24 test retained all 12 wells and 90 daily totals and denied the other legacy admin account. The exact Percona 5.7.44-48 build was not available. |
+| Package | Applied the three-file bridge and signed ZIP through Firefox. Verified 49 runtime files against source and tested rejection of altered files, signature, manifest, extra paths and incompatible versions. Checked signed package inspection under a 32 MB PHP limit. |
+| Storage and access | 163 standard HTTP checks and separate project role, authorization, size, stale revision and field isolation tests passed. The bulk suite covered 5,000 production rows and 50,000 curve values. |
+| Digital twin | Local HTTP fixtures exercised gateway authorization, timestamps, scope, units, quality flags, deduplication and history. Browser QA covered historical production, drilling simulation, gateway status and saving and reopening a scenario. Hardware commissioning, high-frequency load and remote actuation were excluded. |
+| Models | 1,148 engineering checks, 75 network checks, gridding and material balance tests, unit conversions, neural holdout tests and public examples passed. Browser QA ran all seven sensitivity sweeps in metric units with solver verification. |
+| User interface | Firefox ran the network sweep, reopened a network, completed a 768-cell grid and simulation, displayed the pressure slice and 3D block, and saved and loaded the project. Checked administration, title similarity and the public examples. |
+| Deployment limits | No Docker image build, Kubernetes cluster, MariaDB server or live plant connection was tested for this release. These results do not establish calibration or commercial equivalence. |
+
+Run the Node and PHP checks from [README](../README.md). For an installed disposable workspace the test clients `tests/http.py`, `tests/bulk.py`, `tests/platform.py` and `tests/twin.py` accept `--disposable --port 8080 --admin test@example.org`. Use the test installer's actual email. The twin test also needs `--token-file` with the dedicated test gateway token and field 1, well 1 enabled. The bulk test accepts `--large`. Never run these write tests on production.
+
 ## StrataField 1.1.0
 
 The release checks used disposable loopback databases and synthetic data on 23 December 2026. No field records or database credentials are packaged.

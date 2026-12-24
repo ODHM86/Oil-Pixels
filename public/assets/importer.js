@@ -671,6 +671,17 @@ async function openImport(kind) {
     resultBox.innerHTML = `<b>${esc(field().name)} · ${b.count > 1 ? 'Batch ' + (b.index + 1) + ' · ' : ''}${fmt(result.rows)} rows reviewed</b>
       <div class="line wrap"><span>${fmt(result.inserts)} new</span><span>${fmt(result.updates)} updates</span>
       <span>${fmt(result.skipped)} skipped</span></div>`;
+    const flags=window.FieldML?.reviewRows(payload.rows,logs) || [];
+    if(flags.length) {
+      const report=document.createElement('details');
+      report.innerHTML=`<summary>${fmt(flags.length)} unusual measurements to review</summary><p>Modified z-score above 4.5 within a well and column in this batch. This check skips small groups and columns with zero median absolute deviation. No measurements have been changed.</p>`;
+      for (const f of flags.slice(0,12)) {
+        const line=document.createElement('p');
+        line.textContent='Row '+rowNumber(indices[f.i])+' · '+f.key+' · score '+fmt(f.score,1);
+        report.append(line);
+      }
+      resultBox.append(report);
+    }
     resultBox.hidden = false;
     resultBox.scrollIntoView({ block: 'nearest' });
     if (!n && b.count === 1) {
