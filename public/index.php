@@ -39,4 +39,4 @@ try {
 <script defer src="assets/network.js?v=1.2.1"></script>
 <script defer src="assets/geomodel.js?v=1.2.1"></script>
 </head><body><div id="root"></div><dialog id="panel"></dialog><div id="notice" role="status"></div>
-<noscript>Enable JavaScript to use StrataField.</noscript></body></html>
+<noscript>Enable JavaScript to use StrataField or read the <a href="documentation.php">Documentation</a>.</noscript></body></html>

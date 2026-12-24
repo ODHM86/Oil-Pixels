@@ -53,6 +53,11 @@ function writeProduction(array $d): void {
     }
     audit($before?'Corrected production':'Recorded production',"{$w['field']} / {$w['name']} · $day",['before'=>$before,'after'=>['day'=>$day,'well_id'=>$w['id']]+$values]);
 }
+/**
+ * Assemble a field overview as of an inclusive accounting date.
+ * Each well can have a different most recent report. Daily totals must use the
+ * actual date of every report, never carry forward a well's last observation.
+ */
 function dashboard(array $d): array {
     $fields=allRows("SELECT f.id,f.name,f.demo,b.name basin,r.name region,c.name country,a.version
         FROM sf_fields f JOIN sf_field_basins a ON a.field_id=f.id JOIN sf_basins b ON b.id=a.basin_id

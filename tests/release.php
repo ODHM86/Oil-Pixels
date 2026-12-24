@@ -8,6 +8,14 @@ function rejectPackage(string $file,string $from): void {
     catch (InvalidArgumentException) { return; }
     throw new RuntimeException('Expected rejection.');
 }
+$base='public/documentation/'.STRATA_VERSION.'/';
+if (!releasePath($base.'Engineering-Reference.docx',STRATA_VERSION) ||
+    !releasePath($base.'Product-Overview.pdf',STRATA_VERSION) ||
+    releasePath($base.'Product-Overview.pdf','1.1.0') ||
+    releasePath($base.'unexpected.pdf',STRATA_VERSION) ||
+    releasePath($base.'../Engineering-Reference.pdf',STRATA_VERSION) ||
+    releasePath($base.'Workflow-Tutorials.php',STRATA_VERSION))
+    throw new RuntimeException('Unexpected documentation package path.');
 $supported=['1.1.0','1.2.0'];
 $expected=isset($argv[2])?explode(',',$argv[2]):$supported;
 if (array_diff($expected,$supported)) throw new InvalidArgumentException('Unsupported source version.');

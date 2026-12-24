@@ -18,6 +18,10 @@ For upgrades from 1.1.0 the application identifies the creator from the original
 
 If a local connection file already points to an empty database, correct its settings from backup. The wizard refuses to replace an existing file. Never delete `sf_users` or drop tables to rerun setup.
 
+## Install the manuals with a signed upgrade
+
+The original 1.1.0 bridge and 1.2.0 updater only accept executable code and web assets. Download and verify both the signed runtime ZIP and `StrataField-1.2.1-documentation.zip`. Extract only the documentation ZIP at the root containing `public/` and `src/`. It places the six files under `public/documentation/1.2.1/`. Give the web process read access and keep the directory read-only. Upload the unopened runtime ZIP through the administrator page. Open **Documentation** at sign-in and check the version and links after the update. A full installation already contains the manuals.
+
 ## Existing PHP host running 1.2.0
 
 Back up your database, files and configuration. Pause other writers and use one instance. Sign in as the original installer, open **Administration → Package upgrade**, upload `StrataField-1.2.1-upgrade.zip` unopened and choose **Verify package**. Confirm the versions, grant temporary write access to the application files if required, confirm the backup and enter the installer password. Install the update and follow the link back to the workspace. The 1.2.0 updater may label this link **Continue to database upgrade**. There is no new migration for a 1.2.0 database. Verify application version 1.2.1, restore file permissions and resume traffic.
@@ -27,7 +31,7 @@ Back up your database, files and configuration. Pause other writers and use one 
 1. Test the upgrade on a restored staging copy. Back up all files, private configuration, environment secrets and MySQL. Stop writes and take the site out of service for other users, including telemetry ingestion. Use one web instance. Keep the original database and the entire `config/` directory. Verify the files against the checksums on your private release page.
 2. Enable PHP 8.2–8.4 with PDO MySQL, mbstring, zip and sodium. Use HTTPS. The signed package is under 1 MB. Allow at least its size through the web server, PHP upload and POST limits. The package verifier accepts a compressed file up to 16,000,000 bytes. The database user needs `CREATE` and `REFERENCES` for the migration in addition to normal read and write access.
 3. **One time for 1.1.0 only** — this version predates package uploads. Extract `StrataField-1.1.0-admin-bridge.zip` into the existing application root containing `public/` and `src/`. It supplies only `public/upgrade.php`, `public/assets/upgrade.js` and `src/Updates.php`. Ensure PHP can read them. Do not extract the signed package. Use the full installer for a fresh database.
-4. Sign in at the existing site as the original installer, then open `upgrade.php` beside `index.php`. Select `StrataField-1.2.1-upgrade.zip`. Choose **Verify package**. Check the displayed source, target and file count. A standard release includes 49 runtime files. The full installation archive and the GitHub-generated source ZIP are not upgrade packages.
+4. Sign in at the existing site as the original installer, then open `upgrade.php` beside `index.php`. Select `StrataField-1.2.1-upgrade.zip`. Choose **Verify package**. Check the displayed source, target and file count. A standard release includes 50 runtime files. The full installation archive and the GitHub-generated source ZIP are not upgrade packages.
 5. On a conventional PHP host, grant temporary write access only to the required application directories under `src/` and `public/` during maintenance. Avoid world-writable permissions. Verify again if needed. Confirm the backup, reenter the installer password and choose **Install version 1.2.1**. The site configuration, field data and citation catalog remain separate. The ZIP supplies runtime files only. The full release also includes documentation, deployment files and tests.
 6. Choose **Continue to database upgrade** and **Upgrade database**. Sign in again if prompted. Verify fields, wells, reports, cases, the installer ID and the 1.2.0 schema entry under **Administration → Database migrations**. Check the gateway configuration before enabling its service. Remove temporary write and creation permissions and resume traffic.
 7. For a later compatible signed upgrade use **Administration → Package upgrade** directly. The shield in the header also opens Administration.
@@ -51,6 +55,7 @@ Only the release maintainer needs the private key. Store it outside the web root
 Use a clean checkout with reviewed, tracked `src/` and `public/` files. Update the application version, any necessary schema migration and test coverage for the supported starting version before signing. For 1.2.1 built from the reviewed checkout, the commands are
 
 ~~~sh
+php tools/documentation.php ../StrataField-1.2.1-documentation.zip
 php tools/package.php 1.1.0,1.2.0 "$HOME/.config/stratafield/releases.ed25519" ../StrataField-1.2.1-upgrade.zip
 php tests/release.php ../StrataField-1.2.1-upgrade.zip
 ~~~

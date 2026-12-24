@@ -4,6 +4,20 @@ A PHP and MySQL workspace for field production, well performance and reservoir s
 
 [Release history](CHANGELOG.md) · [Branches, changes and releases](docs/version-control.md)
 
+## Documentation
+
+Use **Documentation** on the sign-in page or in the workspace to read the PDFs online. On a deployed site, open `documentation.php` beside `index.php`. The public manuals contain synthetic and public examples only.
+
+| Guide for 1.2.1 | Read | Edit |
+| --- | --- | --- |
+| Product overview and pilot proposal | [PDF](public/documentation/1.2.1/Product-Overview.pdf) | [PowerPoint](public/documentation/1.2.1/Product-Overview.pptx) |
+| Workflow tutorials | [PDF](public/documentation/1.2.1/Workflow-Tutorials.pdf) | [PowerPoint](public/documentation/1.2.1/Workflow-Tutorials.pptx) |
+| Engineering equations, units, cases and references | [PDF](public/documentation/1.2.1/Engineering-Reference.pdf) | [Word](public/documentation/1.2.1/Engineering-Reference.docx) |
+
+[All five editions](docs/releases.md) / [Code guide](docs/code-guide.md) / [Contribution and release requirements](CONTRIBUTING.md)
+
+The full installation and container include the manuals. **For a signed update from 1.1.0 or 1.2.0**, also extract `StrataField-1.2.1-documentation.zip` into the application root containing `public/`. Keep the signed runtime ZIP unopened for the updater.
+
 ## New in 1.2.1
 
 The setup wizard can reconnect an existing database when a PHP installation has lost its private connection file. If you see **Installation already complete**, open the normal site address first. If setup opens again, follow [Recover a connection](docs/administration.md#recover-a-connection). Keep your existing database and accounts.

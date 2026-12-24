@@ -21,6 +21,11 @@ function registerPlatform(int $installer): void {
     query('INSERT INTO sf_installation(singleton,installer_id) VALUES(1,?)',[$installer]);
     query("INSERT INTO sf_migrations(version) VALUES(?)",[STRATA_SCHEMA_VERSION]);
 }
+/**
+ * Run table creation separately because MySQL DDL can commit implicitly.
+ * Only mark the schema ready inside the later transaction that also assigns
+ * the original installer and records the migration.
+ */
 function upgradePlatform(): void {
     global $db,$user;
     requireInstaller();
@@ -48,6 +53,11 @@ function readProjects(array $d): array {
     $row['data']=json_decode($row['data'],false,32,JSON_THROW_ON_ERROR);
     return $row;
 }
+/**
+ * A browser model is a field-scoped JSON snapshot. Updates must match the
+ * previously loaded revision, field and model kind in a single SQL statement.
+ * A stale writer gets a conflict and must reload before applying its changes.
+ */
 function saveProject(array $d): array {
     global $db,$user;
     $kind=projectKind($d);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 if (PHP_SAPI!=='cli') exit(1);
 require_once __DIR__.'/../src/version.php';
 require_once __DIR__.'/../src/Updates.php';
+require_once __DIR__.'/documentation.php';
 if ($argc!==4 || !class_exists('ZipArchive') || !function_exists('sodium_crypto_sign_detached'))
     exit("Usage with PHP zip and sodium: php tools/package.php <from-version[,from-version]> <private-key-file> <new.zip>\n");
 [, $from, $keyfile, $out]=$argv;
@@ -13,6 +14,7 @@ if (count(array_unique($sources))!==count($sources) || array_diff($sources,['1.1
 foreach ($sources as $source) {
     if (!version_compare($source,STRATA_VERSION,'<')) throw new InvalidArgumentException('Choose an earlier release.');
 }
+$manuals=releaseManuals();
 if (!is_file($keyfile) || (fileperms($keyfile)&0077)!==0)
     throw new InvalidArgumentException('Use a private signing file readable only by its owner.');
 $key=base64_decode(trim(file_get_contents($keyfile)),true);
@@ -24,11 +26,17 @@ if (file_exists($out)) throw new InvalidArgumentException('Choose a new output f
 chdir(dirname(__DIR__));
 exec('git ls-files -- src public',$paths,$rc);
 if ($rc!==0 || !$paths) throw new RuntimeException('Run in the release Git checkout.');
+if (array_diff($manuals,$paths) || !in_array('public/documentation.php',$paths,true))
+    throw new RuntimeException('Stage all six current manuals and the documentation page in Git.');
+// Old verifiers only accept runtime code. Distribute the manuals in the matching
+// documentation ZIP for a package that supports 1.1.0 or 1.2.0 as its source.
+$embedManuals=!array_intersect($sources,['1.1.0','1.2.0']);
 $zip=new ZipArchive();
 if ($zip->open($out,ZipArchive::CREATE|ZipArchive::EXCL)!==true) throw new RuntimeException('Cannot create ZIP.');
 $files=[];
 foreach ($paths as $path) {
-    if (!releasePath($path) || !is_file(releaseTarget($path))) throw new RuntimeException("Review release path $path.");
+    if (str_starts_with($path,'public/documentation/') && (!$embedManuals || !in_array($path,$manuals,true))) continue;
+    if (!releasePath($path,STRATA_VERSION) || !is_file(releaseTarget($path))) throw new RuntimeException("Review release path $path.");
     $content=file_get_contents($path);
     if ($content===false || !$zip->addFromString($path,$content)) throw new RuntimeException('File unavailable.');
     $files[$path]=hash('sha256',$content);

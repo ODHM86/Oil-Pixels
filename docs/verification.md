@@ -1,5 +1,15 @@
 # Verification record
 
+## StrataField 1.2.1
+
+The recovery test used PHP 8.4.23 and disposable installations. It checked missing credentials, detection of an existing workspace, rejection of a new installation against populated tables, a wrong installer password, restoration of a private connection, stale setup requests and sign-in access. It passed on MySQL 5.7.24 and 8.4.0. The exact Percona 5.7.44-48 server was unavailable.
+
+For a repeatable check use `python3 -B tests/reconnect.py --disposable --database TEST_DB --mysql-port 3306 --user TEST_USER --admin test@example.org` with a previously installed test database on loopback. Supply different application and database passwords at the two prompts. The test launches a separate temporary PHP site and changes only its private files and the database retry counters.
+
+On MySQL 5.7.24, the recovery build passed fresh installation, two signed HTTP upgrades from 1.1.0 and 1.2.0 and 163 integration checks. Each upgrade preserved 1,080 sample production rows, the connection, account details and the citation count. The 1.2.0 database required no additional migration. Browser interaction for the recovery wizard remains unverified.
+
+The final release adds the documentation page and a 50-file signed payload. The original verifier accepted it for both source releases. Signature and content tests rejected tampered payloads. The full upgrade exercise preceded the documentation addition. An HTTP check fetched all six current manuals from the catalogue and compared the downloads byte for byte with their originals. Each historical edition includes the same six formats, with content based on that release. LibreOffice rendered the local Word and PowerPoint files. No live server or production database was used.
+
 ## StrataField 1.2.0
 
 QA used disposable databases, synthetic operations and two public examples. No live field or control system was connected.

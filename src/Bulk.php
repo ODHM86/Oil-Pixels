@@ -140,6 +140,11 @@ function bulkLogHeaders(array $ids,string $log,bool $lock): array {
 function bulkPreview(array $d): array { return bulkImport($d,false); }
 function bulkCommit(array $d): array { return bulkImport($d,true); }
 
+/**
+ * Preview and commit share validation so the proposed changes can be recomputed
+ * under database locks. The preview writes no records. Commit requires the same
+ * inputs and destination versions, then writes the batch and audit together.
+ */
 function bulkImport(array $d,bool $commit): array {
     global $db,$user;
     if (!in_array($user['role']??null,['admin','engineer'],true)) fail('Read-only account.',403);

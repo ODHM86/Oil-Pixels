@@ -18,7 +18,15 @@ function requireInstaller(): void {
     if (($user['role']??'')!=='admin' || (int)$user['id']!==installerId())
         fail('Only the original installation administrator has access.',403);
 }
-function releasePath(string $name): bool {
+// Only accept the six known public manuals for the signed target version.
+// A package must never change manuals belonging to an earlier release.
+function releasePath(string $name,?string $target=null): bool {
+    if ($target!==null && preg_match('/^\d+\.\d+\.\d+$/D',$target)) {
+        $base='public/documentation/'.$target.'/';
+        if (str_starts_with($name,$base)) {
+            return (bool)preg_match('/^(?:Engineering-Reference\.(?:docx|pdf)|(?:Product-Overview|Workflow-Tutorials)\.(?:pdf|pptx))$/D',substr($name,strlen($base)));
+        }
+    }
     return (bool)preg_match('~^(?:src/[A-Za-z0-9_-]+\.(?:php|sql)|public/[A-Za-z0-9_-]+\.php|public/(?:assets|samples)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:js|css|svg|json|txt|csv))$~D',$name);
 }
 function validateRelease(string $zipPath,string $current): array {
@@ -45,7 +53,7 @@ function validateRelease(string $zipPath,string $current): array {
             if (isset($seen[$name])) throw new InvalidArgumentException('Duplicate path in release.');
             $seen[$name]=true;
             if ($name==='manifest.json' || $name==='manifest.sig') continue;
-            if (!releasePath($name) || !isset($m['files'][$name]) || $stat['size']>6000000 || ($bytes+=$stat['size'])>24000000)
+            if (!releasePath($name,$m['version']) || !isset($m['files'][$name]) || $stat['size']>6000000 || ($bytes+=$stat['size'])>24000000)
                 throw new InvalidArgumentException('Unexpected file or oversized release.');
             $content=$z->getFromIndex($i,$stat['size']+1);
             if ($content===false || !hash_equals($m['files'][$name],hash('sha256',$content)))

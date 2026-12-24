@@ -1,0 +1,445 @@
+## Choosing a calculation and a unit basis
+
+A well currently flows under its own pressure. Could it support 1,550 stock-tank barrels of liquid per day? Follow the worked example from fluid properties through inflow, tubing loss and artificial lift. The reservoir, pipeline and monitoring examples address separate questions. All field cases here are synthetic.
+
+### Which features apply to my installation?
+
+- **1.0.0 and 1.0.1** include the seven core calculators. Use the field-unit inputs printed here.
+- **1.1.0** adds selectable engineering units, spreadsheet imports, reservoir filters and depth-indexed logs.
+- **1.2.0 and 1.2.1** add networks, digital twins, geomodeling and local machine learning. The seven core equations are unchanged across these releases.
+
+### Units at a glance
+
+| Quantity | Field | Metric |
+| --- | --- | --- |
+| Absolute pressure | psia | bara |
+| Pressure difference | psi | bar |
+| Temperature | °F | °C |
+| Liquid rate | STB/d | m³/d |
+| Standard gas rate | Mscf/d | Sm³/d |
+| Gas–oil ratio | scf/STB | Sm³/m³ |
+| Length and bore | ft and in | m and mm |
+| Viscosity and density | cP and kg/m³ | mPa·s and kg/m³ |
+
+Add local atmospheric pressure to a gauge reading before entering absolute pressure. One psi equals 0.0689476 bar. One barrel equals 0.1589873 m³. One Mscf equals 1,000 scf or 28.31685 standard m³. The gas reference remains 60 °F and 14.7 psia across displays.
+
+### Reproduce a case
+
+Choose **Field** and **Reset** in each calculator, then **Run calculation**. Retain defaults unless a change is specified. Use **Customize units** for mixed displays. The coefficients below use the stated native units. A display change converts the values. Editing an input requires another run. Save the inputs and export results with any warnings.
+
+<!-- page -->
+
+## Production reports and depth-indexed logs
+
+### A low daily volume can reflect downtime
+
+A well reported 800 STB of oil in 24 hours yesterday and 400 STB in 12 hours today. Both days have 900 scf/STB produced gas–oil ratio (GOR) and 20% water cut. Check the on-stream oil rate before attributing the difference to depletion.
+
+| Quantity | Calculation for today | Result |
+| --- | --- | --- |
+| Gas volume | 400 × 900 / 1,000 | 360 Mscf |
+| Water volume | 400 × 20 / (100 − 20) | 100 bbl |
+| Oil while producing | 400 × 24 / 12 | 800 STB/d |
+| Total liquid while producing | (400 + 100) × 24 / 12 | 1,000 STB/d |
+
+**Finding.** The measured oil volume halved. The average oil rate during producing hours stayed constant. Review the downtime record and meter coverage.
+
+### Check ratios before saving
+
+For daily volumes Qo in STB, Qg in Mscf and Qw in bbl, GOR = 1,000 Qg / Qo and water cut (%) = 100 Qw / (Qo + Qw). A zero denominator leaves the ratio undefined. For field GOR, divide summed gas by summed oil with the same unit factor. Averaging well ratios can overweight small wells.
+
+Import actual calendar-day volumes. Hours do not rescale them. **Load well** in engineering converts applicable positive-hour reports to on-stream rates. The network uses the calendar-day values. Check for recycled lift gas before estimating formation GOR.
+
+### Keep depth and curve units separate
+
+Measured depth (MD) follows the borehole. Imported MD of 1,524 m becomes 5,000.000 ft in storage. Curve values retain their named units. For example, a density of 2.42 g/cm³ stays in g/cm³. Set the file's null marker explicitly. A blank preserves an existing measurement during updates, while zero replaces it.
+
+<!-- page -->
+
+## Black-oil PVT and bubble point
+
+**Question.** At what pressure should the fluid model begin releasing dissolved gas as pressure falls? In **Black-oil PVT**, use 35 °API oil, gas gravity g = 0.72 relative to air, temperature T = 180 °F and bubble-point solution ratio Rsb = 450 scf/STB. Evaluate at P = 3,200 psia.
+
+### Standing correlation and pressure correction [1, 2]
+
+Use absolute pressures in psia. Stock-tank oil specific gravity is s = 141.5 / (131.5 + API). In these formulas ^ means exponentiation.
+
+Pb = 18.2 × [(Rsb/g)^0.83 × 10^(0.00091T − 0.0125API) − 1.4]
+
+Below the bubble point Pb, use Rs = Rsb × [(P + 25.48)/(Pb + 25.48)]^(1/0.83). At and above Pb, Rs = Rsb.
+
+For saturated oil, the formation volume factor is the reservoir oil volume per unit stock-tank oil volume.
+
+Bo = 0.972 + 0.000147 × [Rs × √(g/s) + 1.25T]^1.175
+
+Above Pb, let Bob denote Bo at Pb. Calculate C = (5Rsb + 17.2T − 1,180g + 12.61API − 1,433)/100,000. The model integrates compressibility C/P to give Bo = Bob × (Pb/P)^C. Nonpositive C is rejected.
+
+### Expected results
+
+| Output | Default case | Change only oil gravity to 30 °API |
+| --- | --- | --- |
+| Bubble point | 2,001.98 psia | 2,315.79 psia |
+| Rs at 3,200 psia | 450 scf/STB | 450 scf/STB |
+| Bo at 3,200 psia | 1.24244 rb/STB | 1.24574 rb/STB |
+
+Both cases remain above Pb at the evaluation pressure. The numerical Bo ratio is unchanged in reservoir m³ per stock-tank m³. Compare Pb and Bo with laboratory measurements. This model assumes conventional black oil and sweet hydrocarbon gas.
+
+<!-- page -->
+
+## Viscosity and gas properties
+
+Use the 35 °API default PVT case. Temperature T is in °F, absolute temperature Tr = T + 459.67 in °R and pressure P is in psia. Viscosity is in cP, numerically equal to mPa·s.
+
+### Oil viscosity [2, 3]
+
+The Beggs–Robinson dead-oil viscosity is μd = 10^X − 1 where X = 10^(3.0324 − 0.02023API) / T^1.163.
+
+Live-oil viscosity is μo = 10.715 × (Rs + 100)^(−0.515) × μd^B, where B = 5.44 × (Rs + 150)^(−0.338). Above Pb multiply the bubble-point value by (P/Pb)^m, with m = 2.6 P^1.187 exp(−11.513 − 0.0000898P).
+
+### Gas compressibility and transport [4, 5]
+
+Reduced pressure is P / (677 + 15g − 37.5g²). Reduced temperature is Tr / (168 + 325g − 12.5g²). The Dranchuk–Abou-Kassem solver brackets reduced density r until rZ = 0.27 × reduced pressure / reduced temperature.
+
+Bg = Z × (Tr/519.67) × (14.7/P) in reservoir m³/Sm³. Multiply by 178.108 to express Bg in rb/Mscf. Gas density is ρg = 1.223g/Bg in kg/m³ using the metric ratio.
+
+The Lee–Gonzalez–Eakin correlation uses gas molecular weight M = 28.97g and Xg = 3.448 + 986.4/Tr + 0.01009M.
+
+K = (9.379 + 0.01607M) × Tr^1.5 / (209.2 + 19.26M + Tr)
+
+μg = 0.0001 K exp[Xg × (ρg/1,000)^(2.447 − 0.2224Xg)]
+
+### Check at 3,200 psia
+
+Expect μo = 0.77359 cP, μg = 0.02251 cP, Z = 0.84903 and Bg = 0.85507 rb/Mscf. Assess acid gases, near-critical conditions and condensate behavior separately.
+
+<!-- page -->
+
+## Nodal analysis and natural flow
+
+**Question.** Can the reservoir and tubing sustain the same liquid rate at a common flowing bottomhole pressure? The inflow performance relationship (IPR) gives the pressure available at the sandface. Vertical lift performance (VLP) gives the pressure required to reach the wellhead.
+
+### Composite inflow [6]
+
+Use reservoir pressure Pr = 3,400 psia and liquid productivity J = 1.2 STB/d/psi. Let Ps = min(Pr, Pb) and Qs = J(Pr − Ps). Pwf denotes flowing bottomhole pressure.
+
+- Above Ps, Q = J(Pr − Pwf).
+- Below Ps, set x = Pwf/Ps and Q = Qs + (J Ps/1.8) × (1 − 0.2x − 0.8x²).
+- The model assumes constant water cut. At 100% water it uses linear inflow throughout.
+
+The solver checks 64 positive liquid rates and refines sign changes in IPR pressure minus VLP pressure. It displays the highest accepted crossing. A residual of 0.05 psi or less checks numerical agreement. Tangencies or narrow branches can be missed.
+
+### Case study in wellhead backpressure
+
+Use **Nodal analysis** defaults. Keep the tubing and fluid settings on the next page. Change only flowing wellhead pressure (WHP).
+
+| Output | WHP 250 psia | WHP 375 psia |
+| --- | --- | --- |
+| Liquid rate, STB/d | 1,050.13 | 787.92 |
+| Oil rate, STB/d | 735.09 | 551.55 |
+| Pwf, psia | 2,524.89 | 2,743.40 |
+
+At 30% water cut the higher WHP reduces modeled oil by 183.54 STB/d. Verify the pressure trend and test-derived productivity before assigning a field cause. Theoretical open flow of 3,012.28 STB/d extrapolates to zero absolute Pwf. It does not establish a sustainable rate.
+
+Metric displays use bara, m³/d and m³/d/bar. Convert J by multiplying by 0.1589873 / 0.0689476.
+
+<!-- page -->
+
+## Vertical lift and the pressure deficit
+
+### Reproduce the tubing traverse
+
+Select **Vertical lift** and retain the 35 °API fluid case. Use 450 scf/STB produced GOR, 30% water cut, water gravity 1.03 and gas–liquid tension 30 dyn/cm, equivalent to 30 mN/m. Specify 7,800 ft MD and 7,500 ft true vertical depth (TVD), a 2.441 in bore and 0.0018 in roughness. WHP is 250 psia. Temperature increases linearly from 110 °F to 180 °F.
+
+### Beggs–Brill pressure gradient [7, 8]
+
+The traverse starts at the wellhead. For a uniform inclination θ = asin(TVD/MD), the pressure increase per metre toward the sandface is
+
+G = [ρs g sin(θ) + ρn f v² / (2D)] / (1 − Ek)
+
+Here g = 9.80665 m/s², D is bore in m, v is mixture speed in m/s and f is the Darcy factor with a two-phase correction. Slip density ρs uses liquid holdup. No-slip density ρn uses the liquid share of local volumetric flow. Both densities are in kg/m³.
+
+Ek = ρs v vsg / P, with superficial gas speed vsg and absolute pressure P in Pa. The solver stops at Ek ≥ 0.5. This is a numerical guard. The model represents oil and water as one liquid phase.
+
+### Is the target feasible under natural flow?
+
+At 1,550 STB/d the required bottomhole pressure is 2,576.87 psia. The drop is 2,326.87 psi over 7,800 ft, or 0.29832 psi/ft. The inflow model supplies 3,400 − 1,550/1.2 = 2,108.33 psia. **The target has a 468.54 psi shortfall.**
+
+In metric units use m, mm, m³/d, bara, bar/m and m/s. Check the measured pressure profile and actual trajectory before comparing lift options.
+
+<!-- page -->
+
+## Horizontal flow and the inlet boundary
+
+**Question.** Can an inlet at 250 psia deliver 1,550 STB/d through a level flowline ending at 150 psia? Treat this as a separate, isothermal line calculation. Its default 180 °F fluid temperature differs from the tubing model's 110 °F wellhead condition.
+
+### Flow and friction [7, 8]
+
+Use **Horizontal flow** defaults. The bore is 3.068 in and absolute roughness is 0.0018 in. The solver works back from the outlet using the vertical lift gradient with θ = 0. Gravity along a level pipe contributes zero.
+
+- Area A = πD²/4. Mixture velocity v = (QL + Qg)/A using local volumes in m³/s.
+- Reynolds number Re = ρn vD/μn uses no-slip density and viscosity in kg/m³ and Pa·s.
+- For Re ≤ 2,000, Darcy f = 64/Re. For Re ≥ 4,000, the Colebrook equation is 1/√f = −2 log10[ε/(3.7D) + 2.51/(Re√f)]. The transition interpolates between endpoint factors. ε is roughness.
+- The two-phase multiplier adjusts f using liquid fraction and holdup. Required inlet pressure equals outlet pressure plus the integrated gradient.
+
+### Compare route lengths
+
+| Result | 10,000 ft | 8,000 ft |
+| --- | --- | --- |
+| Required inlet, psia | 295.04 | 271.35 |
+| Pressure loss, psi | 145.04 | 121.35 |
+| Shortfall at 250 psia, psi | 45.04 | 21.35 |
+
+Shortening the line alone leaves a deficit. Recheck the temperature, free gas, elevation and actual inside diameter. Fittings, chokes, heat loss and transient slugs need separate treatment.
+
+Metric displays use m for length, mm for dimensions, bara for inlet and outlet, bar for loss, m³/d for liquid and m/s for velocity.
+
+<!-- page -->
+
+## Artificial lift at a fixed target rate
+
+The well lacks about 469 psi at the 1,550 STB/d target. **Artificial lift** evaluates an electric submersible pump (ESP) and continuous gas lift as independent alternatives. Both use the same reservoir pressure, productivity and tubing case.
+
+### Pump duty [6, 7]
+
+Set the pump at 7,500 ft MD. Model pressure from the sandface to pump intake and from the wellhead to pump discharge. The required rise is ΔP = max(0, Pdischarge − Pintake).
+
+| Check | Calculation | Result |
+| --- | --- | --- |
+| Differential | 2,473.29 − 2,005.29 psia | 468.00 psi |
+| Liquid head | H = ΔP / (ρL g) | 1,340.48 ft |
+| Ideal stages | Round up H / 20 ft | 68 |
+| Liquid shaft power | ΔP QL / (1,000 η) | 18.14 kW |
+
+For head in metres and power in kW, use Pa, kg/m³, local intake liquid flow QL in m³/s and efficiency η = 0.60. The assumed 20 ft head per stage must correspond to the expected rate and speed. The estimate excludes gas interference, compression, motor losses and cable losses.
+
+### Gas-lift comparison
+
+At 6,500 ft MD injection depth, test 31 evenly spaced gas rates from zero to 1,500 Mscf/d. Pressure margin equals available BHP minus required BHP. At 600 Mscf/d it is −13.28 psi. At **650 Mscf/d** it is +0.76 psi, the first nonnegative sample. This narrow margin warrants checking input uncertainty.
+
+Increase only the target to 1,800 STB/d. No sampled gas rate closes the gap. Check valve and compressor constraints independently. A sampled threshold cannot establish equipment suitability. Metric displays use m, bar, bara, Sm³/d, m³/d and kW.
+
+<!-- page -->
+
+## Original oil in place and recovery
+
+**Question.** How much does the remaining scenario volume change if average porosity falls by two percentage points? Open **Oil in place**. The illustrated zone spans 640 acres with 45 ft net pay. Use 25% initial water saturation, zero initial gas saturation, initial oil formation volume factor Boi = 1.24 rb/STB, 35% assumed recovery and cumulative production Np = 2,150,000 STB.
+
+### Single-zone volumetrics
+
+Enter percentages in the default form. Use fractions in the equations. Let A be area in acres, h net pay in ft, φ effective porosity and RF the assumed recovery fraction. One acre-foot contains 7,758.36735 barrels.
+
+- Pore volume PV = 7,758.36735 × A × h × φ in reservoir barrels.
+- Initial oil saturation Soi = 1 − Swi − Sgi, where Swi and Sgi are initial water and free gas saturations.
+- Original oil N = PV × Soi / Boi in STB.
+- Scenario remaining = max(0, N × RF − Np). Recovery to date (%) = 100 Np/N.
+
+For metric inputs, PV in reservoir m³ = 10,000 × hectares × net pay in m × φ. Boi is reservoir m³ per stock-tank m³.
+
+### Sensitivity to porosity
+
+| Quantity | 20% porosity | 18% porosity |
+| --- | --- | --- |
+| Pore volume, million rb | 44.688 | 40.219 |
+| Original oil, million STB | 27.029 | 24.326 |
+| Remaining, million STB | 7.310 | 6.364 |
+
+The smaller porosity estimate reduces remaining volume by about 946,000 STB at the same recovery factor. Check net-pay cutoffs and whether cumulative production covers the same zone. A commingled production total can distort the comparison.
+
+The chart varies recovery by up to 15 percentage points either side of the input. The values describe scenarios without economic or reserves classification.
+
+<!-- page -->
+
+## Decline forecast and rate cutoff
+
+**Question.** How sensitive is a five-year oil forecast to the assumed initial decline? Use **Decline forecast** and set initial oil rate qi = 1,100 STB/d, Arps exponent b = 0.6, horizon = 60 months and economic limit = 100 STB/d.
+
+### Arps decline [9]
+
+Use time t in years and initial nominal decline D as a fraction per year. For example, 35%/yr becomes 0.35 per year. A nominal decline and an effective annual percentage loss have different meanings.
+
+- For b = 0, q(t) = qi exp(−Dt).
+- For 0 < b ≤ 1, q(t) = qi (1 + bDt)^(−1/b).
+- For 0 ≤ b < 1 and D > 0, cumulative oil N = 365.25 qi [1 − (q/qi)^(1−b)] / [(1−b)D].
+- For b = 1, N = 365.25 qi ln(1 + Dt) / D. If D = 0, N = 365.25 qi t.
+
+The calculation stops at the first of the requested horizon and the economic rate limit. A cutoff of zero disables rate truncation. A partial final month is included. Metric rates use m³/d and cumulative volume uses m³.
+
+### Five-year results
+
+| Assumption or result | Base | Higher decline |
+| --- | --- | --- |
+| Initial nominal decline | 35%/yr | 45%/yr |
+| Final oil rate, STB/d | 332.51 | 264.82 |
+| Forecast oil, STB | 1,091,464 | 969,291 |
+
+Neither case reaches 100 STB/d. The higher assumed decline reduces the forecast by about 122,173 STB. As a cutoff check, raise the base case limit to 400 STB/d and verify an earlier endpoint.
+
+Review the operating history for downtime, changing lift and workovers. The model projects user-supplied parameters without fitting a historical trend or evaluating costs.
+
+<!-- page -->
+
+## Surface network and separator capacity
+
+**Question.** Is separator capacity sufficient for a 1% increase across all wells? In **Surface network**, choose **New** and **Example with manual sources**. Keep the default fluid properties and pipe geometry. Set separator liquid capacity to 3,360 bbl/d and apply the edit.
+
+### Phase balance and hydraulics [10]
+
+Standard phase rates sum at each junction. Separator gas removal is η times incoming gas, where η is a fraction. For a flowing pipe, actual Qg = Qg,std × Z × (Pstd/P) × (T/Tstd), using absolute pressure and temperature. Standard gas uses 14.7 psia and 60 °F.
+
+The solver works upstream. Local volume Q = Qo + Qw + Qg, mixture velocity v = 4Q/(πD²) and density ρ = mass rate / Q.
+
+ΔP = (f ΔL/D + ΔK) × ρv²/2 + ρg Δz
+
+Here g is gravity, uphill Δz is positive and ΔK represents distributed local losses. In SI, pressure is Pa, length m and velocity m/s. Above Re = 4,000 the Darcy approximation uses f = 0.25 / [log10(ε/(3.7D) + 5.74/Re^0.9)]².
+
+### Test the limit
+
+| Quantity | Base | At 101% |
+| --- | --- | --- |
+| Liquid, bbl/d | 3,360 | 3,393.6 |
+| Gas entering, Mscf/d | 1,800 | 1,818 |
+| Gas after 94% removal, Mscf/d | 108 | 109.08 |
+
+**Rate sweep** reports 100% as the highest tested passing scale. At 101% liquid exceeds capacity by 33.6 bbl/d. The interface also supports m³/d, Sm³/d, bara, bar, m, mm, m/s and °C.
+
+Use free gas entering each pipe. The network assumes common phase velocity and fixed source rates. It excludes loops, split flows, flashing, slugging and feedback to well deliverability.
+
+<!-- page -->
+
+## Digital twin for production and drilling
+
+**Daily reports** show historical production. **PLC gateway** shows forwarded observations. **Simulator** runs synthetic scenarios. Remote operations affect only the simulation. The application cannot send commands to equipment.
+
+### Production step response
+
+At minute 15, the simulator sets a drawdown target d in percent. With liquid productivity J and reservoir pressure Pr, the target rate is Q* = J Pr d / 100. After t minutes, with time constant τ in minutes,
+
+QL = Q* + (Q0 − Q*) exp(−t/τ) and Pwf = Pr − QL/J.
+
+For J = 1.2 STB/d/psi, Pr = 3,400 psia and d = 30%, Q* is 1,224 STB/d. At 20% water cut and 800 scf/STB GOR, the limiting rates are 979.2 STB/d oil, 244.8 bbl/d water and 783.36 Mscf/d gas. The limiting Pwf is 2,380 psia. The displayed series approaches the target from its starting rate. Gateway pressure represents WHP, a different location.
+
+### Drilling example [11]
+
+Use the default bit diameter D = 8.5 in, weight W = 18 klbf, rotary speed N = 95 rpm and torque T = 6,000 lbf·ft. Penetration R ramps from 42 to 54 ft/h between minutes 15 and 25. Area A = πD²/4.
+
+Mechanical specific energy in psi = (1,000W + 120πNT/R) / A.
+
+The result falls from 90,480 to 70,444 psi with all other inputs fixed. Each 30-second depth increment uses average R divided by 120. At zero penetration, energy per rock volume is undefined. Surface torque can include string friction.
+
+Metric channels use m, mm, kN, kN·m, rpm, m/h, MPa, bara, m³/d and Sm³/d. Review signal quality and timestamps before interpreting a trend.
+
+<!-- page -->
+
+## Geomodeling from horizons and rock data
+
+**Question.** Do the interpreted horizons and rock controls yield plausible pore volumes? Use **Geomodeling** to build a flat, uniform test model before introducing relief or variable properties.
+
+### Interpret the survey units
+
+Supply projected X and Y plus interpreted top and base depths in metres or feet. For two-way time (TWT), depth in metres = velocity in m/s × TWT in ms / 2,000. At 2,500 m/s, top and base times of 800 and 808 ms give depths of 1,000 and 1,010 m.
+
+A unit selector here changes how existing numbers are interpreted. Check the coordinate system and vertical datum first. Convert deviated measured depths to surveyed positions and true vertical depths before import. The wizard starts with interpreted picks and does not process raw seismic traces.
+
+### Four-cell benchmark
+
+| Input | Values | Units |
+| --- | --- | --- |
+| Four corner pairs | (0,0), (100,0), (0,100), (100,100) | m |
+| Top and base at each corner | 1,000 and 1,010 | m |
+| Rock control X, Y, depth | 50, 50, 1,005 | m |
+| Porosity, permeability, Sw | 0.20, 100, 0.25 | fraction, mD, fraction |
+| Cells in X, Y and depth | 2 × 2 × 1 | cells |
+
+Top and base use inverse squared distance weights in XY. Rock interpolation uses normalized XY and relative depth (z − top)/(base − top). Permeability is interpolated in log10 space.
+
+Each cell has PV = 50 × 50 × 10 × 0.20 = 5,000 reservoir m³. The four cells contain **20,000 reservoir m³** of pore volume. Hydrocarbon pore volume HCPV = PV × (1 − Sw) totals **15,000 reservoir m³**.
+
+Use **Grid CSV** to check geometry. Do not treat HCPV as stock-tank oil. The wizard extrapolates across the full coordinate rectangle, including poorly sampled corners.
+
+<!-- page -->
+
+## Reservoir pressure and material balance
+
+Use the preceding four-cell model. Select the first cell in each direction as the producer. The solver estimates single-phase pressure change with closed external boundaries and one fixed flowing bottomhole pressure (BHP).
+
+### One-day benchmark [12]
+
+| Parameter | Value | Unit |
+| --- | --- | --- |
+| Initial pressure and BHP | 200 and 100 | bar absolute |
+| Productivity index PI | 3 | reservoir m³/day/bar |
+| Fluid viscosity | 1 | cP |
+| Total compressibility ct | 0.0002 | per bar |
+| Duration and steps | 1 day, 1 step | day |
+
+The pressure balance for cell i uses end-of-step pressures. Let pi be the new pressure and pold the previous pressure. Tij is transmissibility to neighbor j in reservoir m³/day/bar.
+
+PV_i ct (pi − pold) / Δt = Σ Tij (pj − pi) − qi
+
+For the producer, qi = PI × (pi − BHP). All other cell withdrawals are zero. Each connection combines two half-cell Darcy resistances in series. Vertical permeability equals horizontal permeability times the Kv/Kh ratio.
+
+### Check the result independently
+
+The end-of-day rate is 161.77 reservoir m³/d. One backward Euler step therefore withdraws 161.77 reservoir m³. Mean pressure is weighted by pore volume.
+
+Mean pressure = 200 − 161.77 / (20,000 × 0.0002) = **159.56 bar absolute**.
+
+Compare summed storage release Σ PV_i ct (pinitial − pi) with cumulative withdrawal. The residual should be close to zero. Repeat with more time steps and a finer grid to check numerical sensitivity. Different resolutions can change the rate.
+
+Water saturation enters the volume calculation only. The model omits phase changes, gravity, faults, aquifer support and saturation transport. Withdrawn reservoir volume cannot establish an oil forecast, water breakthrough or reserves.
+
+<!-- page -->
+
+## Field intelligence and model evaluation
+
+**Question.** Does a neural estimate beat repeating the preceding observation? Open **Field intelligence**, select each public example and compare the two errors. Both examples run separately from the selected field.
+
+### Read the holdout correctly [13]
+
+Production time series use three consecutive observations to estimate the following period. Missing dates break the sequence. A well-log target uses other curves at the same depth. The first 80% of complete pairs train the model. Later pairs test it in time or depth order.
+
+Each standardized input x contributes linear terms and fixed nonlinear features h = tanh(Wx + b). A regularized least-squares fit estimates the output weights. Predictions return to the target units. Mean absolute error (MAE) is the sum of absolute prediction errors divided by the number of withheld observations.
+
+| Bundled example | Neural MAE | Previous-value MAE |
+| --- | --- | --- |
+| EIA oil, 256 withheld months | 179.59 | 162.18 |
+| SEG porosity, 95 withheld depths | 1.990 | 0.644 |
+
+The first row uses thousand bbl/d. The second uses porosity percentage points. **The previous value wins both comparisons.** Compare like units within each row. A one-step evaluation uses known prior observations. It cannot validate a long-range forecast.
+
+### Other automated checks
+
+- **Neural sensitivity analysis** trains on seven solver results, withholds two and checks the suggested candidate with the engineering solver. Rerun any copied input.
+- **Spreadsheet preview** flags a modified score above 4.5 when at least 12 samples have nonzero median absolute deviation (MAD). Score = 0.67449 × absolute deviation from median / MAD. Investigate metering changes before correcting data.
+- **Digital twin** requires at least 32 consecutive usable points. The model compares eight recent predictions with the previous-value baseline. An alert calls for review.
+- **Geomodeling** can estimate blank permeability in mD from at least 12 measured values. Check estimates against withheld measurements.
+
+<!-- page -->
+
+## Bibliography and verification
+
+These sources describe the underlying methods. The equations and worked examples in this guide follow the StrataField implementation. Publisher access conditions apply to individual papers.
+
+### Fluid properties
+
+- [1] Standing, M. B. (1947). Pressure–volume–temperature correlation for California oils and gases. API Drilling and Production Practice, 275–287. [Texas A&M lecture notes](https://blasingame.engr.tamu.edu/z_zCourse_Archive/P663_20B/P663_20B_Lectures_%28web%29/P663_20B_Lec_01_RESENG_%28v20200718%29_%28pdf%29.pdf#page=69).
+- [2] Vasquez, M. and Beggs, H. D. (1980). [Correlations for fluid physical property prediction](https://doi.org/10.2118/6719-PA).
+- [3] Beggs, H. D. and Robinson, J. R. (1975). [Estimating the viscosity of crude oil systems](https://doi.org/10.2118/5434-PA).
+- [4] Dranchuk, P. M. and Abou-Kassem, H. (1975). [Calculation of Z factors for natural gases using equations of state](https://doi.org/10.2118/75-03-03).
+- [5] Lee, A. L., Gonzalez, M. H. and Eakin, B. E. (1966). [The viscosity of natural gases](https://doi.org/10.2118/1340-PA).
+
+### Production, drilling and reservoirs
+
+- [6] Vogel, J. V. (1968). [Inflow performance relationships for solution-gas drive wells](https://doi.org/10.2118/1476-PA).
+- [7] Beggs, D. H. and Brill, J. P. (1973). [A study of two-phase flow in inclined pipes](https://doi.org/10.2118/4007-PA).
+- [8] Colebrook, C. F. (1939). [Turbulent flow in pipes](https://doi.org/10.1680/ijoti.1939.13150).
+- [9] Arps, J. J. (1945). [Analysis of decline curves](https://doi.org/10.2118/945228-G).
+- [10] Swamee, P. K. and Jain, A. K. (1976). [Explicit equations for pipe-flow problems](https://doi.org/10.1061/JYCEAJ.0004542).
+- [11] Teale, R. (1965). [The concept of specific energy in rock drilling](https://www.sciencedirect.com/science/article/pii/0148906265900227).
+- [12] Lie, K.-A. (2019). [An introduction to reservoir simulation using MATLAB/GNU Octave](https://doi.org/10.1017/9781108591416).
+
+### Data and numerical checks
+
+- [13] Huang, G.-B., Zhu, Q.-Y. and Siew, C.-K. (2006). [Extreme learning machine theory and applications](https://doi.org/10.1016/j.neucom.2005.12.126).
+- Public examples use [EIA monthly oil data](https://www.eia.gov/dnav/pet/hist_xls/MCRFPUS2m.xls) and [SEG tutorial logs](https://github.com/seg/tutorials-2016/tree/master/1610_Facies_classification). Source notes accompany the sample CSV files.
+- Reproduce the checks with tests/engineering.php, tests/units.js, tests/network.js, tests/geomodel.js, tests/twin.js and tests/ml.js in the corresponding release. Software checks establish reproducibility. Field calibration requires measured data.

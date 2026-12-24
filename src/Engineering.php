@@ -95,6 +95,12 @@ final class Engineering
         return $schema;
     }
 
+    /**
+     * Validate and normalize a calculator request using the field-unit schema.
+     * Missing keys use the published defaults. Unknown keys are errors because
+     * silently substituting a default can change the modeled operating point.
+     * Both compute and saveCase call this method so snapshots can be reproduced.
+     */
     public static function run(string $mode, array $inputs = []): array
     {
         $schema = self::schema()[$mode] ?? throw new InvalidArgumentException('Unknown engineering calculation.');
@@ -542,6 +548,12 @@ final class Engineering
         return max(0, $pStar * (sqrt(0.04 + 3.2 * (1 - $fraction)) - 0.2) / 1.6);
     }
 
+    /**
+     * Bracket roots of inflow pressure minus required lift pressure, in psi.
+     * A flow-regime switch can change the sign without a physical intersection.
+     * Check the final residual and leave the reported operating point null if
+     * there is no accepted root within the sampled interval.
+     */
     private static function nodal(array $u): array
     {
         $pb = self::bubble($u, $u['temp_f']);

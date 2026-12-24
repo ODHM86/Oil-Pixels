@@ -123,6 +123,11 @@ function saveLocalConnection(array $c): void {
     }
 }
 
+/**
+ * Called by setup only after verifying the setup token and finding an existing
+ * workspace with no local connection file. Reconnect saves database credentials
+ * only. Normal sign-in and any required schema upgrade remain separate actions.
+ */
 function reconnectWorkspace(array $c,array $credentials): array {
     if (!httpsOn() && !in_array($_SERVER['REMOTE_ADDR']??'',['127.0.0.1','::1'],true))
         fail('Use HTTPS to reconnect your workspace.',403);

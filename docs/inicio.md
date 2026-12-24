@@ -2,6 +2,12 @@
 
 La aplicación se instala desde el navegador y usa PHP, MySQL, CSS y JavaScript. La interfaz y los nombres de los controles están en inglés.
 
+## Documentación
+
+Selecciona **Documentation** al iniciar sesión o dentro del espacio de trabajo. Puedes abrir los PDF en el navegador y descargar las versiones editables de Word y PowerPoint. Las guías están en inglés. El [archivo de versiones](releases.md) reúne las cinco ediciones.
+
+La instalación completa incluye los manuales. Si actualizas desde 1.1.0 o 1.2.0, extrae también `StrataField-1.2.1-documentation.zip` en la raíz de la aplicación. Conserva el archivo firmado de actualización sin descomprimir para subirlo desde Administración.
+
 ## Recuperar la conexión
 
 Si ves **Installation already complete**, abre la dirección normal del sitio sin `install.php`. Si el asistente vuelve a aparecer, restaura el archivo privado `config/local.php` de la instalación original. Si perdiste el archivo, haz una copia de seguridad y sigue la [guía de recuperación](administration.md#recover-a-connection). En la versión 1.2.1 puedes probar la conexión con la base existente y elegir **Reconnect workspace** con el correo y la contraseña del administrador original. Conserva las tablas y las cuentas.

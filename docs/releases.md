@@ -1,0 +1,15 @@
+# Documentation by release
+
+Select the version installed on your server. The folders on the current branch include retrospective editions based on the earlier source tags. Publishing documentation does not change those tags. The online **Documentation** link starts with 1.2.1.
+
+| Release | Product overview | Workflow tutorials | Engineering reference |
+| --- | --- | --- | --- |
+| [1.2.1](../public/documentation/1.2.1/) | [PDF](../public/documentation/1.2.1/Product-Overview.pdf) / [PowerPoint](../public/documentation/1.2.1/Product-Overview.pptx) | [PDF](../public/documentation/1.2.1/Workflow-Tutorials.pdf) / [PowerPoint](../public/documentation/1.2.1/Workflow-Tutorials.pptx) | [PDF](../public/documentation/1.2.1/Engineering-Reference.pdf) / [Word](../public/documentation/1.2.1/Engineering-Reference.docx) |
+| [1.2.0](../public/documentation/1.2.0/) | [PDF](../public/documentation/1.2.0/Product-Overview.pdf) / [PowerPoint](../public/documentation/1.2.0/Product-Overview.pptx) | [PDF](../public/documentation/1.2.0/Workflow-Tutorials.pdf) / [PowerPoint](../public/documentation/1.2.0/Workflow-Tutorials.pptx) | [PDF](../public/documentation/1.2.0/Engineering-Reference.pdf) / [Word](../public/documentation/1.2.0/Engineering-Reference.docx) |
+| [1.1.0](../public/documentation/1.1.0/) | [PDF](../public/documentation/1.1.0/Product-Overview.pdf) / [PowerPoint](../public/documentation/1.1.0/Product-Overview.pptx) | [PDF](../public/documentation/1.1.0/Workflow-Tutorials.pdf) / [PowerPoint](../public/documentation/1.1.0/Workflow-Tutorials.pptx) | [PDF](../public/documentation/1.1.0/Engineering-Reference.pdf) / [Word](../public/documentation/1.1.0/Engineering-Reference.docx) |
+| [1.0.1](../public/documentation/1.0.1/) | [PDF](../public/documentation/1.0.1/Product-Overview.pdf) / [PowerPoint](../public/documentation/1.0.1/Product-Overview.pptx) | [PDF](../public/documentation/1.0.1/Workflow-Tutorials.pdf) / [PowerPoint](../public/documentation/1.0.1/Workflow-Tutorials.pptx) | [PDF](../public/documentation/1.0.1/Engineering-Reference.pdf) / [Word](../public/documentation/1.0.1/Engineering-Reference.docx) |
+| [1.0.0](../public/documentation/1.0.0/) | [PDF](../public/documentation/1.0.0/Product-Overview.pdf) / [PowerPoint](../public/documentation/1.0.0/Product-Overview.pptx) | [PDF](../public/documentation/1.0.0/Workflow-Tutorials.pdf) / [PowerPoint](../public/documentation/1.0.0/Workflow-Tutorials.pptx) | [PDF](../public/documentation/1.0.0/Engineering-Reference.pdf) / [Word](../public/documentation/1.0.0/Engineering-Reference.docx) |
+
+The 1.0 editions cover field-unit calculations and daily reporting. The 1.1.0 guides add spreadsheets, log curves and selectable units. The 1.2 editions include the surface network, digital twins, geomodeling and machine learning. The 1.2.1 tutorial includes recovery of a missing connection.
+
+See the [release history](../CHANGELOG.md), [engineering source text](manuals/engineering.md) and [code guide](code-guide.md). Use sample data in a training installation. These materials describe screening tools and simulations. Field deployment requires independent calibration and site review.

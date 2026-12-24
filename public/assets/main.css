@@ -270,6 +270,7 @@ nav {
   padding-top: 12px;
 }
 nav button,
+nav .docs-link,
 .account button {
   width: 100%;
   justify-content: flex-start;
@@ -285,6 +286,7 @@ nav button,
   min-height: 39px;
 }
 nav button:hover,
+nav .docs-link:hover,
 .account button:hover {
   background: #ffffff0d;
   color: white;
@@ -775,14 +777,16 @@ dialog p {
   gap: 5px;
   margin-top: 14px;
 }
-#matches button {
+#matches button,
+#matches .docs-link {
   justify-content: flex-start;
   color: #304a5e;
   padding: 6px;
   white-space: normal;
   text-align: left;
 }
-#matches button:hover {
+#matches button:hover,
+#matches .docs-link:hover {
   background: #eef8f6;
   text-decoration: none;
 }
@@ -1237,5 +1241,134 @@ article p {
   }
   .metrics {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Documentation opens independently of the signed-in workspace and setup wizard. */
+.docs-link .ic:last-child {
+  width: 14px;
+  height: 14px;
+  opacity: 0.8;
+}
+nav .docs-link .ic:last-child {
+  margin-left: auto;
+}
+.authbox .docs-link,
+#matches .docs-link {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+.authbox .docs-link {
+  color: var(--green);
+  margin-top: 12px;
+  width: 100%;
+}
+.authbox .docs-link:hover,
+dialog .docs-link:hover,
+.docs-files .button:not(.primary):hover {
+  background: #eef8f6;
+}
+.docs-width {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0 clamp(16px, 4vw, 44px);
+}
+.docs-hero {
+  color: white;
+  background:
+    repeating-radial-gradient(ellipse at 104% 130%, #77ddc815 0 1px, transparent 2px 32px),
+    linear-gradient(115deg, #102336 40%, #134b50);
+  padding: 28px 0 62px;
+}
+.docs-hero a {
+  color: #c4eee4;
+  text-underline-offset: 4px;
+}
+.docs-release {
+  margin: 44px 0 8px;
+  text-transform: uppercase;
+  letter-spacing: 1.7px;
+  font-weight: 650;
+  font-size: 12px;
+  color: #73e9ce;
+}
+.docs h1 {
+  font-size: clamp(30px, 5vw, 48px);
+  letter-spacing: -1.4px;
+}
+.docs-hero p {
+  margin-bottom: 0;
+  color: #d9e8ed;
+  font-size: 16px;
+}
+.docs main {
+  margin-top: -28px;
+  padding-bottom: 32px;
+}
+.docs .warning {
+  overflow-wrap: anywhere;
+}
+.docs-list {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 8px 20px #10233609;
+  padding: 0 clamp(16px, 3vw, 32px);
+}
+.docs-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 32px 0;
+}
+.docs-item + .docs-item {
+  border-top: 1px solid var(--border);
+}
+.docs-number {
+  color: var(--green);
+  font-weight: 650;
+  align-self: start;
+  padding-top: 3px;
+}
+.docs-item h2 {
+  font-size: 20px;
+}
+.docs-item p,
+.docs-note {
+  color: #53657b;
+  margin-bottom: 0;
+}
+.docs-item p {
+  max-width: 62ch;
+}
+.docs-files {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  color: #46596d;
+}
+.docs-files a[download] {
+  min-width: 134px;
+}
+.docs-note {
+  margin-top: 22px;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .docs-item {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 24px 0;
+    gap: 14px;
+  }
+  .docs-files {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+  .docs-files .button {
+    min-width: 0;
+    min-height: 42px;
   }
 }

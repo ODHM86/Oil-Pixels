@@ -15,6 +15,10 @@ git archive --format=zip --prefix=StrataField/ --output=../StrataField-1.2.1.zip
 
 Git stores the application source and the public DOI catalog. Keep deployment secrets, production exports and backups outside Git. Back up MySQL separately using the [deployment guide](deployment.md). Checking out an older tag leaves the database schema unchanged.
 
+## Documentation in each release
+
+The [version archive](releases.md) points to each edition. The current branch contains guides for past releases without altering their immutable release tags. Include the six files in each new tag and run `php tools/documentation.php` before creating a release. Use the [packaging procedure](administration.md) to produce both the documentation and upgrade ZIPs.
+
 ## Make a change
 
 Create a branch with a descriptive name, edit the relevant files and run the tests. For example, for a change to the PHP installer use

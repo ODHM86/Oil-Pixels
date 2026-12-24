@@ -47,6 +47,7 @@ const paths = {
   volumetrics: 'm12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
   cases: 'M3 5h7l2 2h9v13H3zM3 10h18',
   papers: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
+  documentation: 'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h5',
   audit: 'M4 7V3m0 4h4M4 7a9 9 0 1 1-1 9M12 7v6l4 2',
   users:
     'M16 21v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 3q6 3 0 7m0 4q5 1 5 7',
@@ -75,6 +76,8 @@ function icon(k) {
   return `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k] || ''}"/></svg>`;
 }
 const brand = `<div class="brand"><img src="assets/mark.svg" alt="">StrataField</div>`;
+// Keep the working tab open so reading a manual never discards an import or an unsaved case.
+const documentationLink = `<a class="button docs-link" href="documentation.php" target="_blank" rel="noopener" aria-label="Documentation (opens in a new tab)">${icon('documentation')}Documentation${icon('external')}</a>`;
 const button = (action, label, ic = '', cls = '', id = '') =>
   `<button type="button" class="${cls}" data-act="${action}" data-id="${esc(id)}">${ic ? icon(ic) : ''}${esc(label)}</button>`;
 const tool = (a, label, ic, id = '') =>
@@ -166,7 +169,7 @@ function login() {
   ++requestId;
   root.innerHTML = `<main class="authbox">${brand}<h1>Sign in</h1><p>Open your field operations workspace.</p>
     <form>${input('email', 'Email', '', 'email', 'required autocomplete="email"')}${input('password', 'Password', '', 'password', 'required autocomplete="current-password"')}
-    <p id="issue" role="alert" hidden></p><button class="primary wide">Sign in</button></form></main>`;
+    <p id="issue" role="alert" hidden></p><button class="primary wide">Sign in</button></form>${documentationLink}</main>`;
   $('form', root).onsubmit = guard(async (e) => {
     e.preventDefault();
     await api('login', obj(e.target));
@@ -259,7 +262,7 @@ function shell() {
       ([name, keys]) =>
         `<div class="navtitle">${name}</div>${keys.map((k) => button('nav', k === 'overview' ? 'Overview' : k === 'wells' ? 'Wells' : title(k), k, parent === k ? 'active' : '', k)).join('')}`,
     )
-    .join('')}</nav>
+    .join('')}${documentationLink}</nav>
     <div class="account"><button data-act="profile"><span class="avatar">${esc(
       user.name
         .split(' ')
@@ -799,17 +802,20 @@ function quickFind() {
       ...navGroups()
         .flatMap((g) => g[1])
         .map((k) => [title(k), 'nav', k, k]),
+      ['Documentation', 'documentation'],
     ]
       .filter((a) => a[0].toLowerCase().includes(s))
       .slice(0, 15);
     $('#matches').innerHTML =
-      hits.map(([label, a, id, k]) => button(a, label, k, 'link', id)).join('') || empty('No matches.');
+      hits
+        .map(([label, a, id, k]) => (a === 'documentation' ? documentationLink : button(a, label, k, 'link', id)))
+        .join('') || empty('No matches.');
   };
   $('[name=query]', panel).oninput = update;
   update();
   $('form', panel).onsubmit = (e) => {
     e.preventDefault();
-    $('#matches button')?.click();
+    $('#matches button, #matches a')?.click();
   };
 }
 document.addEventListener('keydown', (e) => {
@@ -861,7 +867,7 @@ document.addEventListener(
           `<h3>Production records</h3><p>Each well has one report per calendar day. Enter oil in STB, water in bbl, gas in Mscf (1,000 scf) and time on stream in hours. The overview compares the last day with the day before. Missing reports stay blank.</p>
       <h3>Engineering cases</h3><p>Choose field or metric units in each module. Pressures are absolute. Expand the equations for the method, variables and assumptions. Well inputs use the latest report through the selected date. Target rates are scaled to 24 hours on stream. Verify assumptions and remove any recycled lift gas from the measured GOR.</p>
       <p>Save cases to compare alternatives. The engineering guide included with the package details the models and limitations.</p>
-      ${button('nav', 'Browse papers', 'papers', 'primary', 'papers')}`,
+      <div class="line wrap">${documentationLink}${button('nav', 'Browse papers', 'papers', 'primary', 'papers')}</div>`,
         );
       case 'editField':
         return fieldForm(field());

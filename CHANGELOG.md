@@ -4,6 +4,8 @@ The first two tags reproduce the previously delivered ZIP files. They record the
 
 ## v1.2.1
 
+- Added an online **Documentation** page with PDF, Word and PowerPoint downloads, an [archive](docs/releases.md) by version, and release checks for all six manuals.
+- Documented code paths, engineering assumptions and [future contribution requirements](CONTRIBUTING.md).
 - Added [recovery for a missing connection file](docs/administration.md#recover-a-connection) with setup token and original installer verification.
 - Prevented repeated installation against an existing workspace and replaced a redirect loop for an empty configured database with recovery guidance.
 - Separated the application and schema versions. The signed package accepts 1.1.0 and 1.2.0. A 1.2.0 database needs no additional migration.
