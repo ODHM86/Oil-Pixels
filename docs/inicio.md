@@ -2,9 +2,15 @@
 
 La aplicación se instala desde el navegador y usa PHP, MySQL, CSS y JavaScript. La interfaz y los nombres de los controles están en inglés.
 
-## Actualizar de 1.1.0 a 1.2.0
+## Recuperar la conexión
 
-Haz una copia de seguridad de MySQL y los archivos. Pausa la escritura y conserva la configuración privada. Solo la cuenta que realizó la instalación original puede administrar el sistema. En un servidor PHP tradicional habilita las extensiones zip y sodium. Extrae el puente `StrataField-1.1.0-admin-bridge.zip` en la raíz de StrataField una sola vez. Inicia sesión como instalador y abre `upgrade.php` en el mismo sitio. Selecciona `StrataField-1.2.0-upgrade.zip` sin descomprimir, comprueba la firma, confirma el respaldo, instala y continúa con **Upgrade database**. En Docker y Kubernetes despliega la imagen nueva y realiza la migración con la cuenta del instalador. Lee la [guía de administración](administration.md).
+Si ves **Installation already complete**, abre la dirección normal del sitio sin `install.php`. Si el asistente vuelve a aparecer, restaura el archivo privado `config/local.php` de la instalación original. Si perdiste el archivo, haz una copia de seguridad y sigue la [guía de recuperación](administration.md#recover-a-connection). En la versión 1.2.1 puedes probar la conexión con la base existente y elegir **Reconnect workspace** con el correo y la contraseña del administrador original. Conserva las tablas y las cuentas.
+
+En la versión 1.2.0, si puedes iniciar sesión, abre **Administration → Package upgrade** y carga `StrataField-1.2.1-upgrade.zip` sin descomprimir. No se requiere una migración adicional.
+
+## Actualizar de 1.1.0 a 1.2.1
+
+Haz una copia de seguridad de MySQL y los archivos. Pausa la escritura y conserva la configuración privada. Solo la cuenta que realizó la instalación original puede administrar el sistema. En un servidor PHP tradicional habilita las extensiones zip y sodium. Extrae el puente `StrataField-1.1.0-admin-bridge.zip` en la raíz de StrataField una sola vez. Inicia sesión como instalador y abre `upgrade.php` en el mismo sitio. Selecciona `StrataField-1.2.1-upgrade.zip` sin descomprimir, comprueba la firma, confirma el respaldo, instala y continúa con **Upgrade database**. En Docker y Kubernetes despliega la imagen nueva y realiza la migración con la cuenta del instalador. Lee la [guía de administración](administration.md).
 
 En **Modeling**, abre **Digital twin** para simular operaciones de producción y perforación o consultar telemetría de solo lectura. Los controles remotos son simulados. **Surface network** permite construir redes de recolección. **Geomodeling** genera una malla 3D a partir de horizontes sísmicos interpretados y controles petrofísicos para simular presión en una fase. **Field intelligence** compara predicciones de la red neuronal con una referencia sencilla. Consulta los [límites de los modelos](product-review.md).
 

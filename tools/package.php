@@ -5,10 +5,14 @@ if (PHP_SAPI!=='cli') exit(1);
 require_once __DIR__.'/../src/version.php';
 require_once __DIR__.'/../src/Updates.php';
 if ($argc!==4 || !class_exists('ZipArchive') || !function_exists('sodium_crypto_sign_detached'))
-    exit("Usage with PHP zip and sodium: php tools/package.php <from-version> <private-key-file> <new.zip>\n");
+    exit("Usage with PHP zip and sodium: php tools/package.php <from-version[,from-version]> <private-key-file> <new.zip>\n");
 [, $from, $keyfile, $out]=$argv;
-if (!preg_match('/^\d+\.\d+\.\d+$/D',$from) || !version_compare($from,STRATA_VERSION,'<'))
-    throw new InvalidArgumentException('Choose a supported earlier version.');
+$sources=explode(',',$from);
+if (count(array_unique($sources))!==count($sources) || array_diff($sources,['1.1.0','1.2.0']))
+    throw new InvalidArgumentException('Use 1.1.0, 1.2.0 or both separated by a comma.');
+foreach ($sources as $source) {
+    if (!version_compare($source,STRATA_VERSION,'<')) throw new InvalidArgumentException('Choose an earlier release.');
+}
 if (!is_file($keyfile) || (fileperms($keyfile)&0077)!==0)
     throw new InvalidArgumentException('Use a private signing file readable only by its owner.');
 $key=base64_decode(trim(file_get_contents($keyfile)),true);
@@ -29,10 +33,10 @@ foreach ($paths as $path) {
     if ($content===false || !$zip->addFromString($path,$content)) throw new RuntimeException('File unavailable.');
     $files[$path]=hash('sha256',$content);
 }
-$manifest=json_encode(['product'=>'StrataField','from'=>[$from],'version'=>STRATA_VERSION,'files'=>$files],JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+$manifest=json_encode(['product'=>'StrataField','from'=>$sources,'version'=>STRATA_VERSION,'files'=>$files],JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
 $zip->addFromString('manifest.json',$manifest);
 $zip->addFromString('manifest.sig',sodium_crypto_sign_detached($manifest,$key));
 sodium_memzero($key);
 $zip->close();
-$check=validateRelease($out,$from);
+foreach ($sources as $source) $check=validateRelease($out,$source);
 printf("Verified %d runtime files · %s to %s\n",$check['count'],$from,$check['target']);

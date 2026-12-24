@@ -52,7 +52,7 @@ window.SheetFiles = (() => {
   }
   function excel(message) {
     return new Promise((resolve, reject) => {
-      const worker = new Worker('assets/workbook.js?v=1.2.0');
+      const worker = new Worker('assets/workbook.js?v=1.2.1');
       const finish = (error, result) => {
         worker.terminate();
         clearTimeout(timeout);

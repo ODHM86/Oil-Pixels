@@ -40,7 +40,7 @@ protect(function() {
         upgradePlatform();
         reply(['ok'=>true]);
     }
-    if ($action!=='logout' && !platformReady()) fail('Sign in as the original installer to upgrade to StrataField 1.2.0.',409);
+    if ($action!=='logout' && !platformReady()) fail('Sign in as the original installer to upgrade the database for StrataField '.STRATA_VERSION.'.',409);
     switch ($action) {
         case 'telemetry': reply(telemetryHistory($d));
         case 'projects':

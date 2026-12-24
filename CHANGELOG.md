@@ -2,6 +2,12 @@
 
 The first two tags reproduce the previously delivered ZIP files. They record the source at each release, including the bundled bibliography. They contain no site configuration or database records.
 
+## v1.2.1
+
+- Added [recovery for a missing connection file](docs/administration.md#recover-a-connection) with setup token and original installer verification.
+- Prevented repeated installation against an existing workspace and replaced a redirect loop for an empty configured database with recovery guidance.
+- Separated the application and schema versions. The signed package accepts 1.1.0 and 1.2.0. A 1.2.0 database needs no additional migration.
+
 ## v1.2.0
 
 - Restricted administration to the installation creator and introduced signed upgrade packages.

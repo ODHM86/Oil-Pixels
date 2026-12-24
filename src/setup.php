@@ -99,19 +99,72 @@ function setupKey(): string {
     }
     return is_readable(KEY_PATH)?trim(file_get_contents(KEY_PATH)):'';
 }
+// Create once. A stale wizard must never replace another request's connection.
+function saveLocalConnection(array $c): void {
+    $content="<?php\nreturn ".var_export($c,true).";\n";
+    $old=umask(0077);
+    try {
+        $fp=@fopen(LOCAL_CONFIG,'xb');
+        if (!$fp) {
+            if (file_exists(LOCAL_CONFIG)) fail('A connection is already configured. Open the site and sign in.',409);
+            throw new InvalidArgumentException('Allow PHP to write to the private config directory during setup.');
+        }
+        $complete=false;
+        try {
+            $complete=fwrite($fp,$content)===strlen($content) && fflush($fp);
+        } finally {
+            fclose($fp);
+            if (!$complete) @unlink(LOCAL_CONFIG);
+        }
+        if (!$complete) throw new InvalidArgumentException('Could not save the connection. Check available space and permissions.');
+        if (function_exists('opcache_invalidate')) @opcache_invalidate(LOCAL_CONFIG,true);
+    } finally {
+        umask($old);
+    }
+}
+
+function reconnectWorkspace(array $c,array $credentials): array {
+    if (!httpsOn() && !in_array($_SERVER['REMOTE_ADDR']??'',['127.0.0.1','::1'],true))
+        fail('Use HTTPS to reconnect your workspace.',403);
+    $id=installerId();
+    if (!$id) fail('Cannot verify the original installer. Restore your original config/local.php from backup.',409);
+    $attempt=hash('sha256','reconnect|'.$id);
+    query('DELETE FROM sf_attempts WHERE id=? AND started_at < NOW() - INTERVAL 15 MINUTE',[$attempt]);
+    query('INSERT INTO sf_attempts(id,failures,started_at) VALUES(?,1,NOW()) ON DUPLICATE KEY UPDATE failures=failures+1',[$attempt]);
+    if (one('SELECT failures FROM sf_attempts WHERE id=?',[$attempt])['failures']>5) fail('Too many attempts. Try again in 15 minutes.',429);
+    $creator=one("SELECT email,password_hash FROM sf_users WHERE id=? AND enabled=1 AND role='admin'",[$id]);
+    $email=$credentials['email']??'';
+    $pass=$credentials['password']??'';
+    if (!$creator || !is_string($pass) || strlen($pass)>72 || str_contains($pass,"\0") ||
+        !password_verify($pass,$creator['password_hash']) || !is_string($email) || strcasecmp(trim($email),$creator['email'])!==0)
+        fail('Check the email and password of the original installation administrator.',403);
+    query('DELETE FROM sf_attempts WHERE id=?',[$attempt]);
+    saveLocalConnection($c);
+    if (is_file(KEY_PATH)) @unlink(KEY_PATH);
+    return ['ok'=>true,'reconnected'=>true];
+}
+
 function setup(array $data): array {
     global $db,$user;
+    $local=!getenv('DB_HOST');
+    if ($local && is_file(LOCAL_CONFIG)) reply(['configured'=>true,'error'=>'A connection is already configured. Open the site and sign in.'],409);
     $token=setupKey();
     if (strlen($token)<16 || !hash_equals($token,(string)($data['token']??''))) fail('Check the setup token. A token of at least 16 characters is required.',403);
-    $local=!getenv('DB_HOST');
-    $c=config()??array_intersect_key($data,array_flip(['host','port','database','user','password']));
-    if ($local && is_file(LOCAL_CONFIG)) fail('Local setup is locked.',409);
+    $c=$local?array_intersect_key($data,array_flip(['host','port','database','user','password'])):config();
     try { $db=database($c); }
     catch (PDOException $e) {fail('Could not connect to MySQL or MariaDB. Check the server, database, username and password.');}
     $server=databaseVersion();
-    if (installed()) fail('Installation already complete.',409);
-    if (($data['step']??'')==='test') return ['ok'=>true,'server'=>$server['label'],'enforcesChecks'=>$server['enforcesChecks']];
-    if (($data['step']??'')!=='install') fail('Unknown setup action.');
+    $existing=installed();
+    $step=$data['step']??'';
+    if ($existing && !$local) reply(['configured'=>true,'error'=>'This workspace is already connected. Open the site and sign in.'],409);
+    if ($step==='test') return ['ok'=>true,'server'=>$server['label'],'existing'=>$existing,'enforcesChecks'=>$server['enforcesChecks']];
+    if ($step==='reconnect') {
+        if (!$local || !$existing) fail('No existing workspace found. Check the connection again.',409);
+        return reconnectWorkspace($c,$data['installer']??[]);
+    }
+    if ($existing) fail('This database already contains a StrataField workspace. Test the connection again to reconnect it.',409);
+    if ($step!=='install') fail('Unknown setup action.');
+    if (!is_readable(PAPER_FILE)) fail('Restore data/papers.csv before installing a new workspace.');
     if (!one("SELECT GET_LOCK(CONCAT('sf_',MD5(DATABASE())),3) AS locked")['locked'] || installed()) fail('Setup is locked.',409);
     foreach (explode(';',file_get_contents(__DIR__.'/schema.sql')) as $sql) if (trim($sql)!=='') $db->exec($sql);
     createAssetTables();
@@ -124,13 +177,7 @@ function setup(array $data): array {
     registerPlatform($uid);
     $n=importPapers(PAPER_FILE);
     audit('Installation','Workspace initialized with '.number_format($n).' citations.');
-    if ($local) {
-        $old=umask(0077);
-        $tmp=dirname(LOCAL_CONFIG).'/'.bin2hex(random_bytes(10)).'.tmp';
-        if (!file_put_contents($tmp,"<?php\nreturn ".var_export($c,true).";\n") || !rename($tmp,LOCAL_CONFIG))
-            throw new InvalidArgumentException('Allow PHP to write to config/ for setup.');
-        umask($old);
-    }
+    if ($local) saveLocalConnection($c);
     try { $db->commit(); }
     catch(Throwable $e) { if($local) @unlink(LOCAL_CONFIG); throw $e; }
     if ($local && is_file(KEY_PATH)) @unlink(KEY_PATH);

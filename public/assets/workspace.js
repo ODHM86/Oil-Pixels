@@ -14,7 +14,7 @@ function discardImport() {
 function showUpgrade() {
   document.body.className = 'auth';
   const admin = user.installer;
-  root.innerHTML = `<main class="authbox">${brand}<h1>Administration · 1.2.0</h1>
+  root.innerHTML = `<main class="authbox">${brand}<h1>Administration · ${esc(appVersion)}</h1>
     <p>${admin ? 'Back up your database and stop other application versions before continuing. Finish the upgrade by adding project, installer and telemetry tables. Production, cases, logs and accounts are preserved. The database user needs CREATE and REFERENCES during this step.' : 'Ask the original installer to sign in and upgrade this workspace.'}</p>
     <p role="alert" id="issue" hidden></p>
     <div class="line">${button('logout', 'Sign out')}${admin ? '<button class="primary grow" id="upgrade">Upgrade database</button>' : ''}</div></main>`;

@@ -1,10 +1,16 @@
-# StrataField 1.2.0
+# StrataField 1.2.1
 
 A PHP and MySQL workspace for field production, well performance and reservoir screening. The interface is in English. Consulte [Inicio rápido](docs/inicio.md) para leer las instrucciones de instalación en español.
 
 [Release history](CHANGELOG.md) · [Branches, changes and releases](docs/version-control.md)
 
-## New in 1.2.0
+## New in 1.2.1
+
+The setup wizard can reconnect an existing database when a PHP installation has lost its private connection file. If you see **Installation already complete**, open the normal site address first. If setup opens again, follow [Recover a connection](docs/administration.md#recover-a-connection). Keep your existing database and accounts.
+
+Sites already running 1.2.0 can install `StrataField-1.2.1-upgrade.zip` through **Administration → Package upgrade**. The database schema remains at 1.2.0.
+
+## Features introduced in 1.2.0
 
 - **[Installer administration](docs/administration.md)** manages user access, migration history, audit information and signed package upgrades. Only the original installer can enter this section.
 - **[Digital twin](docs/twin.md)** covers drilling and production scenarios, historical replay, authenticated read-only telemetry ingestion and signal quality. Remote operations are simulations only. Plant control requires a separately commissioned control system.

@@ -99,6 +99,7 @@ const colors = { oil: '#079b80', gas: '#e99337', water: '#4689ec', wc: '#8866d4'
 const states = { Producing: '#139e83', 'Shut in': '#eca54c', Workover: '#6387dd', Idle: '#a2aebd' };
 const badges = (s) => `<span class="pill" style="--tone:${states[s]}">${esc(s)}</span>`;
 let user,
+  appVersion,
   schema,
   db,
   page = 'overview',
@@ -174,7 +175,7 @@ function login() {
 }
 async function start() {
   const init = await api('init');
-  ({ user, schema } = init);
+  ({ user, schema, version: appVersion } = init);
   db = null;
   if (init.upgrade) return showUpgrade();
   resetWorkspace();
@@ -856,7 +857,7 @@ document.addEventListener(
         return quickFind();
       case 'guide':
         return modal(
-          'StrataField 1.2.0',
+          appVersion ? 'StrataField ' + appVersion : 'StrataField',
           `<h3>Production records</h3><p>Each well has one report per calendar day. Enter oil in STB, water in bbl, gas in Mscf (1,000 scf) and time on stream in hours. The overview compares the last day with the day before. Missing reports stay blank.</p>
       <h3>Engineering cases</h3><p>Choose field or metric units in each module. Pressures are absolute. Expand the equations for the method, variables and assumptions. Well inputs use the latest report through the selected date. Target rates are scaled to 24 hours on stream. Verify assumptions and remove any recycled lift gas from the measured GOR.</p>
       <p>Save cases to compare alternatives. The engineering guide included with the package details the models and limitations.</p>

@@ -42,9 +42,9 @@
         byId('complete').textContent =
           'Version ' +
           result.target +
-          ' installed. Continue to apply the database migration before restoring traffic.';
+          ' installed. Open the workspace and complete any database upgrade shown before restoring traffic.';
         byId('complete').hidden = false;
-        byId('back').textContent = 'Continue to database upgrade →';
+        byId('back').textContent = 'Open workspace →';
       } else {
         summary.textContent =
           'Signature verified · ' +

@@ -3,8 +3,11 @@ declare(strict_types=1);
 require_once __DIR__.'/version.php';
 require_once __DIR__.'/Updates.php';
 
+// Application patches can share the same migration history.
+const STRATA_SCHEMA_VERSION='1.2.0';
+
 function platformReady(): bool {
-    return currentSchema() && one("SELECT version FROM sf_migrations WHERE version=?",[STRATA_VERSION])!==null;
+    return currentSchema() && one("SELECT version FROM sf_migrations WHERE version=?",[STRATA_SCHEMA_VERSION])!==null;
 }
 function createPlatformTables(): void {
     global $db;
@@ -16,7 +19,7 @@ function createPlatformTables(): void {
 }
 function registerPlatform(int $installer): void {
     query('INSERT INTO sf_installation(singleton,installer_id) VALUES(1,?)',[$installer]);
-    query("INSERT INTO sf_migrations(version) VALUES(?)",[STRATA_VERSION]);
+    query("INSERT INTO sf_migrations(version) VALUES(?)",[STRATA_SCHEMA_VERSION]);
 }
 function upgradePlatform(): void {
     global $db,$user;
@@ -29,7 +32,7 @@ function upgradePlatform(): void {
     $db->beginTransaction();
     if ($legacy) populateAssets();
     registerPlatform($user['id']);
-    audit('Upgrade','StrataField '.STRATA_VERSION.' · installer administration, projects and telemetry');
+    audit('Upgrade','StrataField database '.STRATA_SCHEMA_VERSION.' · installer administration, projects and telemetry');
     $db->commit();
 }
 function projectKind(array $d): string {

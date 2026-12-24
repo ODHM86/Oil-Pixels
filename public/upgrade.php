@@ -48,7 +48,7 @@ protect(function() {
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Package upgrade · StrataField</title>
-<link rel="stylesheet" href="assets/main.css"><script defer src="assets/upgrade.js?v=1.2.0"></script></head>
+<link rel="stylesheet" href="assets/main.css"><script defer src="assets/upgrade.js?v=1.2.1"></script></head>
 <body class="auth"><main class="authbox wizard">
 <div class="brand"><img src="assets/mark.svg" alt="">StrataField</div>
 <small>Administration &nbsp; / &nbsp; Installed version <?=htmlspecialchars($current)?></small>
@@ -58,7 +58,7 @@ protect(function() {
 <label>Upgrade package<input type="file" name="package" accept=".zip" required></label>
 <p id="summary" hidden></p>
 <section id="confirm" hidden>
-<p>Keep traffic paused until the database upgrade finishes. Your configuration and field records stay in place. For immutable containers, deploy the matching image instead.</p>
+<p>Keep traffic paused until you can open the workspace and finish any required database upgrade. Your configuration and field records stay in place. For immutable containers, deploy the matching image instead.</p>
 <label class="check"><input type="checkbox" name="backup" value="yes">I have backed up the files and database and paused other instances.</label>
 <label>Installer password<input name="password" type="password" autocomplete="current-password"></label>
 </section>

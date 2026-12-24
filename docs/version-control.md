@@ -9,8 +9,8 @@ Run these commands from your local StrataField repository.
 ```sh
 git fetch origin --tags
 git log --oneline --decorate --graph --all
-git diff --stat v1.1.0 v1.2.0
-git archive --format=zip --prefix=StrataField/ --output=../StrataField-1.2.0.zip v1.2.0
+git diff --stat v1.2.0 v1.2.1
+git archive --format=zip --prefix=StrataField/ --output=../StrataField-1.2.1.zip v1.2.1
 ```
 
 Git stores the application source and the public DOI catalog. Keep deployment secrets, production exports and backups outside Git. Back up MySQL separately using the [deployment guide](deployment.md). Checking out an older tag leaves the database schema unchanged.
