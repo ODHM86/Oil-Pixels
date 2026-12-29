@@ -129,7 +129,10 @@ protect(function() {
                 try {writeProduction($row,$legacyUndo);}
                 catch (InvalidArgumentException $e) {throw new InvalidArgumentException('Data row '.($i+1).'. '.$e->getMessage());}
                 catch(PDOException $e) {
-                    if (($e->errorInfo[1]??0)===1062) throw new InvalidArgumentException('Duplicate well and date at data row '.($i+1).'. No rows imported.');
+                    // SQLite reports all constraints as 19. Only normalize the unique well/day collision.
+                    $duplicate=($e->errorInfo[1]??0)===1062 ||
+                        (isPortable() && str_contains($e->getMessage(),'UNIQUE constraint failed: sf_production.well_id, sf_production.day'));
+                    if ($duplicate) throw new InvalidArgumentException('Duplicate well and date at data row '.($i+1).'. No rows imported.');
                     throw $e;
                 }
             }
