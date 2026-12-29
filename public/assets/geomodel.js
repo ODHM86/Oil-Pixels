@@ -374,6 +374,38 @@ const GeoKernel = (() => {
   return { defaults, structure, controls, grid, simulate, columns, toText, names, numberOf, weights };
 })();
 
+// The mesh and solver always use metres, bar and reservoir cubic metres.
+// Project only the edited inputs, rendered values and downloads. Source
+// sheets have an independent length declaration and are never rewritten.
+function geoProjection(metric) {
+  const foot = 0.3048, barrel = 0.158987294928, psiInBar = 6894.757293168 / 1e5;
+  const conversion = {
+    length: ['m', 'ft', 1/foot],
+    velocity: ['m/s', 'ft/s', 1/foot],
+    pressure: ['bar abs', 'psia', 1/psiInBar],
+    volume: ['m³', 'rb', 1/barrel],
+    rate: ['m³/d', 'rb/d', 1/barrel],
+    pi: ['m³/d/bar', 'rb/d/psi', psiInBar/barrel],
+    ct: ['1/bar', '1/psi', psiInBar],
+  };
+  const unit = (key) => conversion[key][metric?0:1];
+  const scale = (key) => metric ? 1 : conversion[key][2];
+  const show = (key,value) => value === '' ? '' : value * scale(key);
+  const read = (key,value) => value === '' ? '' : value / scale(key);
+  const csv = (name,key) => name + '_' + unit(key).replaceAll('³','3').replaceAll(/[ /]/g,'_');
+  function history(rows) {
+    return rows.map((r) => ({
+      day:r.day,
+      [csv('mean','pressure')]:show('pressure',r.mean_bar),
+      [csv('cell','pressure')]:show('pressure',r.cell_bar),
+      [csv('rate','rate')]:show('rate',r.rate_m3_d),
+      [csv('cumulative','volume')]:show('volume',r.cumulative_m3),
+      [csv('balance','volume')]:show('volume',r.balance_m3),
+    }));
+  }
+  return {unit,show,read,csv,history};
+}
+
 const GeoView = (() => {
   const metrics = {
     top: ['Top depth', 'm'],
@@ -417,7 +449,7 @@ const GeoView = (() => {
       }
     return { nx, ny, nz, dx, dy, cells, geo };
   }
-  function block(g, property, layer, plan, run, frame) {
+  function block(g, property, layer, plan, run, frame, units = geoProjection(true)) {
     const { nx, ny, nz, cells } = g,
       N = nx * ny;
     const values = cells.map((c, i) =>
@@ -429,7 +461,9 @@ const GeoView = (() => {
     );
     const lo = Math.min(...values),
       hi = Math.max(...values);
-    const unit = metrics[property][1];
+    const quantity = {top:'length',dz:'length',pv:'volume',pressure:'pressure'}[property];
+    const unit = quantity ? units.unit(quantity) : metrics[property][1];
+    const displayed = (v) => sig(quantity ? units.show(quantity,v) : v);
     const scale = (v) =>
       hi === lo ? 0.5 : property === 'perm' ? Math.log(v / lo) / Math.log(hi / lo) : (v - lo) / (hi - lo);
     const points = [],
@@ -454,7 +488,7 @@ const GeoView = (() => {
     }
     function face(index, vertices, shade = 1) {
       const c = cells[index];
-      const title = `I ${c.i} · J ${c.j} · K ${c.k} · ${sig(values[index])} ${unit}`;
+      const title = `I ${c.i} · J ${c.j} · K ${c.k} · ${displayed(values[index])} ${unit}`;
       const pts = vertices.map((p) => p.map((a) => a.toFixed(2)).join(',')).join(' ');
       points.push(
         `<polygon data-geo-cell="${index}" points="${pts}" fill="${color(scale(values[index]), shade)}"><title>${title}</title></polygon>`,
@@ -504,7 +538,7 @@ const GeoView = (() => {
     return `<svg class="geo-block" viewBox="0 0 678 388" role="img" aria-label="${metrics[property][0]} · layer ${layer + 1}">
       <g stroke="#fff" stroke-width=".65" stroke-opacity=".48">${points.join('')}</g><g pointer-events="none">${labels.join('')}</g>
       <text x="36" y="376">I → X · J → Y · K ↓ depth</text><text x="638" y="376" text-anchor="end">${plan ? (g.points ? '● Rock controls' : '● Horizon picks') : 'Axes scaled separately'}</text>
-      </svg><div class="geo-scale"><small>${sig(lo)}</small><i style="background:linear-gradient(90deg,${palette.map((_, i) => color(i / (palette.length - 1))).join(',')})"></i><small>${sig(hi)} ${unit}${property === 'perm' ? ' · log' : ''}</small></div>`;
+      </svg><div class="geo-scale"><small>${displayed(lo)}</small><i style="background:linear-gradient(90deg,${palette.map((_, i) => color(i / (palette.length - 1))).join(',')})"></i><small>${displayed(hi)} ${unit}${property === 'perm' ? ' · log' : ''}</small></div>`;
   }
   return { metrics, block, preview };
 })();
@@ -533,7 +567,20 @@ window.openGeomodel = async function openGeomodel(turn) {
   const active = () => turn === requestId && content.isConnected;
   const act = (key, text, cls = '', glyph = '') =>
     `<button type="button" data-geo="${key}" class="${cls}">${glyph ? icon(glyph) : ''}${esc(text)}</button>`;
-  const num = (k, title) => number(k, title, cfg[k], 'required');
+  let units = geoProjection(!!window.sfUnits?.metric);
+  const dimensions = { initial:'pressure', bhp:'pressure', velocity:'velocity', pi:'pi', ct:'ct' };
+  const num = (k, title) => {
+    const q = dimensions[k];
+    if (!q) return number(k,title,cfg[k],'required');
+    const shown = cfg[k] === '' ? '' : +units.show(q,cfg[k]).toPrecision(12);
+    return number(k, title+' · '+units.unit(q), shown, 'required');
+  };
+  function capture(input) {
+    const k = input.name, q = dimensions[k];
+    cfg[k] = q ? units.read(q,input.value) : input.value;
+    invalidate();
+  }
+  const quantity = (k,v) => sig(units.show(k,v))+' '+units.unit(k);
   const choice = (k, label, options) => select(k, label, options, cfg[k]);
   const chooseUnits = [
     ['fraction', 'Fraction'],
@@ -548,7 +595,7 @@ window.openGeomodel = async function openGeomodel(turn) {
     return `<p>${
       rock
         ? 'Provide TVD below the same datum as the horizons. K is horizontal permeability in mD. Explicit % signs override the source unit selectors.'
-        : 'Use interpreted seismic picks on a projected XY grid. Depths increase down from a shared datum. Unit selections describe the input values.'
+        : 'Use interpreted seismic picks on a projected XY grid. Depths increase down from a shared datum. Declare the file units below. The workspace switch converts views and leaves source numbers intact.'
     }</p>
       ${
         rock
@@ -561,7 +608,7 @@ window.openGeomodel = async function openGeomodel(turn) {
               ['neural', 'Neural gap filling'],
             ])
           : pair(
-              choice('length', 'XYZ lengths', [
+              choice('length', 'Source XYZ units', [
                 ['m', 'Metres'],
                 ['ft', 'Feet'],
               ]),
@@ -569,7 +616,7 @@ window.openGeomodel = async function openGeomodel(turn) {
                 ['depth', 'Depth'],
                 ['twt', 'Two-way time · ms'],
               ]),
-            ) + (cfg.surface === 'twt' ? num('velocity', 'Constant average velocity · m/s') : '')
+            ) + (cfg.surface === 'twt' ? num('velocity', 'Constant average velocity') : '')
       }
       <label>${rock ? 'Rock controls · ' + cfg.length : 'Horizon picks'}<textarea spellcheck="false" name="${sample}" maxlength="480000" rows="8" aria-label="${rock ? 'Rock controls' : 'Horizon picks'}">${esc(cfg[sample])}</textarea></label>
       <small>${K.names(rock).join(' · ')} · up to 2,000 rows</small>
@@ -580,7 +627,7 @@ window.openGeomodel = async function openGeomodel(turn) {
       ${
         rock
           ? '<p>Each cell uses inverse squared distance in normalized X, Y and stratigraphic depth. K is interpolated as log₁₀(K). If enabled, the local neural model fills blank K using porosity, Sw and relative depth. At least 12 measured values are required. Validate estimates independently.</p>'
-          : '<p>For two-way time in ms, Z (m) = velocity × time / 2,000. Interpolation uses 1/d² weights. The rectangular extent can extend outside the picks. Plan view shows the actual control points.</p>'
+          : '<p>For two-way time in ms, Z = velocity × time / 2,000, in the length unit of the velocity input. Interpolation uses 1/d² weights. The rectangular extent can extend outside the picks. Plan view shows the actual control points.</p>'
       }</details>`;
   }
   function controlsPane() {
@@ -594,15 +641,16 @@ window.openGeomodel = async function openGeomodel(turn) {
     return `<p>Single-phase depletion with one producing cell at fixed bottomhole pressure and closed boundaries.</p>
       <div class="geo-ijk">${num('i', 'I · 1–' + mesh.nx)}${num('j', 'J · 1–' + mesh.ny)}${num('k', 'K · 1–' + mesh.nz)}</div>
       ${pair(
-        num('initial', 'Initial p · bar abs'),
-        num('bhp', 'BHP · bar abs'),
-        num('pi', 'PI · m³/d/bar'),
+        num('initial', 'Initial p'),
+        num('bhp', 'BHP'),
+        num('pi', 'PI'),
         num('mu', 'Viscosity · cP'),
-        num('ct', 'Total ct · 1/bar'),
+        num('ct', 'Total ct'),
         num('kvkh', 'Kv / Kh'),
         num('days', 'Duration · days'),
         num('steps', 'Time steps'),
       )}
+      <p>Rates and volumes refer to reservoir conditions. No surface shrinkage is applied.</p>
       <details><summary>Governing equation</summary><p>PVᵢ cₜ (pᵢⁿ⁺¹ − pᵢⁿ) / Δt = Σ Tᵢⱼ (pⱼⁿ⁺¹ − pᵢⁿ⁺¹) − qᵢ.</p>
       <p>q = PI × (p<sub>cell</sub> − BHP). Backward Euler, two-point flux, no gravity, fixed rock and fluid properties. Sw affects volumes only. Verify resolution and time-step sensitivity.</p></details>`;
   }
@@ -651,13 +699,13 @@ window.openGeomodel = async function openGeomodel(turn) {
       stage === 0
         ? summary([
             ['Picks', fmt(geo.picks.length)],
-            ['X span · m', sig(geo.width)],
-            ['Y span · m', sig(geo.height)],
+            ['X span', quantity('length',geo.width)],
+            ['Y span', quantity('length',geo.height)],
           ])
         : summary([
             ['Cells', fmt(mesh.cells.length)],
-            ['PV · m³', sig(pv)],
-            ['HC pore volume · m³', sig(hcpv)],
+            ['PV', quantity('volume',pv)],
+            ['HC pore volume', quantity('volume',hcpv)],
           ]);
     const plot = run
       ? `<div class="geo-chart card"><div class="cap wrap"><h2>Depletion history</h2>${act('series', 'History CSV', '', 'download')}</div>
@@ -671,7 +719,7 @@ window.openGeomodel = async function openGeomodel(turn) {
       ${
         stage
           ? `<small class="geo-caption">${fmt(points.length)} rock controls · ${fmt(estimated)} neural K estimates ·
-        Δx ${sig(mesh.dx)} m · Δy ${sig(mesh.dy)} m</small>`
+        Δx ${quantity('length',mesh.dx)} · Δy ${quantity('length',mesh.dy)}</small>`
           : ''
       }
       <div class="geo-select line wrap">${select(
@@ -700,16 +748,16 @@ window.openGeomodel = async function openGeomodel(turn) {
             )
           : ''
       }</div>
-      <div class="geo-model">${A.block(mesh, property, layer, plan, run, frame)}</div>
+      <div class="geo-model">${A.block(mesh, property, layer, plan, run, frame, units)}</div>
       <div class="geo-cell" id="geoCell">Point to a cell to inspect its values.${run ? ` Producer at I ${Number(cfg.i)}, J ${Number(cfg.j)}, K ${Number(cfg.k)}.` : ''}</div>
       ${
         record
           ? summary([
-              ['Mean · bar abs', sig(record.mean_bar)],
-              ['Rate · m³/d', sig(record.rate_m3_d)],
-              ['Produced · m³', sig(record.cumulative_m3)],
+              ['Mean', quantity('pressure',record.mean_bar)],
+              ['Rate', quantity('rate',record.rate_m3_d)],
+              ['Produced', quantity('volume',record.cumulative_m3)],
             ]) +
-            `<small class="geo-caption">Day ${sig(record.day)} · Material balance residual ${record.balance_m3.toExponential(2)} m³</small>`
+            `<small class="geo-caption">Day ${sig(record.day)} · Material balance residual ${units.show('volume',record.balance_m3).toExponential(2)} ${units.unit('volume')}</small>`
           : ''
       }
       </section>${plot}`;
@@ -722,11 +770,11 @@ window.openGeomodel = async function openGeomodel(turn) {
       ].map(([key, label, color], idx) => ({
         label,
         color,
-        unit: idx === 2 ? 'm³/d' : 'bar abs',
+        unit: units.unit(idx === 2 ? 'rate' : 'pressure'),
         right: idx === 2,
-        points: run.series.map((r) => [r.day, r[key]]),
+        points: run.series.map((r) => [r.day, units.show(idx === 2 ? 'rate' : 'pressure',r[key])]),
       }));
-      el.redraw = () => chart(el, lines, { xLabel: 'Elapsed days', yLabel: 'bar abs', rightLabel: 'm³/d' });
+      el.redraw = () => chart(el, lines, { xLabel: 'Elapsed days', yLabel: units.unit('pressure'), rightLabel: units.unit('rate') });
       el.redraw();
     }
   }
@@ -735,13 +783,13 @@ window.openGeomodel = async function openGeomodel(turn) {
     const c = mesh.cells[index];
     const items = [
       `I ${c.i} · J ${c.j} · K ${c.k}`,
-      `X ${fmt(c.x, 2)} m`,
-      `Y ${fmt(c.y, 2)} m`,
-      `Top ${fmt(c.top, 2)} m`,
-      `Δz ${fmt(c.dz, 2)} m`,
+      `X ${quantity('length',c.x)}`,
+      `Y ${quantity('length',c.y)}`,
+      `Top ${quantity('length',c.top)}`,
+      `Δz ${quantity('length',c.dz)}`,
     ];
     if (stage) items.push(`φ ${fmt(c.phi * 100, 2)}%`, `K ${sig(c.perm)} mD`, `Sw ${fmt(c.sw * 100, 2)}%`);
-    if (run) items.push(`P ${sig(run.frames[frame][index])} bar abs`);
+    if (run) items.push(`P ${quantity('pressure',run.frames[frame][index])}`);
     $('#geoCell', content).textContent = items.join(' · ');
   }
   function render() {
@@ -815,19 +863,19 @@ window.openGeomodel = async function openGeomodel(turn) {
       i: c.i,
       j: c.j,
       k: c.k,
-      x_m: c.x,
-      y_m: c.y,
-      top_m: c.top,
-      base_m: c.top + c.dz,
-      dx_m: mesh.dx,
-      dy_m: mesh.dy,
-      dz_m: c.dz,
+      [units.csv('x','length')]:units.show('length',c.x),
+      [units.csv('y','length')]:units.show('length',c.y),
+      [units.csv('top','length')]:units.show('length',c.top),
+      [units.csv('base','length')]:units.show('length',c.top + c.dz),
+      [units.csv('dx','length')]:units.show('length',mesh.dx),
+      [units.csv('dy','length')]:units.show('length',mesh.dy),
+      [units.csv('dz','length')]:units.show('length',c.dz),
       phi_fraction: c.phi,
       kh_md: c.perm,
       sw_fraction: c.sw,
-      pore_m3: c.pv,
-      hc_pore_m3: c.pv * (1 - c.sw),
-      ...(run ? { day: run.series[frame].day, pressure_bar_abs: run.frames[frame][n] } : {}),
+      [units.csv('pore','volume')]:units.show('volume',c.pv),
+      [units.csv('hc_pore','volume')]:units.show('volume',c.pv*(1-c.sw)),
+      ...(run ? { day: run.series[frame].day, [units.csv('pressure','pressure')]:units.show('pressure',run.frames[frame][n]) } : {}),
     }));
     csv('geomodel-grid', rows, Object.keys(rows[0]));
   }
@@ -884,8 +932,8 @@ window.openGeomodel = async function openGeomodel(turn) {
           field: fieldId,
           well_id: +d.well_id,
           log_name: log.log_name,
-          from_depth: +d.from,
-          to_depth: +d.to,
+          from_depth: +(units.read('length',+d.from)/0.3048).toFixed(3),
+          to_depth: +(units.read('length',+d.to)/0.3048).toFixed(3),
           limit: 2000,
         });
         if (count > 2000) throw Error('Narrow the interval to 2,000 depths or fewer.');
@@ -933,8 +981,8 @@ window.openGeomodel = async function openGeomodel(turn) {
         perm = find(/^(K|PERM|KH|PERMEABILITY)$/i);
       $('#geoLogControls', panel).innerHTML =
         pair(
-          number('from', 'From MD · ft', log.min_depth),
-          number('to', 'Through MD · ft', log.max_depth),
+          number('from', 'From MD · '+units.unit('length'), +units.show('length',log.min_depth*0.3048).toFixed(7)),
+          number('to', 'Through MD · '+units.unit('length'), +units.show('length',log.max_depth*0.3048).toFixed(7)),
           number('x', 'X · ' + cfg.length, '', 'required'),
           number('y', 'Y · ' + cfg.length, '', 'required'),
         ) +
@@ -1106,8 +1154,10 @@ window.openGeomodel = async function openGeomodel(turn) {
           return await simulate();
         case 'grid':
           return exportGrid();
-        case 'series':
-          return csv('geomodel-history', run.series, Object.keys(run.series[0]));
+        case 'series': {
+          const history = units.history(run.series);
+          return csv('geomodel-history', history, Object.keys(history[0]));
+        }
         case 'logs':
           return sampleLogs();
         case 'load':
@@ -1151,8 +1201,7 @@ window.openGeomodel = async function openGeomodel(turn) {
   });
   content.addEventListener('input', (e) => {
     if (e.target.closest('#geoInputs') && e.target.name) {
-      cfg[e.target.name] = e.target.value;
-      invalidate();
+      capture(e.target);
     }
   });
   content.addEventListener('change', async (e) => {
@@ -1160,8 +1209,7 @@ window.openGeomodel = async function openGeomodel(turn) {
     try {
       if (target.id === 'geoUpload' && target.files.length) await loadFile(target.files[0]);
       else if (target.closest('#geoInputs') && target.name) {
-        cfg[target.name] = target.value;
-        invalidate();
+        capture(target);
         if (target.name === 'surface') $('#geoInputs', content).innerHTML = controlsPane();
       } else if (target.closest('#geoDisplay')) {
         if (target.name === 'geoProperty') property = target.value;
@@ -1172,6 +1220,15 @@ window.openGeomodel = async function openGeomodel(turn) {
     } catch (e) {
       issue(e);
     }
+  });
+  watchModelUnits(() => {
+    if (!active()) return;
+    units = geoProjection(!!window.sfUnits.metric);
+    // Input events write canonical values immediately. Preserve partially
+    // edited sheets and avoid rebuilding or rerunning a simulation on switch.
+    if (stage === 3 || (stage === 0 && cfg.surface === 'twt'))
+      $('#geoInputs', content).innerHTML = controlsPane();
+    if (mesh && $('#geoDisplay .geo-result',content)) draw();
   });
   render();
 };

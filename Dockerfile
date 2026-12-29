@@ -4,7 +4,7 @@ FROM php:8.4-apache-bookworm
 RUN set -eux; \
     apt-get update; apt-get install -y --no-install-recommends libzip-dev; rm -rf /var/lib/apt/lists/*; \
     docker-php-ext-install pdo_mysql zip; \
-    php -r 'foreach (["mbstring","pdo_mysql","session","sodium","zip"] as $name) if (!extension_loaded($name)) exit(1);'; \
+    php -r 'foreach (["mbstring","pdo_mysql","session","sodium","zip"] as $name) if (!extension_loaded($name)) exit(1); if (!in_array("sqlite",PDO::getAvailableDrivers(),true)) exit(1);'; \
     cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"; \
     printf '%s\n' 'Listen 8080' > /etc/apache2/ports.conf; \
     a2dismod status; \
@@ -16,7 +16,7 @@ COPY deploy/php.ini /usr/local/etc/php/conf.d/99-stratafield.ini
 WORKDIR /var/www/html
 COPY src/ src/
 COPY data/papers.csv data/papers.csv
-COPY tools/import.php tools/import.php
+COPY tools/import.php tools/osdu.php tools/
 COPY public/ public/
 RUN set -eux; \
     chmod -R u=rwX,go=rX public src data; \

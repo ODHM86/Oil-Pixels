@@ -123,6 +123,96 @@ assert.equal(
   M.assess(values, () => Array(9).fill(Infinity)),
   null,
 );
-console.log(
-  'Twin checks passed for flow, drilling energy and depth, units, replay, signal freshness and held-out neural review.',
-);
+
+// A stop is instantaneous at t=900 s and cannot alter the baseline. In the
+// drilling model the entire interval ending at t=900 s is still included.
+const stopped = M.simulate('production', w, { ...prod, halt: true });
+near(stopped[29].values.liquid, rates[29].values.liquid);
+for (const row of stopped.slice(30)) {
+  for (const k of ['oil_stbd', 'gas_mscfd', 'water_bbld', 'liquid']) near(row.values[k], 0);
+  near(row.values.pwf_psia, +w.pr);
+  assert.equal(row.values.wcut, null);
+  assert.equal(row.values.gor, null);
+}
+assert.equal(M.validate('production', { ...prod, halt: 'true' }).halt, undefined);
+const paused = M.simulate('drilling', w, { ...d, halt: true });
+near(paused[29].values.rop_ft_h, d.rop_ft_h);
+for (const row of paused.slice(30)) {
+  near(row.values.md_ft, drill[30].values.md_ft);
+  for (const k of ['wob_klbf', 'torque_lbft', 'rpm', 'rop_ft_h']) near(row.values[k], 0);
+  assert.equal(row.values.mse, null);
+}
+
+// No future observations in the initial exercise or second checkpoint.
+const exercise = vm.runInContext('TwinExercise', context);
+const first = exercise.generate(0), second = exercise.generate(1), completed = exercise.generate(2);
+assert.equal(first.length, 41);
+assert.equal(second.length, 81);
+assert.equal(completed.length, 121);
+assert.equal(exercise.result(first, 0), null);
+exercise.compare(first, (x, y, tests) => {
+  assert.equal(x.length, 17);
+  assert.equal(y.length, 17);
+  near(y.at(-1), first.at(-1).values.rop_ft_h);
+  near(tests[0][0], first.at(-1).values.rop_ft_h);
+  return [y.at(-1)];
+});
+assert.ok(['Lower', 'Steady', 'Higher'].includes(exercise.compare(first, predict)));
+assert.equal(exercise.compare(first, () => [Infinity]), null);
+assert.equal(exercise.compare(first, () => { throw Error('No model'); }), null);
+assert.equal(exercise.result(second, 0).outcome, 'Lower');
+assert.equal(exercise.result(second, 1), null);
+assert.equal(exercise.result(completed, 1).outcome, 'Higher');
+assert.deepEqual(completed.slice(0, first.length), first);
+assert.deepEqual(completed.slice(0, second.length), second);
+completed.forEach((sample, i) => {
+  assert.equal(sample.quality, 'synthetic');
+  assert.equal(sample.t, i * 3);
+  assert.ok(Number.isFinite(sample.values.mse));
+  if (i) near(sample.values.md_ft - completed[i - 1].values.md_ft,
+    (sample.values.rop_ft_h + completed[i - 1].values.rop_ft_h) / 2400);
+});
+
+// The fallback scene, renderer and tests share the same per-phase gates.
+const scene = vm.runInContext('TwinScene', context);
+const flags = (v, valid) => JSON.parse(JSON.stringify(scene.flows(v, valid)));
+const off = { oil: false, gas: false, water: false, feed: false, spin: false };
+assert.deepEqual(flags(rates[0].values, false), off);
+assert.deepEqual(flags(drill[0].values, false), off);
+assert.deepEqual(flags(null, true), off);
+assert.deepEqual(flags(stopped.at(-1).values, true), off);
+assert.deepEqual(flags(drill[0].values, true), { ...off, spin: true });
+assert.deepEqual(flags(zeroOil, true), { ...off, feed: true, gas: true, water: true });
+assert.deepEqual(flags(rates[0].values, true), { ...off, feed: true, gas: true, oil: true, water: true });
+for (const [mode, source] of [['production', 'model'], ['production', 'gateway'], ['drilling', 'training']]) {
+  const svg = scene.draw(mode, source);
+  assert.doesNotMatch(svg, /NaN|undefined|Infinity|<script/);
+  const labels = [...svg.matchAll(/data-tw-tag="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(labels.length >= 4);
+  assert.ok(labels.every((k) => M.channels(mode, source).includes(k)));
+}
+
+// The procedural rig works without assets, third-party 3D libraries or a DOM.
+// Validate vertex layout, channel mapping and camera orientation independently.
+vm.runInContext(assets('twin3d.js'), context);
+const rig = vm.runInContext('TwinOffshore', context);
+for (const mode of ['production', 'drilling']) {
+  const data = rig.mesh(mode);
+  assert.ok(data.length > 0 && data.length % 24 === 0 && data.every(Number.isFinite));
+  const phases = new Set();
+  for (let i = 0; i < data.length; i += 8) phases.add(data[i + 6]);
+  assert.deepEqual([...phases].sort(), mode === 'drilling' ? [0, 5] : [0, 1, 2, 3, 4]);
+}
+const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+for (const view of ['home', 'floor', 'plant', 'deck']) {
+  for (const aspect of [.7, 1.7778]) {
+    const { up, look, right, eye, focal } = rig.basis(rig.preset(view), aspect);
+    for (const axis of [up, look, right]) near(dot(axis, axis), 1);
+    near(dot(up, right), 0);
+    near(dot(up, look), 0);
+    near(dot(look, right), 0);
+    near(focal[1] / focal[0], aspect);
+    assert.ok(eye[1] > 0 && eye.every(Number.isFinite));
+  }
+}
+console.log('Twin checks passed for modeling, units, scenario stops, telemetry quality, decision replay, 3D geometry and cameras.');

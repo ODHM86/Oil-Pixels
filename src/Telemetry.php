@@ -55,7 +55,7 @@ function storeTelemetry(array $sample,int $field): void {
     if (!$well) throw new InvalidArgumentException('Unknown gateway well.');
     query('INSERT INTO sf_telemetry(well_id,stream,sampled_at,quality,readings) VALUES (?,?,?,?,?)',$sample);
     // Bounded cleanup on new observations. Dormant deployments can run a scheduled retention job.
-    query('DELETE FROM sf_telemetry WHERE well_id=? AND stream=? AND sampled_at < UTC_TIMESTAMP() - INTERVAL 7 DAY ORDER BY sampled_at LIMIT 100',[$sample[0],$sample[1]]);
+    query(isPortable()?'DELETE FROM sf_telemetry WHERE rowid IN (SELECT rowid FROM sf_telemetry WHERE well_id=? AND stream=? AND sampled_at < UTC_TIMESTAMP() - INTERVAL 7 DAY ORDER BY sampled_at LIMIT 100)':'DELETE FROM sf_telemetry WHERE well_id=? AND stream=? AND sampled_at < UTC_TIMESTAMP() - INTERVAL 7 DAY ORDER BY sampled_at LIMIT 100',[$sample[0],$sample[1]]);
     $db->commit();
 }
 

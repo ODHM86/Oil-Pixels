@@ -44,3 +44,6 @@ __pycache__/
 *.swp
 /.idea/
 /.vscode/
+
+!/src/portable.sql
+*.sqlite-*

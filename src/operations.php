@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/History.php';
+
 function saveWell(array $d): void {
     global $db;
     $name=clean($d['name']??null,'well name');
@@ -15,7 +17,7 @@ function saveWell(array $d): void {
     if ($values['md']<$values['tvd']) throw new InvalidArgumentException('MD must be at least TVD.');
     $before=null;
     if (!empty($d['id'])) {
-        $before=one('SELECT * FROM sf_wells WHERE id=? FOR UPDATE',[$d['id']]);
+        $before=assetSnapshot('well',(int)$d['id']);
         if (!$before || $before['version']!==(int)($d['version']??0)) fail('The well changed. Reload before editing.',409);
         $set=implode('=?,',array_keys($values)).'=?';
         query("UPDATE sf_wells SET $set, version=version+1 WHERE id=?",[...array_values($values),$d['id']]);
@@ -29,10 +31,11 @@ function saveWell(array $d): void {
         $values['reservoir']=assetName($d['reservoir']??'');
         assignReservoir($before['field_id']??(int)$d['field_id'],$wellId,$values['reservoir']);
     }
+    rememberAsset('well',$wellId,$name,$before);
     audit($before?'Updated well':'Added well',$name,['before'=>$before,'after'=>$values]);
 }
-function writeProduction(array $d): void {
-    global $user;
+function writeProduction(array $d,?array &$legacyUndo=null): void {
+    global $user,$db;
     $w=one('SELECT w.id,w.name,f.name AS field FROM sf_wells w JOIN sf_fields f ON f.id=w.field_id WHERE w.id=?',[$d['well_id']??0]);
     if (!$w) throw new InvalidArgumentException('Select a well in this field.');
     $day=ymd($d['day']??null);
@@ -51,6 +54,9 @@ function writeProduction(array $d): void {
         query('INSERT INTO sf_production(well_id,day,oil,gas,water,hours,whp,notes,updated_by) VALUES(?,?,?,?,?,?,?,?,?)',
           [$w['id'],$day,...array_values($values),$user['id']]);
     }
+    $undoRow=[$before['id']??(int)$db->lastInsertId(),1+($before['version']??0),$before];
+    if ($legacyUndo!==null) $legacyUndo[]=$undoRow;
+    else rememberProduction("Production · {$w['field']} / {$w['name']} · $day",[$undoRow]);
     audit($before?'Corrected production':'Recorded production',"{$w['field']} / {$w['name']} · $day",['before'=>$before,'after'=>['day'=>$day,'well_id'=>$w['id']]+$values]);
 }
 /**
@@ -63,9 +69,11 @@ function dashboard(array $d): array {
         FROM sf_fields f JOIN sf_field_basins a ON a.field_id=f.id JOIN sf_basins b ON b.id=a.basin_id
         JOIN sf_regions r ON r.id=b.region_id JOIN sf_countries c ON c.id=r.country_id ORDER BY f.demo,f.name");
     $field=(int)($d['field']??0)?:($fields[0]['id']??0);
+    // A deleted field should never strand the workspace on an invalid selection.
+    if (!in_array($field,array_column($fields,'id'),true)) $field=$fields[0]['id']??0;
     $last=one("SELECT MAX(p.day) AS day FROM sf_production p JOIN sf_wells w ON w.id=p.well_id WHERE w.field_id=?",[$field])['day'];
     $end=ymd(($d['end']??'')?:($last?:date('Y-m-d')));
-    $days=(int)num($d['days']??30,'Days',1,20000);
+    $days=bulkInteger($d['days']??30,'days',1,73049);
     $start=date('Y-m-d',strtotime("$end -".($days-1)." days"));
     if ($start<'1900-01-01') {
         $start='1900-01-01';
@@ -81,10 +89,12 @@ function dashboard(array $d): array {
         FROM sf_production p JOIN sf_wells w ON w.id=p.well_id WHERE w.field_id=? AND p.day BETWEEN ? AND ? GROUP BY p.day ORDER BY p.day",[$field,$start,$end]);
     $cases=allRows("SELECT c.id,c.name,c.mode,c.well_id,c.created_at,u.name AS author,w.name well,f.name field FROM sf_cases c
         JOIN sf_users u ON u.id=c.created_by LEFT JOIN sf_wells w ON w.id=c.well_id LEFT JOIN sf_fields f ON f.id=w.field_id ORDER BY c.id DESC");
-    return compact('reservoirs','fields','field','wells','series','cases','start','end','days','last');
+    $undo=latestUndo();
+    $unassigned=emptyBranches();
+    return compact('undo','unassigned','reservoirs','fields','field','wells','series','cases','start','end','days','last');
 }
 function production(array $d): array {
-    $args=[(int)$d['field'],ymd($d['start']),ymd($d['end'])];
+    $args=[(int)$d['field'],ymd($d['start']??null),ymd($d['end']??null)];
     $where=" FROM sf_production p JOIN sf_wells w ON w.id=p.well_id WHERE w.field_id=? AND p.day BETWEEN ? AND ?";
     if(!empty($d['well'])) { $where.=' AND p.well_id=?'; $args[]=(int)$d['well']; }
     if (!empty($d['reservoir'])) {
@@ -95,7 +105,7 @@ function production(array $d): array {
     $offset=max(0,(int)($d['offset']??0));
     $limit=!empty($d['export'])?1000:50;
     $rows=allRows("SELECT p.*, w.name well $where ORDER BY day DESC, w.name LIMIT $limit OFFSET $offset",$args);
-    $series=!empty($d['export'])?[]:allRows("SELECT p.day,SUM(p.oil) oil,SUM(p.gas) gas,SUM(p.water) water,AVG(p.whp) whp
+    $series=!empty($d['export'])?[]:allRows("SELECT p.day,SUM(p.oil) oil,SUM(p.gas) gas,SUM(p.water) water,AVG(p.whp) whp,COUNT(p.whp) whp_n
         $where GROUP BY p.day ORDER BY p.day",$args);
     return compact('rows','total','series');
 }

@@ -48,7 +48,7 @@ protect(function() {
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Package upgrade · StrataField</title>
-<link rel="stylesheet" href="assets/main.css"><script defer src="assets/upgrade.js?v=1.2.1"></script></head>
+<link rel="stylesheet" href="assets/main.css"><script defer src="assets/upgrade.js?v=1.3.0"></script></head>
 <body class="auth"><main class="authbox wizard">
 <div class="brand"><img src="assets/mark.svg" alt="">StrataField</div>
 <small>Administration &nbsp; / &nbsp; Installed version <?=htmlspecialchars($current)?></small>

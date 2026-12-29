@@ -2,6 +2,165 @@
 let reservoirFilter = '',
   plotMode = 'rates',
   depthUnit = 'ft';
+window.addEventListener('sf-units', () => { depthUnit = window.sfUnits.metric ? 'm' : 'ft'; });
+// Use engineering presets for operational values. Storage and API requests
+// always remain in field units. Exports capture one preset for every page.
+function watchModelUnits(update) {
+  window.addEventListener('sf-units', update);
+  window.addEventListener('sf-before-render', () => window.removeEventListener('sf-units', update), { once:true });
+}
+function operationUnits(metric = !!window.sfUnits?.metric) {
+  const convert = EngineeringUnits.build(EngineeringUnits.preset(metric));
+  const definitions = {
+    oil: 'STB/d', water: 'STB/d', gas: 'Mscf/d', np: 'STB', gor: 'scf/STB',
+    whp: 'psia', pr: 'psia', pi: 'STB/d/psi', tvd: 'ft', md: 'ft',
+    temp_f: '°F', tubing_id: 'in', rsb: 'scf/STB', api: '°API', gas_sg: 'air = 1',
+  };
+  const spec = (k) => convert(definitions[k]);
+  return {
+    show: (k, v) => v == null || v === '' ? v : spec(k).show(+v),
+    base: (k, v) => v == null || v === '' ? v : spec(k).base(+v),
+    unit: (k, volume = false) => {
+      const label = k === 'water' && !metric ? 'bbl/d' : spec(k).unit;
+      return volume ? label.replace(/\/d$/, '') : label;
+    },
+  };
+}
+
+// Numeric editor drafts keep the original precision across multiple switches.
+// A local selector can switch units while the modal covers the global switch.
+function operationForm(fields, values, volume = false) {
+  let metric = !!window.sfUnits?.metric, units = operationUnits(metric);
+  const pick = select('draftUnits', 'Entry units', [['field','Field'], ['metric','Metric']], metric ? 'metric' : 'field');
+  const html = fields.map(([key, label]) =>
+    `<label>${esc(label)} · <span data-quantity="${key}"></span><input name="${key}" type="number" step="any" ${key === 'whp' ? '' : 'required'}></label>`
+  ).join('');
+  const form = () => $('form', panel);
+  function fill(data) {
+    for (const [k] of fields) {
+      const input = form().elements[k], raw = data[k] ?? '';
+      $(`[data-quantity="${k}"]`, panel).textContent = units.unit(k, volume);
+      input.dataset.base = raw;
+      input.value = raw === '' ? '' : +units.show(k, raw).toPrecision(12);
+      input.dataset.shown = input.value;
+    }
+  }
+  function read() {
+    return Object.fromEntries(fields.map(([k]) => {
+      const input = form().elements[k];
+      const v = input.value === input.dataset.shown ? input.dataset.base : units.base(k, input.value);
+      return [k, v];
+    }));
+  }
+  function mount() {
+    const picker = form().elements.draftUnits;
+    fill(values);
+    picker.onchange = () => {
+      const draft = read();
+      metric = picker.value === 'metric';
+      units = operationUnits(metric);
+      fill(draft);
+    };
+    const sync = () => {
+      picker.value = window.sfUnits.metric ? 'metric' : 'field';
+      picker.onchange();
+    };
+    window.addEventListener('sf-units', sync);
+    panel.addEventListener('close', () => window.removeEventListener('sf-units', sync), { once:true });
+  }
+  return { pick, html, read, mount };
+}
+
+function undoControl() {
+  if (!canWrite()) return '';
+  const title = db.undo ? 'Undo ' + db.undo.summary : 'No production or hierarchy changes to undo';
+  return `<button type="button" data-undo="${db.undo?.id ?? ''}" title="${esc(title)}" ${db.undo ? '' : 'disabled'}>Undo</button>`;
+}
+function deleteControl(kind, row) {
+  if (!canWrite()) return '';
+  return `<button type="button" class="link assetDelete" data-remove="${kind}" data-name="${esc(row.name)}"
+    data-id="${row.id}" data-version="${row.version || 0}" aria-label="Delete ${kind} ${esc(row.name)}">Delete</button>`;
+}
+function emptyAssets() {
+  if (!canWrite() || !db.unassigned?.length) return '';
+  return `<section class="card emptyAssets"><div class="cap"><h2>Empty branches</h2><small>No linked assets</small></div>
+    ${table(['Level','Parent','Name',''],db.unassigned.map((r) =>
+      `<tr><td>${r.kind}</td><td>${esc(r.parent) || '—'}</td><td>${esc(r.name)}</td><td>${deleteControl(r.kind, r)}</td></tr>`
+    ).join(''))}</section>`;
+}
+document.addEventListener('click', guard(async (event) => {
+  const button = event.target.closest('[data-remove], [data-undo]');
+  if (!button || !canWrite()) return;
+  const { remove, name, id, version, undo } = button.dataset;
+  if (remove) {
+    if (!confirm(`Delete ${remove} “${name}”? Linked assets and records prevent deletion.`)) return;
+    await api('deleteAsset', {kind:remove, name, id, version});
+    if (remove === 'field' && db.field == id) period.field = 0;
+  } else {
+    if (!db.undo || !confirm(`Undo your last change?\n\n${db.undo.summary}`)) return;
+    await api('undo', {id:undo});
+  }
+  resetWorkspace();
+  await refresh();
+  toast(remove ? 'Asset deleted' : 'Change undone');
+}));
+
+// Use UTC calendar boundaries. The first bucket may be partial. Emit gaps
+// for unreported intervals, and derive ratios only from summed volumes.
+function productionBuckets(rows, start, end, interval) {
+  const buckets = [];
+  let cursor = start, next, row = 0, np = 0;
+  while (cursor <= end) {
+    const d = new Date(cursor + 'T00:00:00Z');
+    if (interval === 'year') d.setUTCFullYear(d.getUTCFullYear() + 1, 0, 1);
+    else if (interval === 'month') d.setUTCMonth(d.getUTCMonth() + 1, 1);
+    else d.setUTCDate(d.getUTCDate() + (interval === 'week' ? 7 - (d.getUTCDay() + 6) % 7 : 1));
+    next = d.toISOString().slice(0, 10);
+    let oil = 0, gas = 0, water = 0, pressure = 0, samples = 0, days = 0;
+    while (row < rows.length && rows[row].day < next && rows[row].day <= end) {
+      const r = rows[row++];
+      if (r.day < cursor) continue;
+      days++;
+      oil += +r.oil;
+      gas += +r.gas;
+      water += +r.water;
+      if (r.whp != null) {
+        const n = +(r.whp_n ?? 1);
+        pressure += +r.whp * n;
+        samples += n;
+      }
+    }
+    np += oil;
+    const values = days ? {
+      oil, gas, water, np, gor: gorValue({oil,gas}), wcut: cut({oil,water}),
+      whp: samples ? pressure / samples : null,
+    } : null;
+    buckets.push({day:cursor, end:next > end ? end : addDay(next, -1), values});
+    cursor = next;
+  }
+  return buckets;
+}
+let plotInterval = 'day', productionChartType = 'line';
+function productionControls() {
+  return `<div class="line wrap prodScale">
+    ${select('plotInterval','Group by',[['day','Day'],['week','Week'],['month','Month'],['year','Year']],plotInterval)}
+    ${select('plotType','Plot type',[['line','Line'],['area','Area'],['bar','Bar'],['scatter','Scatter']],productionChartType)}
+    <small>${plotInterval === 'day' ? 'Daily volumes' : 'Period totals · reported days only'}${plotInterval === 'week' ? ' · Monday start' : ''}</small>
+  </div>`;
+}
+function watchProductionControls(redraw) {
+  $('[name=plotInterval]').onchange = (e) => {
+    plotInterval = e.target.value;
+    $('.prodScale').outerHTML = productionControls();
+    watchProductionControls(redraw);
+    redraw();
+  };
+  $('[name=plotType]').onchange = (e) => {
+    productionChartType = e.target.value;
+    redraw();
+  };
+}
+
 function resetWorkspace() {
   offset = 0;
   reservoirFilter = wellFilter = activeWell = '';
@@ -15,7 +174,7 @@ function showUpgrade() {
   document.body.className = 'auth';
   const admin = user.installer;
   root.innerHTML = `<main class="authbox">${brand}<h1>Administration · ${esc(appVersion)}</h1>
-    <p>${admin ? 'Back up your database and stop other application versions before continuing. Finish the upgrade by adding project, installer and telemetry tables. Production, cases, logs and accounts are preserved. The database user needs CREATE and REFERENCES during this step.' : 'Ask the original installer to sign in and upgrade this workspace.'}</p>
+    <p>${admin ? 'Back up your database and stop other application versions before continuing. Finish the upgrade by adding the module registry and any missing project, installer and telemetry tables. Production, cases, logs and accounts are preserved. The database user needs CREATE and REFERENCES during this step.' : 'Ask the original installer to sign in and upgrade this workspace.'}</p>
     <p role="alert" id="issue" hidden></p>
     <div class="line">${button('logout', 'Sign out')}${admin ? '<button class="primary grow" id="upgrade">Upgrade database</button>' : ''}</div></main>`;
   if (admin)
@@ -101,7 +260,7 @@ function assetPage() {
   $('#content').innerHTML =
     heading(
       canWrite()
-        ? button('editField', 'Edit field', 'edit') + button('newfield', 'Add field', 'plus', 'primary')
+        ? undoControl() + button('editField', 'Edit field', 'edit') + button('newfield', 'Add field', 'plus', 'primary')
         : '',
     ) +
     `<section class="card assetPath">${path.map(([k, label]) => `<div><small>${label}</small><strong>${esc(f[k])}</strong></div>`).join(icon('arrow'))}</section>
@@ -110,25 +269,25 @@ function assetPage() {
     ${
       groups
         .map(
-          (g) => `<div class="assetGroup"><div class="line between"><strong>${esc(g.name)}</strong>
-      ${g.wells.length ? `<button class="link" data-reservoir="${g.id}">${icon('production')} Production</button>` : '<small>No wells assigned</small>'}</div>
-      <div class="line wrap">${g.wells.map((w) => `<div class="wellChip">${button('detail', w.name, 'wells', 'link', w.id)}${canWrite() ? tool('well', 'Edit well or change reservoir', 'edit', w.id) : ''}</div>`).join('')}</div></div>`,
+          (g) => `<div class="assetGroup"><div class="line between"><strong>${esc(g.name)}</strong><div class="line wrap">${deleteControl("reservoir",g)}
+      ${g.wells.length ? `<button class="link" data-reservoir="${g.id}">${icon('production')} Production</button>` : '<small>No wells assigned</small>'}</div></div>
+      <div class="line wrap">${g.wells.map((w) => `<div class="wellChip">${button('detail', w.name, 'wells', 'link', w.id)}${canWrite() ? tool('well', 'Edit well or change reservoir', 'edit', w.id) + deleteControl('well', w) : ''}</div>`).join('')}</div></div>`,
         )
         .join('') || empty('Create a reservoir or add a well to this field.')
     }</section>
     <section class="card"><div class="cap"><h2>All fields</h2><small>${fields.length} total</small></div>
     ${table(
-      path.map((p) => p[1]),
+      [...path.map((p) => p[1]), ''],
       fields
         .map(
           (row) => `<tr>${path
             .slice(0, 3)
             .map(([k]) => `<td>${esc(row[k])}</td>`)
             .join('')}
-    <td><button class="link" data-field="${row.id}">${esc(row.name)}${row.id === f.id ? ' · Selected' : ''}</button></td></tr>`,
+    <td><button class="link" data-field="${row.id}">${esc(row.name)}${row.id === f.id ? ' · Selected' : ''}</button></td><td>${deleteControl('field', row)}</td></tr>`,
         )
         .join(''),
-    )}</section>`;
+    )}</section>` + emptyAssets();
   $$('[data-field]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -157,45 +316,45 @@ const scope = () => ({
   offset,
 });
 const gorValue = (r) => (+r.oil > 0 ? (1000 * r.gas) / r.oil : null);
-const productionHeaders = [
+const productionHeaders = (u) => [
   'Well',
   'Date',
-  'Qo (STB/d)',
-  'Qg (Mscf/d)',
-  'Qw (bbl/d)',
-  'GOR (scf/STB)',
+  `Qo (${u.unit('oil')})`,
+  `Qg (${u.unit('gas')})`,
+  `Qw (${u.unit('water')})`,
+  `GOR (${u.unit('gor')})`,
   'Wcut (%)',
   'Hours',
-  'WHP (psia)',
+  `WHP (${u.unit('whp')})`,
   'Notes',
 ];
-const productionValues = (r) => [
+const productionValues = (r,u) => [
   r.well,
   r.day,
-  +r.oil,
-  +r.gas,
-  +r.water,
-  gorValue(r),
+  u.show('oil',r.oil),
+  u.show('gas',r.gas),
+  u.show('water',r.water),
+  u.show('gor',gorValue(r)),
   cut(r),
   +r.hours,
-  r.whp === null ? null : +r.whp,
+  u.show('whp',r.whp),
   r.notes,
 ];
 async function exportProduction(format) {
   const filter = scope(),
-    rows = [productionHeaders];
+    u = operationUnits(), rows = [productionHeaders(u)];
   let count;
   do {
     const r = await api('production', { ...filter, offset: rows.length - 1, export: true });
     if (!r.rows.length) break;
-    rows.push(...r.rows.map(productionValues));
+    rows.push(...r.rows.map((r) => productionValues(r,u)));
     count = r.total.n;
   } while (rows.length - 1 < count);
   if (rows.length === 1) return toast('No data to export');
   return SheetFiles.download('production-' + filter.start + '-' + filter.end, rows, format);
 }
 const plots = {
-  rates: ['Rates', 'oil', 'gas', 'water'],
+  rates: ['Fluids', 'oil', 'gas', 'water'],
   oil: ['Qo', 'oil'],
   gas: ['Qg', 'gas'],
   water: ['Qw', 'water'],
@@ -205,24 +364,19 @@ const plots = {
   cumulative: ['Cumulative oil', 'np'],
 };
 function productionPlot(series) {
-  const dates = Array.from({ length: db.days }, (_, i) => addDay(db.start, i));
-  const byDay = new Map();
-  let total = 0;
-  for (const r of series) {
-    total += +r.oil;
-    byDay.set(r.day, { ...r, gor: gorValue(r), wcut: cut(r), np: total });
-  }
-  const metrics = {
-    oil: ['Oil', 'STB/d', colors.oil],
-    gas: ['Gas', 'Mscf/d', colors.gas],
-    water: ['Water', 'bbl/d', colors.water],
-    gor: ['Gas/oil ratio', 'scf/STB', '#9b5e1f'],
-    wcut: ['Water cut', '%', colors.wc],
-    whp: ['Mean wellhead pressure', 'psia', '#345db5'],
-    np: ['Oil in period', 'STB', colors.oil],
-  };
   const container = $('#prodPlot');
   function plot() {
+    const bins = productionBuckets(series, db.start, db.end, plotInterval);
+    const u = operationUnits(), totals = plotInterval !== 'day';
+    const metrics = {
+      oil: ['Oil', u.unit('oil',totals), colors.oil],
+      gas: ['Gas', u.unit('gas',totals), colors.gas],
+      water: ['Water', u.unit('water',totals), colors.water],
+      gor: ['Gas/oil ratio', u.unit('gor'), '#9b5e1f'],
+      wcut: ['Water cut', '%', colors.wc],
+      whp: ['Mean wellhead pressure', u.unit('whp'), '#345db5'],
+      np: ['Cumulative oil', u.unit('np'), colors.oil],
+    };
     $$('[data-plot]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.plot === plotMode)));
     container.hidden = !plotMode;
     if (!plotMode) {
@@ -236,8 +390,8 @@ function productionPlot(series) {
         unit,
         color,
         right: k === 'gas' && plotMode === 'rates',
-        points: dates.map((day, i) => {
-          const value = byDay.get(day)?.[k];
+        points: bins.map(({values}, i) => {
+          const value = k === 'wcut' ? values?.wcut : u.show(k,values?.[k]);
           return value == null ? null : [i, +value];
         }),
       };
@@ -247,9 +401,10 @@ function productionPlot(series) {
     const el = $('#dailyPlot');
     el.redraw = () =>
       chart(el, lines, {
-        dates,
-        yLabel: lines.length > 1 ? 'bbl/d' : lines[0].unit,
-        rightLabel: lines.length > 1 ? 'Mscf/d' : '',
+        dates: bins.map((b) => b.day), ends: bins.map((b) => b.end),
+        type: productionChartType,
+        yLabel: lines.length > 1 ? u.unit('water',totals) : lines[0].unit,
+        rightLabel: lines.length > 1 ? u.unit('gas',totals) : '',
       });
     el.redraw();
   }
@@ -260,16 +415,18 @@ function productionPlot(series) {
         plot();
       }),
   );
+  watchProductionControls(plot);
   plot();
 }
 async function logPage(turn) {
   const { rows, total, series } = await api('production', scope());
   if (turn !== requestId) return;
   currentRows = rows;
+  const u = operationUnits();
   const wells = db.wells.filter((w) => !reservoirFilter || w.reservoir_id == reservoirFilter);
   $('#content').innerHTML =
     heading(
-      (canWrite() && db.wells.length ? button('import', 'Import data', 'upload') : '') +
+      undoControl() + (canWrite() && db.wells.length ? button('import', 'Import data', 'upload') : '') +
         (rows.length
           ? button('export', 'CSV', 'download', '', 'csv') + button('export', 'Excel', 'download', '', 'xlsx')
           : '') +
@@ -279,22 +436,22 @@ async function logPage(turn) {
     `<section class="card productionData"><div class="cap wrap"><div class="line wrap">
       <select id="reservoirFilter" aria-label="Filter by reservoir">${opts([['', 'All reservoirs'], ...db.reservoirs.map((r) => [r.id, r.name])], reservoirFilter)}</select>
       <select id="wellFilter" aria-label="Filter by well">${opts([['', 'All wells'], ...wells.map((w) => [w.id, w.name])], wellFilter)}</select>${dateBtn()}</div>
-      <small>Period totals &nbsp; ${fmt(total.oil, 2)} STB oil · ${fmt(total.gas, 2)} Mscf gas · ${fmt(total.water, 2)} bbl water</small></div>
+      <small>Period totals &nbsp; ${['oil','gas','water'].map(k => fmt(u.show(k,total[k]),2)+' '+u.unit(k,true)+' '+k).join(' · ')}</small></div>
       ${
         rows.length
           ? `<div class="plotTools line wrap" role="group" aria-label="Plot daily production">${icon('production')}<strong>Plot</strong>
         ${Object.entries(plots)
           .map(([k, [name]]) => `<button data-plot="${k}">${name}</button>`)
           .join('')}
-        <button data-plot="">Table only</button></div><div id="prodPlot"></div>` +
+        <button data-plot="">Table only</button></div>${productionControls()}<div id="prodPlot"></div>` +
             table(
-              [...productionHeaders, ''],
+              [...productionHeaders(u), ''],
               rows
                 .map(
                   (
                     r,
                   ) => `<tr><td>${button('detail', r.well, '', 'link', r.well_id)}</td><td>${date(r.day, true)}</td>
-          ${productionValues(r)
+          ${productionValues(r,u)
             .slice(2, -1)
             .map((n) => `<td>${fmt(n, 3)}</td>`)
             .join('')}<td class="notes">${esc(r.notes)}</td>
@@ -360,6 +517,7 @@ function logTrack(rows, name, unit, factor) {
     ${grid}<path d="${path}" fill="none" stroke="#008473" stroke-linejoin="round" stroke-width="1.8"/>${dots}</svg>`;
 }
 async function wellLogsPage(turn) {
+  if (!window.logContext) depthUnit = window.sfUnits?.metric ? 'm' : 'ft';
   const w = well(window.logContext?.well_id) || db.wells[0];
   if (!w) {
     $('#content').innerHTML = heading(addBtn()) + empty('Add a well to start loading logs.');

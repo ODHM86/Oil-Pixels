@@ -11,6 +11,15 @@ function show(panel) {
   get('#error').hidden = true;
 }
 if (db) {
+  const driver=db.elements.driver;
+  if(driver){
+    driver.onchange=()=>{
+      const portable=driver.value==='sqlite';
+      get('#db-connection').disabled=get('#db-connection').hidden=portable;
+      get('#fileHint').hidden=!portable;
+    };
+    driver.onchange();
+  }
   let connection;
   const back = document.querySelectorAll('.back');
   show(db);
@@ -52,7 +61,7 @@ if (db) {
         if (!res.ok && !data.configured) throw Error(data.error);
         if (form === db && !data.configured) {
           if (data.existing) {
-            get('#found').textContent = `Found StrataField in ${connection.database} on ${connection.host} (${data.server}).`;
+            get('#found').textContent = connection.driver==='sqlite'?`Found portable workspace (${data.server}).`:`Found StrataField in ${connection.database} on ${connection.host} (${data.server}).`;
             show(reconnect);
           } else {
             get('#server').textContent = 'Connected to ' + data.server + '.' +

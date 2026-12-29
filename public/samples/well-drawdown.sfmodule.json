@@ -1,0 +1,59 @@
+{
+  "format": "stratafield.formula/1",
+  "id": "well-drawdown",
+  "version": "1.0.0",
+  "name": "Test drawdown",
+  "author": "StrataField",
+  "description": "Estimate a linear productivity index for stabilized single-phase flow. Enter reservoir pressure above flowing pressure at the same datum.",
+  "sections": [
+    "overview",
+    "wells",
+    "production",
+    "nodal",
+    "vlp",
+    "lift",
+    "assistant",
+    "twin",
+    "cases"
+  ],
+  "inputs": [
+    {
+      "key": "pr",
+      "label": "Reservoir pressure",
+      "unit": "psia",
+      "default": 3400,
+      "min": 1,
+      "max": 30000
+    },
+    {
+      "key": "pwf",
+      "label": "Flowing bottomhole pressure",
+      "unit": "psia",
+      "default": 2700,
+      "min": 1,
+      "max": 30000
+    },
+    {
+      "key": "ql",
+      "label": "Liquid rate",
+      "unit": "STB/d",
+      "default": 840,
+      "min": 0,
+      "max": 10000000
+    }
+  ],
+  "outputs": [
+    {
+      "key": "dp",
+      "label": "Drawdown",
+      "unit": "psi",
+      "formula": "pr - pwf"
+    },
+    {
+      "key": "pi",
+      "label": "Liquid productivity",
+      "unit": "STB/d/psi",
+      "formula": "ql / max(dp, 0)"
+    }
+  ]
+}

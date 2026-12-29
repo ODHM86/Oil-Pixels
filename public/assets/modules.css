@@ -1,0 +1,167 @@
+/* The module manager stays above the current workspace, including unsaved forms. */
+#panel:has(.sf-modules) {
+  width: min(850px, 95vw);
+  padding: clamp(15px, 3vw, 26px);
+}
+.sf-modules {
+  overflow-wrap: anywhere;
+}
+.sf-modules[aria-busy] {
+  cursor: progress;
+}
+.sf-modules[aria-busy] > * {
+  pointer-events: none;
+}
+.sf-modules h2 {
+  font-size: 23px;
+}
+.sf-modules .sm-tabs,
+.sf-modules .sm-actions,
+.sf-modules .sm-filter,
+.sf-modules .sm-units label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sf-modules .sm-tabs {
+  margin: 16px 0 20px;
+  padding: 5px;
+  gap: 4px;
+  border-radius: 11px;
+  background: var(--bg);
+}
+.sf-modules .sm-tabs button {
+  flex: auto;
+  font-weight: 550;
+  color: #41556b;
+  border-color: transparent;
+  background: transparent;
+  white-space: normal;
+}
+.sf-modules .sm-tabs .sm-current,
+.sf-modules .sm-tabs button:hover {
+  color: var(--green);
+  background: white;
+  border-color: var(--border);
+}
+.sf-modules .sm-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.sf-modules .sm-item .sm-actions {
+  width: min(260px, 35vw);
+  justify-content: end;
+}
+.sf-modules .sm-filter {
+  justify-content: space-between;
+  margin: 16px 0 12px;
+}
+.sf-modules .sm-filter h3,
+.sf-modules .sm-item h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.sf-modules .sm-item p {
+  margin: 4px 0 0;
+}
+.sf-modules .sm-empty {
+  margin: 16px 0;
+  padding: 24px 14px;
+  text-align: center;
+  background: var(--bg);
+  border-radius: 10px;
+}
+.sf-modules .sm-danger {
+  color: #95362d;
+}
+.sf-modules .sm-units label,
+.sf-modules .sm-units select {
+  width: auto;
+  margin: 0;
+}
+.sf-modules .sm-fields,
+.sf-modules .sm-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.sf-modules .sm-fields label {
+  display: block;
+  margin: 0;
+}
+.sf-modules .sm-fields span {
+  font-weight: 400;
+  color: var(--muted);
+}
+.sf-modules .sm-fields input {
+  margin-top: 5px;
+  width: 100%;
+}
+.sf-modules .sm-results > div {
+  display: grid;
+  align-content: start;
+  padding: 14px;
+  border: 1px solid #c5e6e0;
+  background: #f1faf8;
+  border-radius: 10px;
+}
+.sf-modules .sm-results strong {
+  color: #006859;
+  font-size: 17px;
+}
+.sf-modules .sm-import .sm-actions,
+.sf-modules .sm-author .sm-actions {
+  margin-top: 16px;
+}
+.sf-modules details {
+  margin: 16px 0;
+}
+.sf-modules summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+}
+.sf-modules .sm-hash,
+.sf-modules .sm-author textarea,
+.sf-modules pre {
+  font: 13px/1.5 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  color: var(--ink);
+  background: var(--bg);
+}
+.sf-modules pre {
+  max-height: 34vh;
+  overflow: auto;
+}
+.sf-modules .sm-author textarea {
+  width: 100%;
+  min-height: 110px;
+  background: white;
+  resize: vertical;
+}
+@media (max-width: 700px) {
+  .sf-modules .sm-item {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+  .sf-modules .sm-item .sm-actions {
+    width: 100%;
+    justify-content: start;
+  }
+  .sf-modules button {
+    white-space: normal;
+    height: auto;
+  }
+}

@@ -7,6 +7,7 @@ require __DIR__.'/../src/Assets.php';
 require __DIR__.'/../src/Bulk.php';
 require_once __DIR__.'/../src/Platform.php';
 require_once __DIR__.'/../src/Telemetry.php';
+require_once __DIR__.'/../src/Modules.php';
 secureHeaders();
 protect(function() {
     global $db,$user;
@@ -29,7 +30,18 @@ protect(function() {
         cookieSession($secret);
         reply(['ok'=>true]);
     }
-    $user=one('SELECT u.id,u.email,u.name,u.role,s.csrf FROM sf_sessions s JOIN sf_users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>NOW() AND u.enabled=1',[$sid]);
+    $cookie=$_COOKIE['strata_sid']??'';
+    if ($action==='guestLogin') {
+        if (!installed() || !in_array('sqlite',PDO::getAvailableDrivers(),true) || getenv('SF_GUEST')==='0') fail('Guest access unavailable.',403);
+        cookieSession('guest-'.bin2hex(random_bytes(32)));
+        reply(['ok'=>true]);
+    }
+    if (preg_match('/^guest-[a-f0-9]{64}$/D',$cookie)) {
+        if (getenv('SF_GUEST')==='0' || !installed() || !in_array('sqlite',PDO::getAvailableDrivers(),true)) fail('Sign in to continue.',401);
+        if (!in_array($action,['init','dashboard','production','compute','papers','telemetry','wellLogs','logSamples','projects','modules','logout'],true))
+            fail('Guest demo is read-only.',403);
+        $user=guestWorkspace($sid,$action==='papers');
+    } else $user=one('SELECT u.id,u.email,u.name,u.role,s.csrf FROM sf_sessions s JOIN sf_users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>NOW() AND u.enabled=1',[$sid]);
     if (!$user) fail('Sign in to continue.',401);
     if ($action==='init') {
         $user['installer']=$user['role']==='admin' && (int)$user['id']===installerId();
@@ -42,7 +54,8 @@ protect(function() {
     }
     if ($action!=='logout' && !platformReady()) fail('Sign in as the original installer to upgrade the database for StrataField '.STRATA_VERSION.'.',409);
     switch ($action) {
-        case 'telemetry': reply(telemetryHistory($d));
+        case 'modules': reply(moduleRequest($d));
+        case 'telemetry': reply(!empty($user['guest'])?['enabled'=>false,'now'=>time(),'rows'=>[]]:telemetryHistory($d));
         case 'projects':
         case 'project': reply(readProjects($d));
         case 'administration':
@@ -88,6 +101,8 @@ protect(function() {
     if ($action==='bulkCommit') reply(bulkCommit($d));
     $db->beginTransaction();
     switch ($action) {
+        case 'deleteAsset': deleteAsset($d);break;
+        case 'undo': undoLatest($d);break;
         case 'addUser':
         case 'toggleUser':
             requireInstaller();
@@ -108,15 +123,17 @@ protect(function() {
         case 'record': writeProduction($d);break;
         case 'import':
             if (empty($d['rows']) || count($d['rows'])>2000) fail('Use 1–2,000 data rows per batch.');
+            $legacyUndo=[];
             foreach ($d['rows'] as $i=>$row) {
                 unset($row['id']);
-                try {writeProduction($row);}
+                try {writeProduction($row,$legacyUndo);}
                 catch (InvalidArgumentException $e) {throw new InvalidArgumentException('Data row '.($i+1).'. '.$e->getMessage());}
                 catch(PDOException $e) {
                     if (($e->errorInfo[1]??0)===1062) throw new InvalidArgumentException('Duplicate well and date at data row '.($i+1).'. No rows imported.');
                     throw $e;
                 }
             }
+            rememberProduction('Imported '.count($legacyUndo).' reports',$legacyUndo);
             break;
         case 'saveCase':
             $result=Engineering::run($d['mode'],$d['inputs']);

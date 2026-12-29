@@ -9,6 +9,12 @@ Every release includes documented code, an engineering reference, a product pres
 3. Update the relevant guide in `docs/`, the user-facing equation or help text, and the [changelog](CHANGELOG.md). Record any changed default, required migration, new permission or compatibility constraint.
 4. Add a reproducible test. Record the expected value and tolerance for numerical results. For a write operation, check permissions and a failure case using a disposable database.
 
+## OSDU compatibility
+
+Design all new modules and data changes for OSDU interoperability. Review the [tenant handoff](docs/osdu.md) before changing a field, unit or identifier. Document how a new record relates to its source asset, which versioned schema and kind it targets, the reference identifiers, units, time basis, null handling, provenance and revision behavior. Preserve prior mappings or supply an explicit migration and test the revised mapping against synthetic records.
+
+Use tenant-provided access groups and legal tags. Keep tenant configuration and records private. For a calculator with no persisted records, document the quantities and source references needed by consumers. Distinguish offline export checks from acceptance by a configured tenant. The 1.3.0 implementation covers daily well production via a custom schema. Other data types still need mappings and tenant validation.
+
 ## Prepare the documentation for each version
 
 Use the exact application version in [src/version.php](src/version.php), without the Git tag's initial `v`. Create a new `public/documentation/<version>/` directory for each release. Preserve the files for prior versions. Keep the following file names and case consistent with [the online catalogue](public/documentation.php).
@@ -25,7 +31,7 @@ All six files can be read without an account. Use synthetic field records or pub
 
 Run `php tools/documentation.php` from the checkout to verify file types and edition labels. Supply an unused ZIP path to export the six files with their deployment paths. The package builder also requires the manuals and the documentation page in Git. PDF page review and verification of examples remain a maintainer task.
 
-An upgrade that must work with the 1.1.0 bridge or 1.2.0 runtime requires the separate documentation ZIP. When releasing to 1.2.1 or later only, update the supported sources and tests. The package builder includes just the target manuals, and the verifier permits only their six filenames under the signed version. Stay within the per-file and archive size limits.
+An upgrade that must work with the 1.1.0 bridge or 1.2.0 runtime requires the separate documentation ZIP. The shared 1.3.0 signed ZIP therefore requires separate manuals even when applied to 1.2.1. For a future release targeting 1.2.1 or later only, update the supported sources and tests. The package builder includes just the target manuals, and the verifier permits only their six filenames under the signed version. Stay within the per-file and archive size limits.
 
 ## Verify the release
 

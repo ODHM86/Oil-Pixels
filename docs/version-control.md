@@ -9,11 +9,11 @@ Run these commands from your local StrataField repository.
 ```sh
 git fetch origin --tags
 git log --oneline --decorate --graph --all
-git diff --stat v1.2.0 v1.2.1
-git archive --format=zip --prefix=StrataField/ --output=../StrataField-1.2.1.zip v1.2.1
+git diff --stat v1.2.1 v1.3.0
+git archive --format=zip --prefix=StrataField/ --output=../StrataField-1.3.0.zip v1.3.0
 ```
 
-Git stores the application source and the public DOI catalog. Keep deployment secrets, production exports and backups outside Git. Back up MySQL separately using the [deployment guide](deployment.md). Checking out an older tag leaves the database schema unchanged.
+Git stores the application source and the public DOI catalog. Keep deployment secrets, production exports and backups outside Git. Back up MySQL separately using the [deployment guide](deployment.md). For SQLite, stop all writers and back up the entire private `config/` directory. Checking out an older tag leaves the database schema unchanged.
 
 ## Documentation in each release
 
@@ -47,8 +47,8 @@ Update the changelog and version references in the reviewed changes. After testi
 ```sh
 git switch main
 git pull --ff-only
-git tag -a v1.2.1 -m "StrataField 1.2.1"
-git push origin v1.2.1
+git tag -a v1.3.1 -m "StrataField 1.3.1"
+git push origin v1.3.1
 ```
 
 Use a new tag for each release. The tags track the code. Deployment is a separate step.

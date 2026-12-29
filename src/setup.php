@@ -30,6 +30,7 @@ function parseDatabaseVersion(string $reported, string $hint=''): array {
 
 function databaseVersion(): array {
     global $db;
+    if (isPortable()) return ['label'=>'SQLite '.$db->getAttribute(PDO::ATTR_SERVER_VERSION),'rowAlias'=>false,'enforcesChecks'=>true];
     $info=one('SELECT VERSION() AS reported, @@version_comment AS flavor');
     return parseDatabaseVersion((string)$info['reported'], $info['flavor'].' '.$db->getAttribute(PDO::ATTR_SERVER_VERSION));
 }
@@ -45,7 +46,7 @@ function paperUpdateClause(bool $rowAlias): string {
 
 function importPapers(string $path): int {
     if (!is_readable($path)) throw new InvalidArgumentException('Bibliography missing. Restore data/papers.csv.');
-    $onDuplicate=paperUpdateClause(databaseVersion()['rowAlias']);
+    $onDuplicate=isPortable()?' ON CONFLICT(doi) DO UPDATE SET title=excluded.title,year=excluded.year,authors=excluded.authors,publication=excluded.publication,topic=excluded.topic':paperUpdateClause(databaseVersion()['rowAlias']);
     $file=fopen($path,'rb');
     $header=fgetcsv($file,0,',','"','');
     if ($header!==['doi','title','year','authors','publication','topic','url']) throw new InvalidArgumentException('Unexpected bibliography header.');
@@ -59,7 +60,7 @@ function importPapers(string $path): int {
     while (($r=fgetcsv($file,0,',','"',''))!==false) {
         if(count($r)!==7 || !str_starts_with($r[0],'10.') || !$r[1]) throw new InvalidArgumentException('Check citation record '.($count+1).'.');
         array_push($values,$r[0],$r[1],$r[2]?:null,$r[3],$r[4],$r[5]);
-        if (++$count%200===0) $flush();
+        if (++$count%150===0) $flush();
     }
     $flush();
     fclose($file);
@@ -156,8 +157,12 @@ function setup(array $data): array {
     $token=setupKey();
     if (strlen($token)<16 || !hash_equals($token,(string)($data['token']??''))) fail('Check the setup token. A token of at least 16 characters is required.',403);
     $c=$local?array_intersect_key($data,array_flip(['host','port','database','user','password'])):config();
-    try { $db=database($c); }
-    catch (PDOException $e) {fail('Could not connect to MySQL or MariaDB. Check the server, database, username and password.');}
+    $portable=$local && ($data['driver']??'')==='sqlite';
+    if ($portable) $c=['driver'=>'sqlite'];
+    try {
+        $db=$portable?portableConnection(!is_file(PORTABLE_FILE) && ($data['step']??'')!=='install'):database($c);
+    }
+    catch (PDOException $e) {fail($portable?'Check private config directory permissions.':'Could not connect to MySQL or MariaDB. Check the server, database, username and password.');}
     $server=databaseVersion();
     $existing=installed();
     $step=$data['step']??'';
@@ -170,10 +175,13 @@ function setup(array $data): array {
     if ($existing) fail('This database already contains a StrataField workspace. Test the connection again to reconnect it.',409);
     if ($step!=='install') fail('Unknown setup action.');
     if (!is_readable(PAPER_FILE)) fail('Restore data/papers.csv before installing a new workspace.');
-    if (!one("SELECT GET_LOCK(CONCAT('sf_',MD5(DATABASE())),3) AS locked")['locked'] || installed()) fail('Setup is locked.',409);
+    if (!lockWorkspace() || installed()) fail('Setup is locked.',409);
+    if (isPortable()) installPortableSchema();
+    else {
     foreach (explode(';',file_get_contents(__DIR__.'/schema.sql')) as $sql) if (trim($sql)!=='') $db->exec($sql);
     createAssetTables();
     createPlatformTables();
+    }
     $db->beginTransaction();
     $uid=account($data['admin']??[],'admin');
     $user=['id'=>$uid];

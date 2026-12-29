@@ -4,7 +4,7 @@ require __DIR__.'/../src/setup.php';
 secureHeaders();
 if ($_SERVER['REQUEST_METHOD']==='POST') protect(fn()=>reply(setup(requestData())));
 $remote=(bool)getenv('DB_HOST');
-$ok=PHP_VERSION_ID>=80200 && extension_loaded('pdo_mysql') && extension_loaded('mbstring');
+$ok=PHP_VERSION_ID>=80200 && (extension_loaded('pdo_mysql') || (!getenv('DB_HOST') && in_array('sqlite',PDO::getAvailableDrivers(),true))) && extension_loaded('mbstring');
 $locked=false;
 try { if(config()) {$db=database(config()); $locked=installed();} }
 catch(Throwable $e) { /* Offer a connection test on first run. */ }
@@ -14,22 +14,24 @@ $hasKey=strlen(setupKey())>=16;
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up StrataField</title><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="assets/main.css">
-<script src="assets/setup.js?v=1.2.1" defer></script></head><body class="auth">
+<script src="assets/setup.js?v=1.3.0" defer></script></head><body class="auth">
 <main class="authbox wizard">
 <div class="brand"><img src="assets/mark.svg" alt="">StrataField</div>
 <div class="steps"><b>01 &nbsp; Database</b><b>02 &nbsp; Workspace</b><b>03 &nbsp; Ready</b></div>
 <?php if (!$ok || !$hasKey): ?>
 <h1>Prepare the server</h1>
-<?php if (!$ok): ?><p>Check PHP 8.2+, pdo_mysql and mbstring.</p><?php endif; ?>
+<?php if (!$ok): ?><p>Check PHP 8.2+, pdo_mysql or pdo_sqlite, and mbstring.</p><?php endif; ?>
 <?php if (!$hasKey): ?><p>Set INSTALL_TOKEN to a random value of at least 16 characters. For a traditional installation, allow the PHP process to write to the private config directory and reload.</p><?php endif; ?>
 <?php else: ?>
-<form id="db" method="post"><h1>Connect to MySQL or MariaDB</h1>
+<form id="db" method="post"><h1>Choose your database</h1>
 <p><?=$remote?'Database credentials are supplied by the server. Use the installation token from your deployment secrets.':'Read your one-time setup token from the private config/install.key file. Enter the existing database to reconnect, or an empty database for a new workspace.'?></p>
 <label>Setup token<input name="token" type="password" autocomplete="off" required minlength="16"></label>
 <?php if (!$remote): ?>
-<div class="pair"><label>Host<input name="host" value="127.0.0.1" required></label><label>Port<input name="port" type="number" value="3306" required></label></div>
+<label>Storage<select name="driver"><?php if(extension_loaded('pdo_mysql')): ?><option value="mysql">MySQL / MariaDB</option><?php endif; ?><?php if(in_array('sqlite',PDO::getAvailableDrivers(),true)): ?><option value="sqlite">Portable · SQLite</option><?php endif; ?></select></label>
+<p id="fileHint" hidden>Single server. Stop the app before moving config/stratafield.sqlite and config/local.php together. Keep both outside the web root.</p>
+<fieldset id="db-connection" style="border:0;padding:0;margin:0;min-width:0"><div class="pair"><label>Host<input name="host" value="127.0.0.1" required></label><label>Port<input name="port" type="number" value="3306" required></label></div>
 <label>Database name<input name="database" value="stratafield" required pattern="[A-Za-z0-9_]+"></label>
-<div class="pair"><label>Database user<input name="user" required></label><label>Database password<input name="password" type="password" required autocomplete="off"></label></div>
+<div class="pair"><label>Database user<input name="user" required></label><label>Database password<input name="password" type="password" required autocomplete="off"></label></div></fieldset>
 <?php endif; ?>
 <button class="primary wide">Test connection &amp; continue →</button></form>
 <form id="reconnect" method="post" hidden><h1>Reconnect your workspace</h1>

@@ -100,7 +100,7 @@ function releaseChanges(array $files): array {
     return [$changes,$writable];
 }
 function installRelease(array $changes,array $summary): void {
-    if (!one("SELECT GET_LOCK(CONCAT('sf_',MD5(DATABASE())),3) AS locked")['locked'])
+    if (!lockWorkspace())
         throw new InvalidArgumentException('Another upgrade is in progress.');
     $root=dirname(__DIR__);
     $previous=is_file($root.'/src/version.php')?file_get_contents($root.'/src/version.php'):null;

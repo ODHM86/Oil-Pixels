@@ -163,12 +163,13 @@ const ImportModel = (() => {
     kind,
     columns,
     rows,
-    { field, policy, fixedWell, logName, nullValue, allowEmpty = false },
+    { field, policy, fixedWell, logName, nullValue, multiplier = 1, allowEmpty = false },
   ) {
     const logs = kind === 'logs',
       mapped = new Set(),
       curves = new Set();
     const payload = { field, kind, policy, rows: [] };
+    if (![1,1000].includes(multiplier)) throw Error('Select a valid volume multiplier.');
     if (logs) {
       payload.log_name = logName.trim();
       if (!payload.log_name) throw Error('Enter a log name.');
@@ -213,7 +214,14 @@ const ImportModel = (() => {
             if (nullValue && Number(s) === Number(nullValue)) continue;
             record.values[c.mnemonic.trim().toUpperCase()] = cellValue(s, c);
             samples++;
-          } else record[c.key] = cellValue(s, c);
+          } else {
+            // Apply the scale once, only to explicitly mapped fluid volumes.
+            // Derived gas and water then use scaled oil in bulkProduction().
+            const value = cellValue(s, c);
+            const volume = !logs && ['oil','gas','water'].includes(c.key);
+            record[c.key] = volume ? value * multiplier : value;
+            if (volume && !Number.isFinite(record[c.key])) throw Error('Scaled volume is too large.');
+          }
         } catch (e) {
           errors.push({ index: i, column: j, message: e.message });
           break;
@@ -310,7 +318,7 @@ async function openImport(kind) {
         logs
           ? `<label>Log name<input id="sheetLog" maxlength="90" value="Open hole"></label>
         <label>Null value<input id="sheetNull" inputmode="decimal" placeholder="Optional, e.g. -999.25"></label>`
-          : ''
+          : '<label>Volume multiplier<select id="sheetMultiplier"><option value="1">×1 · As supplied</option><option value="1000">×1,000 · Thousands</option></select></label>'
       }
       <label>Existing ${logs ? 'depths' : 'reports'}<select id="sheetPolicy">${opts(
         [
@@ -358,6 +366,8 @@ async function openImport(kind) {
     sheets = [],
     checked = null,
     issues = [];
+  let refreshExample = null;
+  watchModelUnits(() => refreshExample?.());
   let busy = false,
     dirty = false;
   const completed = new Set(),
@@ -389,6 +399,7 @@ async function openImport(kind) {
       header,
       wellSelect,
       el('#sheetLog'),
+      el('#sheetMultiplier'),
       el('#sheetNull'),
       ...$$('thead select, thead input, thead button, tbody button', grid),
     ]) {
@@ -407,11 +418,13 @@ async function openImport(kind) {
   const controls = () => ({
     field: fieldID,
     policy: policy.value,
+    multiplier: logs ? 1 : +el('#sheetMultiplier').value,
     fixedWell: wellSelect.value,
     logName: el('#sheetLog')?.value,
     nullValue: el('#sheetNull')?.value.trim(),
   });
   function invalidate() {
+    refreshExample = null;
     checked = null;
     issues = [];
     resultBox.hidden = true;
@@ -423,7 +436,7 @@ async function openImport(kind) {
     el('#sheetHint').textContent =
       (logs
         ? 'Use one row per well and depth. Enter each curve’s mnemonic and unit. Use 1 for a unitless curve.'
-        : 'New reports need oil, gas or GOR, and water or water cut. Hours default to 24. Check units above each column.') +
+        : 'New reports need oil, gas or GOR, and water or water cut. Hours default to 24. The multiplier scales only Qo, Qg and Qw in the selected column units.') +
       (policy.value === 'upsert'
         ? logs
           ? ' Blank and ignored curves keep their saved values.'
@@ -553,6 +566,10 @@ async function openImport(kind) {
     columns = Array.from({ length: width }, (_, j) =>
       model.column(kind, sourceHeader?.[j] ?? (isTemplate ? template[j] : '')),
     );
+    if (isTemplate && window.sfUnits?.metric) {
+      const defaults = { oil:'m³/d', gas:'Sm³/d', water:'m³/d', gor:'Sm³/m³', whp:'bar(a)', depth:'m' };
+      for (const col of columns) if (defaults[col.key]) col.unit = defaults[col.key];
+    }
     rows = data.slice(+useHeader).map((row) => row.slice());
     if (!rows.length) rows = [[]];
     start = 0;
@@ -569,6 +586,7 @@ async function openImport(kind) {
   function reset() {
     clearSource();
     policy.value = 'insert';
+    if (!logs) el('#sheetMultiplier').value = '1';
     if (logs) {
       el('#sheetLog').value = context?.log_name || 'Open hole';
       el('#sheetNull').value = '';
@@ -588,6 +606,7 @@ async function openImport(kind) {
   function replaceSheet(data) {
     if (!data.length || !data.some(model.populated)) throw Error('No data found in this sheet.');
     setSheet(data, model.headerLikely(kind, data[0]));
+    if (!logs) el('#sheetMultiplier').value = '1';
     dirtySheet();
   }
   function pasted(text, target) {
@@ -671,6 +690,21 @@ async function openImport(kind) {
     resultBox.innerHTML = `<b>${esc(field().name)} · ${b.count > 1 ? 'Batch ' + (b.index + 1) + ' · ' : ''}${fmt(result.rows)} rows reviewed</b>
       <div class="line wrap"><span>${fmt(result.inserts)} new</span><span>${fmt(result.updates)} updates</span>
       <span>${fmt(result.skipped)} skipped</span></div>`;
+    if (!logs && payload.rows.length) {
+      const preview = document.createElement('div');
+      const example = payload.rows.find((r) => ['oil','gas','water'].some(k => r[k] != null));
+      refreshExample = () => {
+        const u = operationUnits();
+        const values = ['oil','gas','water'].filter((k) => example?.[k] != null)
+          .map((k) => fmt(u.show(k, example[k]), 5) + ' ' + u.unit(k,true) + ' ' + k);
+        preview.textContent = 'Volume multiplier ×' + fmt(options.multiplier) + (example
+          ? ' · First supplied volumes after conversion (' + example.day + ') · ' + values.join(' · ')
+          : ' · No direct volumes in this batch.');
+      };
+      refreshExample();
+      if (options.multiplier === 1000) preview.className = 'warning';
+      resultBox.append(preview);
+    }
     const flags=window.FieldML?.reviewRows(payload.rows,logs) || [];
     if(flags.length) {
       const report=document.createElement('details');
@@ -805,7 +839,7 @@ async function openImport(kind) {
         renderGrid();
       }
     } else if (d.unit !== undefined) columns[+d.unit].unit = node.value;
-    else if (node !== policy) return;
+    else if (node !== policy && node.id !== 'sheetMultiplier') return;
     dirtySheet();
     invalidate();
   }

@@ -16,7 +16,7 @@ if (!releasePath($base.'Engineering-Reference.docx',STRATA_VERSION) ||
     releasePath($base.'../Engineering-Reference.pdf',STRATA_VERSION) ||
     releasePath($base.'Workflow-Tutorials.php',STRATA_VERSION))
     throw new RuntimeException('Unexpected documentation package path.');
-$supported=['1.1.0','1.2.0'];
+$supported=['1.1.0','1.2.0','1.2.1'];
 $expected=isset($argv[2])?explode(',',$argv[2]):$supported;
 if (array_diff($expected,$supported)) throw new InvalidArgumentException('Unsupported source version.');
 foreach ($expected as $source) $ok=validateRelease($argv[1],$source);

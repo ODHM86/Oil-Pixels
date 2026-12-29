@@ -217,16 +217,170 @@
 .twForm input {
   margin-bottom: 0;
 }
-#twEquipment {
-  margin: 0 19px;
-  border-radius: 10px;
-  background: linear-gradient(107deg, #10273d, #144e5a);
+/* Readouts remain independent buttons when the narrow layout hides SVG tags. */
+.twStage {
+  min-width: 0;
   overflow: hidden;
+}
+.twOverview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(285px, 26%);
+  background: #0b1e2e;
+  color: #f5fafc;
+}
+#twEquipment {
+  display: grid;
+  align-items: center;
+  background:
+    linear-gradient(90deg, #a3d2ff08 1px, transparent 1px) 0 0 / 26px 26px,
+    linear-gradient(#a3d2ff08 1px, transparent 1px) 0 0 / 26px 26px,
+    radial-gradient(ellipse at 55% 46%, #244a5e, #0a1b2b 82%);
 }
 #twEquipment svg {
   display: block;
   width: 100%;
-  max-height: 164px;
+  max-height: 490px;
+}
+.twSceneTag {
+  cursor: pointer;
+}
+.twSceneTag:hover rect,
+.twSceneTag:focus-visible rect,
+.twSceneTag[aria-pressed='true'] rect {
+  fill: #184052;
+  stroke-width: 2;
+}
+.twReadings {
+  display: grid;
+  gap: 10px;
+  align-content: center;
+  min-width: 0;
+  padding: clamp(12px, 1.2vw, 22px);
+  border-left: 1px solid #284154;
+}
+.twReadings h2 {
+  overflow-wrap: anywhere;
+  margin-top: 2px;
+  font-size: 19px;
+}
+.twReadings p {
+  color: #8bded1;
+  font-size: 12px;
+  margin: 3px 0 0;
+}
+.twReadings small {
+  color: #a4b9c8;
+}
+.twReadings button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  width: 100%;
+  gap: 0 6px;
+  padding: 6px 8px;
+  color: #bdd2df;
+  font-size: 12px;
+  font-weight: 450;
+  background: transparent;
+  border-color: transparent;
+  min-height: 0;
+}
+.twReadings strong {
+  color: #f7fbff;
+  overflow-wrap: anywhere;
+}
+.twReadings button:hover,
+.twReadings button[aria-pressed='true'] {
+  background: #183b4c;
+  border-color: #326379;
+}
+.twReadings button[aria-pressed='true'] strong {
+  color: #8dffda;
+}
+.twFlow {
+  opacity: 0;
+  stroke-dasharray: 9 8;
+}
+.twOn-oil .twF-oil,
+.twOn-gas .twF-gas,
+.twOn-water .twF-water,
+.twOn-feed .twF-feed,
+.twOn-spin .twF-spin {
+  opacity: 1;
+  animation: twTransport .8s linear infinite;
+}
+.twOn-spin .twF-spin {
+  animation-duration: .4s;
+}
+@keyframes twTransport {
+  to { stroke-dashoffset: -34; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #twEquipment .twFlow { animation: none; }
+}
+#twTime {
+  gap: 7px;
+  padding: 10px 14px;
+}
+#twTime:empty {
+  display: none;
+}
+#twTime select {
+  margin: 0;
+  width: auto;
+}
+#twTime button {
+  padding: 6px 10px;
+}
+#twPlay {
+  min-width: 69px;
+}
+#twTime input[type='range'] {
+  margin: 0;
+  min-width: 105px;
+}
+#twHalt {
+  margin-top: 10px;
+}
+#twHalt[aria-pressed='true'] {
+  background: #fff2df;
+  border-color: #ffd6a2;
+  color: #864d18;
+}
+@media (max-width: 1130px) {
+  .twOverview { grid-template-columns: minmax(0, 1fr); }
+  .twReadings {
+    border-top: 1px solid #284154;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .twReadings > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+  }
+  .twReadings > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 0 8px;
+  }
+  .twReadings > small { display: none; }
+}
+@media (max-width: 580px) {
+  .twReadings > div {
+    column-gap: 3px;
+  }
+  .twReadings button {
+    display: grid;
+    justify-items: start;
+    gap: 1px;
+    font-size: 11px;
+    white-space: normal;
+  }
+  .twReadings button strong { font-size: 13px; }
+  #twTime input[type='range'] { flex-basis: calc(100% - 160px); }
+  .twSceneTag { display: none; }
 }
 #twPanel,
 .twInner {
@@ -342,4 +496,141 @@
   #twInference {
     margin: 0 12px;
   }
+}
+
+/* A camera toolbar shared with the non-WebGL cutaway. */
+.twOcean {
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+#twEquipment {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#twEquipment.twSlice {
+  grid-template-rows: auto 1fr;
+}
+.twOcean canvas {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  width: 100%;
+  height: clamp(290px, 31vw, 460px);
+  flex-grow: 1;
+}
+.twOcean canvas:active {
+  cursor: grabbing;
+}
+.twOcean canvas:focus-visible {
+  outline: 2px solid #8bffe1;
+  outline-offset: -2px;
+}
+.twCamera, .twFlight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 13px;
+}
+.twOcean button {
+  background: #163448;
+  border-color: #38586c;
+  padding: 5px 9px;
+  min-height: 30px;
+  color: #d3e4ef;
+  font-size: 12px;
+}
+.twOcean button:hover,
+.twOcean button[aria-pressed='true'] {
+  background: #176757;
+  color: #f1ffff;
+  border-color: #37bc9b;
+}
+.twCamera button:last-child {
+  margin-left: auto;
+}
+.twFlight {
+  font-size: 12px;
+  color: #b4cddf;
+}
+.twFlight button {
+  font-size: 18px;
+  min-width: 32px;
+  line-height: 1;
+}
+.twFlight button:first-child {
+  margin-left: auto;
+}
+.twSlice .twFlight,
+.twSlice canvas {
+  display: none;
+}
+.twStage:fullscreen {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.twStage:fullscreen .twOverview {
+  flex: 1;
+}
+.twStage:fullscreen #twEquipment svg {
+  max-height: 78vh;
+}
+#twDecision:not(:empty) {
+  border-top: 1px solid #cbdde5;
+  background: #edf8f6;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+#twDecision small {
+  display: block;
+  margin-top: 3px;
+}
+@media (max-width: 580px) {
+  .twCamera { padding: 8px; }
+  .twOcean button { font-size: 11px; }
+  .twFlight button { font-size: 18px; }
+}
+
+.twCanvasWrap {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  position: relative;
+  min-height: 0;
+}
+.twCanvasWrap canvas {
+  min-width: 0;
+}
+.twSlice .twCanvasWrap {
+  display: none;
+}
+.twHUD {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  display: grid;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: #d4eaf7;
+  background: rgb(7 31 48 / 88%);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+  box-shadow: 0 4px 10px #061d2b22;
+}
+.twHUD strong { color: #fff; font-size: 16px; }
+.twHUD small { color: #90edcf; font-size: 11px; }
+@media (max-width: 580px) {
+  .twHUD { left: 6px; top: 6px; font-size: 11px; padding: 5px 7px; }
+  .twHUD strong { font-size: 13px; }
+  .twHUD small { font-size: 10px; }
 }

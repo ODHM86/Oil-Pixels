@@ -25,6 +25,12 @@ function assetId(string $kind,string $name,?int $parent=null): int {
     };
     $columns=$key?"$key,name":'name';
     $marks=$key?'?,?':'?';
+    if (isPortable()) {
+        $args=$key?[$parent,$name]:[$name];
+        query("INSERT INTO sf_$kind ($columns) VALUES ($marks) ON CONFLICT DO NOTHING",$args);
+        $where=$key?"$key=? AND name=?":'name=?';
+        return (int)one("SELECT id FROM sf_$kind WHERE $where",$args)['id'];
+    }
     query("INSERT INTO sf_$kind ($columns) VALUES ($marks) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
         $key?[$parent,$name]:[$name]);
     return (int)$db->lastInsertId();
@@ -36,7 +42,8 @@ function assetBasin(array $d): int {
 }
 function assignReservoir(int $field,int $well,string $name): void {
     $reservoir=assetId('reservoirs',$name,$field);
-    query('INSERT INTO sf_well_reservoirs(well_id,reservoir_id) VALUES(?,?) ON DUPLICATE KEY UPDATE reservoir_id=?',[$well,$reservoir,$reservoir]);
+    $conflict=isPortable()?'ON CONFLICT(well_id) DO UPDATE SET':'ON DUPLICATE KEY UPDATE';
+    query("INSERT INTO sf_well_reservoirs(well_id,reservoir_id) VALUES(?,?) $conflict reservoir_id=?",[$well,$reservoir,$reservoir]);
 }
 function populateAssets(): void {
     foreach (allRows('SELECT * FROM sf_fields ORDER BY id') as $f) {
@@ -62,7 +69,7 @@ function saveField(array $d): int {
     $bid=assetBasin($d);
     if (!empty($d['id'])) {
         $id=(int)$d['id'];
-        $before=one('SELECT f.name,b.basin_id,b.version FROM sf_fields f JOIN sf_field_basins b ON b.field_id=f.id WHERE f.id=? FOR UPDATE',[$id]);
+        $before=one('SELECT f.name,f.basin,f.demo,b.basin_id,b.version FROM sf_fields f JOIN sf_field_basins b ON b.field_id=f.id WHERE f.id=? FOR UPDATE',[$id]);
         if (!$before || (int)($d['version']??0)!==$before['version']) throw new InvalidArgumentException('The field changed. Reload before editing.');
         query('UPDATE sf_fields SET name=?,basin=? WHERE id=?',[$name,$basin,$id]);
         query('UPDATE sf_field_basins SET basin_id=?,version=version+1 WHERE field_id=?',[$bid,$id]);
@@ -73,12 +80,15 @@ function saveField(array $d): int {
         query('INSERT INTO sf_field_basins(field_id,basin_id) VALUES(?,?)',[$id,$bid]);
         audit('Added field',$name);
     }
+    rememberAsset('field',$id,$name,$before??null);
     return $id;
 }
 function addReservoir(array $d): void {
+    global $db;
     $name=clean($d['name']??'','reservoir name');
     $f=one('SELECT id,name FROM sf_fields WHERE id=?',[$d['field']??0]);
     if (!$f) throw new InvalidArgumentException('Select a field.');
     query('INSERT INTO sf_reservoirs(field_id,name) VALUES(?,?)',[$f['id'],$name]);
+    rememberAsset('reservoir',(int)$db->lastInsertId(),$name);
     audit('Added reservoir',$f['name'].' / '.$name);
 }

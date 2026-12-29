@@ -1,0 +1,156 @@
+CREATE TABLE IF NOT EXISTS sf_users (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ name TEXT COLLATE NOCASE NOT NULL, email TEXT COLLATE NOCASE NOT NULL UNIQUE, password_hash TEXT COLLATE NOCASE NOT NULL,
+ role TEXT CHECK(role IN ('admin','engineer','viewer')) NOT NULL, enabled BOOLEAN NOT NULL DEFAULT TRUE,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS sf_sessions (
+ id CHAR(64) PRIMARY KEY, user_id INTEGER NOT NULL,
+ csrf CHAR(64) NOT NULL, expires_at DATETIME NOT NULL,
+ FOREIGN KEY(user_id) REFERENCES sf_users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS sf_attempts (
+ id CHAR(64) PRIMARY KEY, failures INTEGER NOT NULL, started_at DATETIME NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sf_fields (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT COLLATE NOCASE NOT NULL UNIQUE,
+ basin TEXT COLLATE NOCASE NOT NULL, demo BOOLEAN NOT NULL DEFAULT FALSE
+);
+CREATE TABLE IF NOT EXISTS sf_wells (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, field_id INTEGER NOT NULL, name TEXT COLLATE NOCASE NOT NULL,
+ status TEXT CHECK(status IN ('Producing','Shut in','Workover','Idle')) NOT NULL,
+ lift TEXT CHECK(lift IN ('Natural flow','ESP','Gas lift','Rod pump','PCP','Other')) NOT NULL,
+ tvd REAL NOT NULL, md REAL NOT NULL, tubing_id REAL NOT NULL,
+ api REAL NOT NULL, gas_sg REAL NOT NULL, temp_f REAL NOT NULL,
+ pr REAL NOT NULL, pi REAL NOT NULL, rsb REAL NOT NULL,
+ version INTEGER NOT NULL DEFAULT 1,
+ UNIQUE(field_id,name), FOREIGN KEY(field_id) REFERENCES sf_fields(id),
+ CHECK(tvd > 0 AND md >= tvd AND tubing_id > 0 AND pr > 0 AND pi > 0)
+);
+CREATE TABLE IF NOT EXISTS sf_production (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, well_id INTEGER NOT NULL,
+ day DATE NOT NULL, oil REAL NOT NULL, gas REAL NOT NULL,
+ water REAL NOT NULL, hours REAL NOT NULL, whp REAL NULL,
+ notes TEXT COLLATE NOCASE NOT NULL DEFAULT '', updated_by INTEGER NOT NULL,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ version INTEGER NOT NULL DEFAULT 1,
+ UNIQUE(well_id,day), FOREIGN KEY(well_id) REFERENCES sf_wells(id),
+ FOREIGN KEY(updated_by) REFERENCES sf_users(id),
+ CHECK(oil >= 0 AND gas >= 0 AND water >= 0 AND hours BETWEEN 0 AND 24 AND (whp IS NULL OR whp > 0))
+);
+CREATE TABLE IF NOT EXISTS sf_cases (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT COLLATE NOCASE NOT NULL,
+ well_id INTEGER NULL, mode TEXT COLLATE NOCASE NOT NULL, result TEXT NOT NULL,
+ created_by INTEGER NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(well_id) REFERENCES sf_wells(id), FOREIGN KEY(created_by) REFERENCES sf_users(id),
+ CHECK (JSON_VALID(result))
+);
+CREATE TABLE IF NOT EXISTS sf_audit (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+ action TEXT COLLATE NOCASE NOT NULL, summary TEXT COLLATE NOCASE NOT NULL, changes TEXT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(user_id) REFERENCES sf_users(id)
+);
+CREATE TABLE IF NOT EXISTS sf_papers (
+ doi TEXT COLLATE NOCASE PRIMARY KEY, title TEXT NOT NULL, authors TEXT NOT NULL,
+ year INTEGER NULL, publication TEXT NOT NULL, topic TEXT COLLATE NOCASE NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sf_bookmarks (
+ user_id INTEGER NOT NULL, doi TEXT COLLATE NOCASE NOT NULL, PRIMARY KEY(user_id,doi),
+ FOREIGN KEY(user_id) REFERENCES sf_users(id), FOREIGN KEY(doi) REFERENCES sf_papers(doi)
+);
+
+CREATE TABLE IF NOT EXISTS sf_migrations (
+ version TEXT COLLATE NOCASE PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS sf_countries (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT COLLATE NOCASE NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS sf_regions (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, country_id INTEGER NOT NULL, name TEXT COLLATE NOCASE NOT NULL,
+ UNIQUE(country_id,name), FOREIGN KEY(country_id) REFERENCES sf_countries(id)
+);
+CREATE TABLE IF NOT EXISTS sf_basins (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, region_id INTEGER NOT NULL, name TEXT COLLATE NOCASE NOT NULL,
+ UNIQUE(region_id,name), FOREIGN KEY(region_id) REFERENCES sf_regions(id)
+);
+CREATE TABLE IF NOT EXISTS sf_field_basins (
+ field_id INTEGER PRIMARY KEY, basin_id INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1,
+ FOREIGN KEY(field_id) REFERENCES sf_fields(id), FOREIGN KEY(basin_id) REFERENCES sf_basins(id)
+);
+CREATE TABLE IF NOT EXISTS sf_reservoirs (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, field_id INTEGER NOT NULL, name TEXT COLLATE NOCASE NOT NULL,
+ UNIQUE(field_id,name), FOREIGN KEY(field_id) REFERENCES sf_fields(id)
+);
+CREATE TABLE IF NOT EXISTS sf_well_reservoirs (
+ well_id INTEGER PRIMARY KEY, reservoir_id INTEGER NOT NULL,
+ FOREIGN KEY(well_id) REFERENCES sf_wells(id), FOREIGN KEY(reservoir_id) REFERENCES sf_reservoirs(id)
+);
+
+CREATE TABLE IF NOT EXISTS sf_well_logs (
+ well_id INTEGER NOT NULL,
+ log_name TEXT COLLATE BINARY NOT NULL,
+ curve_units TEXT NOT NULL,
+ version INTEGER NOT NULL DEFAULT 1,
+ PRIMARY KEY(well_id,log_name),
+ FOREIGN KEY(well_id) REFERENCES sf_wells(id)
+);
+
+CREATE TABLE IF NOT EXISTS sf_log_samples (
+ well_id INTEGER NOT NULL,
+ log_name TEXT COLLATE BINARY NOT NULL,
+ depth REAL NOT NULL,
+ readings TEXT NOT NULL,
+ updated_by INTEGER NOT NULL,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ version INTEGER NOT NULL DEFAULT 1,
+ PRIMARY KEY(well_id,log_name,depth),
+ FOREIGN KEY(well_id,log_name) REFERENCES sf_well_logs(well_id,log_name),
+ FOREIGN KEY(updated_by) REFERENCES sf_users(id),
+ CHECK(depth BETWEEN 0 AND 1000000)
+);
+
+CREATE TABLE IF NOT EXISTS sf_telemetry (
+ well_id INTEGER NOT NULL,
+ stream TEXT CHECK(stream IN ('production','drilling')) NOT NULL,
+ sampled_at DATETIME NOT NULL,
+ received_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ quality TEXT CHECK(quality IN ('good','uncertain','bad')) NOT NULL,
+ readings TEXT NOT NULL,
+ PRIMARY KEY(well_id,stream,sampled_at),
+ FOREIGN KEY(well_id) REFERENCES sf_wells(id)
+);
+
+CREATE TABLE IF NOT EXISTS sf_installation (
+ singleton INTEGER PRIMARY KEY, installer_id INTEGER NOT NULL,
+ FOREIGN KEY(installer_id) REFERENCES sf_users(id)
+);
+CREATE TABLE IF NOT EXISTS sf_projects (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ field_id INTEGER NOT NULL, kind TEXT COLLATE NOCASE NOT NULL,
+ name TEXT COLLATE NOCASE NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1,
+ updated_by INTEGER NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(field_id,kind,name), FOREIGN KEY(field_id) REFERENCES sf_fields(id),
+ FOREIGN KEY(updated_by) REFERENCES sf_users(id)
+);
+
+CREATE TABLE IF NOT EXISTS sf_modules (
+ slug TEXT COLLATE NOCASE PRIMARY KEY, version TEXT COLLATE NOCASE NOT NULL, manifest TEXT NOT NULL,
+ modified_by INTEGER NOT NULL, modified_at DATETIME NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_production_day ON sf_production(day);
+CREATE INDEX IF NOT EXISTS ix_session_expiry ON sf_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS ix_catalog ON sf_papers(topic,year);
+CREATE INDEX IF NOT EXISTS ix_catalog_year ON sf_papers(year);
+CREATE INDEX IF NOT EXISTS ix_gateway_time ON sf_telemetry(sampled_at);
+CREATE TRIGGER IF NOT EXISTS sf_production_stamp AFTER UPDATE OF version ON sf_production
+BEGIN
+ UPDATE sf_production SET updated_at=CURRENT_TIMESTAMP WHERE rowid=NEW.rowid;
+END;
+CREATE TRIGGER IF NOT EXISTS sf_projects_stamp AFTER UPDATE OF version ON sf_projects
+BEGIN
+ UPDATE sf_projects SET updated_at=CURRENT_TIMESTAMP WHERE rowid=NEW.rowid;
+END;
+CREATE TRIGGER IF NOT EXISTS sf_log_samples_stamp AFTER UPDATE OF version ON sf_log_samples
+BEGIN
+ UPDATE sf_log_samples SET updated_at=CURRENT_TIMESTAMP WHERE rowid=NEW.rowid;
+END;

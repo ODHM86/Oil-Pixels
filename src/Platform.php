@@ -4,7 +4,7 @@ require_once __DIR__.'/version.php';
 require_once __DIR__.'/Updates.php';
 
 // Application patches can share the same migration history.
-const STRATA_SCHEMA_VERSION='1.2.0';
+const STRATA_SCHEMA_VERSION='1.3.0';
 
 function platformReady(): bool {
     return currentSchema() && one("SELECT version FROM sf_migrations WHERE version=?",[STRATA_SCHEMA_VERSION])!==null;
@@ -18,7 +18,10 @@ function createPlatformTables(): void {
     }
 }
 function registerPlatform(int $installer): void {
-    query('INSERT INTO sf_installation(singleton,installer_id) VALUES(1,?)',[$installer]);
+    if (!one('SELECT installer_id FROM sf_installation WHERE singleton=1'))
+        query('INSERT INTO sf_installation(singleton,installer_id) VALUES(1,?)',[$installer]);
+    if (!one("SELECT version FROM sf_migrations WHERE version='1.2.0'"))
+        query("INSERT INTO sf_migrations(version) VALUES('1.2.0')");
     query("INSERT INTO sf_migrations(version) VALUES(?)",[STRATA_SCHEMA_VERSION]);
 }
 /**
@@ -29,15 +32,18 @@ function registerPlatform(int $installer): void {
 function upgradePlatform(): void {
     global $db,$user;
     requireInstaller();
-    if (!one("SELECT GET_LOCK(CONCAT('sf_',MD5(DATABASE())),3) AS locked")['locked']) fail('Another installation or upgrade is in progress.',409);
+    if (!lockWorkspace()) fail('Another installation or upgrade is in progress.',409);
     if (platformReady()) return;
     $legacy=!currentSchema();
-    if ($legacy) createAssetTables();
-    createPlatformTables();
+    if (isPortable()) installPortableSchema();
+    else {
+        if ($legacy) createAssetTables();
+        createPlatformTables();
+    }
     $db->beginTransaction();
     if ($legacy) populateAssets();
     registerPlatform($user['id']);
-    audit('Upgrade','StrataField database '.STRATA_SCHEMA_VERSION.' · installer administration, projects and telemetry');
+    audit('Upgrade','StrataField database '.STRATA_SCHEMA_VERSION.' · module registry, installer administration, projects and telemetry');
     $db->commit();
 }
 function projectKind(array $d): string {

@@ -1,16 +1,44 @@
 # Digital twin for production and drilling
 
-Open **Digital twin** and select a well. Pick **Production** or **Drilling**, then choose a data source. Use **Field** or **Metric** to switch the form, trend, review ranges and CSV export. Click a tile or select the signal above the trend.
+Open **Digital twin** and select a well. Pick **Production** or **Drilling**, then choose a data source. Use **Field** or **Metric** to switch the form, trend, review ranges and CSV export. Click a tile, reading or cutaway label to select a signal. Choose **Line**, **Area**, **Bar** or **Scatter** above the trend. Switching units also converts pending edits, review bounds and the diagram. The units selector follows the workspace setting.
 
 | Source | Data and controls |
 | --- | --- |
 | Daily reports | Production only. Review up to 120 recorded days through the workspace end date. Replay or drag the slider. The rates reflect calendar-day volumes. Missing dates break the line. |
 | Simulator | Recalculate an illustrative hour at 30-second intervals. Change inputs under **Remote operations** and select **Run scenario**. Review results with the slider. |
+| Decision replay | Drilling only. Predict penetration rate from synthetic three-second samples. A checkpoint blocks further samples until you submit a prediction. |
 | PLC gateway | Inspect observations forwarded by a site gateway. While the tab is visible the browser polls every five seconds after the preceding request finishes. Only the newest 120 points within seven days are shown. |
 
-**Remote operations are simulated.** The application cannot change PLC settings or move equipment. Production reports, gateway data and simulations are separate. Selecting **Open simulator** uses the well record and model defaults. It does not fit controls to live measurements. **CSV** exports the full loaded series in the selected units, including source and quality.
+**Remote operations are simulated.** The application cannot change PLC settings or move equipment. Production reports, gateway data and simulations are separate. Selecting **Open simulator** uses the well record and model defaults. It does not fit controls to live measurements. **CSV** exports the loaded series in the selected units, including source and quality. During a decision replay the download ends at the current cursor.
 
-Engineers and the installation administrator can save simulation inputs, selected units, signal, well and applied review bands under a new scenario name. Other users can load these shared scenarios within the same field. Loading recalculates using the current well properties. To preserve an exact output series, export the CSV as well. Viewer changes remain local.
+Engineers and the installation administrator can save simulation inputs, simulated stop, selected units, plot type, signal, well and applied review bands under a new scenario name. Other users can load these shared scenarios within the same field. Loading recalculates using the current well properties. To preserve an exact output series, export the CSV as well. Viewer changes remain local.
+
+## Explore the wellsite
+
+1. **Overview** opens an offshore platform. Choose **On deck** for a first-person view, **Drill floor** for the derrick or **Separation** for the process equipment.
+2. Drag or swipe the scene to look around. Click inside the 3D view to activate W/A/S/D movement. Q lowers the camera and E raises it. Use **+** and **−** to move closer or farther away. Select a camera preset to reset the view. The fullscreen button appears on supported devices.
+3. Select **Cutaway** to inspect the wellbore, separator and phase paths or drillstring. Devices without WebGL start in this view. The signal buttons remain available on narrow screens.
+4. Use the timeline arrows for one sample, **Replay** to play from the beginning, or the slider for a specific observation. The multiplier sets playback speed. **Latest** returns to the last sample. Measurements change only at sample times.
+
+The offshore model and the wellbore are schematic. Their coordinates, depths, fluid colors, tank levels, pipe sizes, valve positions and ocean waves do not represent measured site geometry or operating conditions. Green indicates positive oil rate, amber indicates positive gas rate, and blue indicates positive water rate. The shared production path highlights if any phase is positive. The drillstring highlights for positive RPM. These effects indicate presence, not magnitude. During a gateway outage or stale or poor-quality sample, indicators stop while readings retain their source and time. Reduced-motion preferences disable animation. The model renders locally without external assets.
+
+## Practice a drilling decision
+
+Choose **Drilling → Data source → Decision replay**. The training rig is independent of your selected well. This six-minute exercise uses generated samples at three-second intervals, starting at 8,460 ft (2,578.608 m) measured depth. Torque and penetration rate vary while rotary speed, weight on bit and diameter are fixed. The exercise does not load a field archive, WITSML stream, drilling program or directional survey.
+
+1. At two minutes, inspect **Torque** and **Penetration rate**. Predict whether ROP one minute later will be **Lower**, **Steady** (within ±5%) or **Higher**. Your choice reveals the next minute without changing the underlying observations.
+2. Compare your prediction with **Local network** and the revealed change. A local model uses current ROP and torque and their changes over twelve seconds to estimate ROP one minute ahead. Its training pairs end at or before the checkpoint. This small synthetic case cannot establish field performance. The separate estimate under **Signal review** covers one three-second step.
+3. Play or select **Checkpoint** to reach four minutes, make the second prediction and review the remaining observations. **Restart case** clears the predictions and starts at zero. Decisions are private to this tab. Re-entering this source starts a fresh attempt.
+
+Only observations through the cursor enter charts, review and export. This is a forecasting exercise. It supplies no operating recommendations.
+
+## Test a simulated stop
+
+For **Production → Simulator**, select **Simulate shut-in at 15 min**. Use **15 min** and step backward once to compare the last flowing interval with the first zero-rate sample. This idealization instantly sets all surface rates to zero and bottomhole pressure to reservoir pressure. It omits pressure buildup. Water cut and gas/oil ratio become undefined.
+
+For **Drilling → Simulator**, use **Simulate drilling stop at 15 min**. The model includes the full interval ending at minute 15, holds the reached depth and sets ROP, RPM, torque and weight on bit to zero. Mechanical specific energy becomes undefined.
+
+Removing the stop recalculates the original ramp from the starting point. **Undo** first discards unsubmitted edits, then restores up to 20 earlier input and review-band changes during this simulation. Switching wells, modes or sources resets this history. Undo leaves saved records unchanged. **Save** stores a new named scenario for authorized accounts.
 
 ## Read-only PLC integration
 

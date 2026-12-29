@@ -31,6 +31,7 @@ const paths = {
   twin: 'M3 4h18v16H3zM3 12h4l2-5 4 10 2-5h6',
   network: 'M4 4h5v5H4zM15 15h5v5h-5zM15 4h5v5h-5zM9 6h6M7 9v8h8',
   geomodel: 'M2 7l10-5 10 5-10 5zM2 7v10l10 5 10-5V7M12 12v10M2 12l10 5 10-5',
+  assistant: 'M4 4h16v12H9l-5 4zM8 8h8M8 12h5',
   intelligence: 'M3 20V4m0 16h18M6 16l4-5 4 2 6-8m-5 1 5-1 0 5',
   administration: 'M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6',
   assets: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
@@ -161,15 +162,21 @@ async function api(action, data = {}) {
   return response;
 }
 function login() {
+  window.dispatchEvent(new Event('sf-before-render'));
   document.dispatchEvent(new Event('sf:logout'));
   user = null;
+  search=topic=''; saved=false;
   panel.close();
   document.body.className = 'auth';
   db = null;
   ++requestId;
   root.innerHTML = `<main class="authbox">${brand}<h1>Sign in</h1><p>Open your field operations workspace.</p>
     <form>${input('email', 'Email', '', 'email', 'required autocomplete="email"')}${input('password', 'Password', '', 'password', 'required autocomplete="current-password"')}
-    <p id="issue" role="alert" hidden></p><button class="primary wide">Sign in</button></form>${documentationLink}</main>`;
+    <p id="issue" role="alert" hidden></p><button class="primary wide">Sign in</button></form>${document.body.dataset.guest==='1'?'<button id="guest-access" class="wide">Explore as guest</button><small>Read-only demo with synthetic data</small>':''}${documentationLink}</main>`;
+  if ($('#guest-access')) $('#guest-access').onclick=guard(async () => {
+    await api('guestLogin');
+    await start();
+  });
   $('form', root).onsubmit = guard(async (e) => {
     e.preventDefault();
     await api('login', obj(e.target));
@@ -180,6 +187,7 @@ async function start() {
   const init = await api('init');
   ({ user, schema, version: appVersion } = init);
   db = null;
+  window.sfUnits.restore();
   if (init.upgrade) return showUpgrade();
   resetWorkspace();
   document.body.className = '';
@@ -225,6 +233,7 @@ const titles = {
   audit: 'Activity log',
   users: 'Team access',
   administration: 'Administration',
+  assistant: 'Engineering assistant',
   intelligence: 'Field intelligence',
   twin: 'Digital twin',
   network: 'Surface network',
@@ -233,7 +242,7 @@ const titles = {
 const title = (p) => schema[p]?.label || titles[p];
 const navGroups = () => [
   ['Operations', ['overview', 'assets', 'wells', 'production', 'logs']],
-  ['Modeling', ['twin', 'network', 'geomodel', 'intelligence']],
+  ['Modeling', ['assistant', 'twin', 'network', 'geomodel', 'intelligence']],
   ['Engineering', ['pvt', 'nodal', 'vlp', 'horizontal', 'lift', 'decline', 'volumetrics', 'cases']],
   ['Workspace', ['papers', ...(user.installer ? ['administration'] : [])]],
 ];
@@ -276,8 +285,14 @@ function shell() {
     <header>${tool('menu', 'Open navigation', 'menu')}<div class="fieldSelect">${icon('pin')}<select id="field" aria-label="Select field">
     ${opts([...db.fields.map((f) => [f.id, f.name]), ...(canWrite() ? [['new', '+ Add field']] : [])], db.field)} </select>${icon('down')}</div>
     ${field()?.demo ? '<span class="demo">Sample data</span>' : ''}
-    <div class="grow"></div><button data-act="search" class="finder">${icon('search')}<span>Find a well or tool</span><kbd>⌘ K</kbd></button>
+    <div class="grow"></div>
+    <select id="unit-system" aria-label="Display units"><option value="field">Field</option><option value="metric">Metric</option><option value="custom" disabled>Custom</option></select>
+    ${button('modules','Modules','plus','global-modules')}
+    <button data-act="search" class="finder">${icon('search')}<span>Find a well or tool</span><kbd>⌘ K</kbd></button>
     ${user.installer ? tool('nav', 'Administration', 'administration', 'administration') : ''}${tool('guide', 'Help and units', 'help')}</header><main id="content" data-group="${group}"></main></div>`;
+  const unitPicker=$('#unit-system');
+  unitPicker.value=window.sfUnits.selector();
+  unitPicker.onchange=guard(()=>window.sfUnits.setMetric(unitPicker.value==='metric'));
   $('#field').onchange = guard(async (e) => {
     if (!discardImport()) {
       e.target.value = db.field;
@@ -311,6 +326,7 @@ const addBtn = () =>
       )
     : '';
 async function render() {
+  window.dispatchEvent(new Event('sf-before-render'));
   const turn = ++requestId;
   if (['users', 'audit', 'administration'].includes(page) && !user.installer) page = 'overview';
   shell();
@@ -320,7 +336,7 @@ async function render() {
     ['overview', 'assets', 'wells', 'production', 'logs', 'twin', 'network', 'geomodel'].includes(page)
   ) {
     content.innerHTML =
-      heading(addBtn()) +
+      heading(undoControl() + addBtn()) + (page === 'assets' ? emptyAssets() : '') +
       empty(
         'No fields yet. ' +
           (canWrite() ? 'Create a field, then add your first well.' : 'Contact your administrator.'),
@@ -335,6 +351,7 @@ async function render() {
     return navigate(page === 'importLogs' ? 'logs' : 'production');
   } else if (page === 'wells') directory();
   else if (page === 'production') await logPage(turn);
+  else if (page === 'assistant') openAssistant();
   else if (schema[page]) await engineering(turn);
   else if (page === 'cases') cases();
   else if (page === 'papers') await library(turn);
@@ -360,7 +377,8 @@ function spark(values, color, key) {
   return `<svg class="spark" viewBox="0 0 90 36" aria-hidden="true"><defs><linearGradient id="sp${key}" x2="0" y2="1"><stop stop-color="${color}" stop-opacity=".25"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>${clean.length === values.length ? `<path d="${d}L87 36H2Z" fill="url(#sp${key})"/>` : ''}<path d="${d}" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
 }
 function stat(key, label, unit, rows) {
-  const values = rows.map((r) => (!r ? null : key === 'wc' ? cut(r) : +r[key]));
+  const u = operationUnits();
+  const values = rows.map((r) => (!r ? null : key === 'wc' ? cut(r) : u.show(key,r[key])));
   const v = values.at(-1),
     prev = values.at(-2),
     delta = v != null && prev != null && prev !== 0 ? 100 * (v / prev - 1) : null;
@@ -378,6 +396,8 @@ function chart(
   series,
   {
     dates = [],
+    ends = [],
+    type = 'line',
     zero = true,
     xLabel = '',
     yLabel = '',
@@ -394,6 +414,7 @@ function chart(
     bottom = xLabel ? 46 : 32;
   const w = width - left - right,
     h = height - top - bottom;
+  el.onpointermove = el.onpointerleave = null;
   const usable = series.flatMap((s) =>
     s.points.filter((p) => p && Number.isFinite(p[0]) && Number.isFinite(p[1])),
   );
@@ -401,16 +422,21 @@ function chart(
     el.innerHTML = empty('No plottable values in this range.');
     return;
   }
+  // Avoid spread and the engine's argument limit on multi-decade dates.
+  const min = (a) => a.reduce((v,n) => Math.min(v,n), Infinity),
+    max = (a) => a.reduce((v,n) => Math.max(v,n), -Infinity);
   const xs = usable.map((p) => p[0]),
-    minX = dates.length ? 0 : Math.min(...xs),
-    maxX = dates.length ? dates.length - 1 : Math.max(...xs);
-  const x = (v) => left + (maxX === minX ? 0.5 : (v - minX) / (maxX - minX)) * w;
+    minX = dates.length ? 0 : min(xs),
+    maxX = dates.length ? dates.length - 1 : max(xs);
+  const step = w / Math.max(1, dates.length || series[0].points.length);
+  const padding = type === 'bar' ? step / 2 : 0;
+  const x = (v) => left + padding + (maxX === minX ? 0.5 : (v - minX) / (maxX - minX)) * (w-2*padding);
   const axis = (secondary) => {
     const a = series
       .filter((s) => !!s.right === secondary)
       .flatMap((s) => s.points.map((p) => p?.[1]).filter(Number.isFinite));
-    const lo = a.length ? Math.min(...a) : 0,
-      hi = a.length ? Math.max(...a) : 1;
+    const lo = a.length ? min(a) : 0,
+      hi = a.length ? max(a) : 1;
     const low = zero ? Math.min(lo, 0) : lo,
       high = zero ? roundMax(hi) : hi;
     return [low, high === low ? low + 1 : high];
@@ -436,21 +462,37 @@ function chart(
   for (let i = 0; i <= n; i++) {
     let v = minX + ((maxX - minX) * i) / (n || 1);
     if (dates.length) v = Math.round(v);
-    svg += `<text x="${x(v)}" y="${top + h + 22}" text-anchor="${i === n && !rightLabel ? 'end' : 'middle'}">${dates.length ? date(dates[v], dates.length > 365) : tick(v)}</text>`;
+    svg += `<text x="${x(v)}" y="${top + h + 22}" text-anchor="${i === n && !rightLabel ? 'end' : 'middle'}">${dates.length ? date(dates[v], dates[0].slice(0,4) !== dates.at(-1).slice(0,4)) : tick(v)}</text>`;
   }
   if (xLabel) svg += `<text x="${left + w / 2}" y="${height - 1}" text-anchor="middle">${esc(xLabel)}</text>`;
   series.forEach((s, i) => {
-    const points = s.points.map((p) => (p && p.every(Number.isFinite) ? [x(p[0]), y(p[1], s.right)] : null));
+    // A single SVG path per series keeps even very long plots interactive.
+    // Nulls terminate line or area segments so outages remain visible.
+    const points = s.points.map((p) => p && p.every(Number.isFinite)
+      ? [+x(p[0]).toFixed(3), +y(p[1], s.right).toFixed(2)] : null);
+    if (type === 'bar' || type === 'scatter') {
+      const size = Math.min(32, step * .8 / series.length);
+      const dx = (i - (series.length - 1)/2) * size;
+      const baseline = y(s.right ? Math.max(rl,0) : Math.max(yl,0), s.right);
+      const bars = type === 'bar';
+      const d = points.map((p) => p ? (bars ? `M${(p[0]+dx).toFixed(3)} ${baseline}V${p[1]}` : `M${p[0]} ${p[1]}h.01`) : '').join('');
+      svg += `<path d="${d}" stroke="${s.color}" stroke-linecap="${bars?'butt':'round'}" stroke-width="${bars? Math.max(.45,size):5}" opacity=".85" fill="none"/>`;
+      return;
+    }
     const d = points.map((p, j) => (p ? (points[j - 1] ? 'L' : 'M') + p.join(',') : '')).join(' ');
-    if (s.area && points.every(Boolean) && points.length > 1) {
+    if ((type === 'area' || s.area) && points.length > 1) {
       const id = 'g' + el.id + i;
-      svg += `<defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${s.color}" stop-opacity=".15"/><stop offset="1" stop-color="${s.color}" stop-opacity=".01"/></linearGradient></defs><path d="${d} L${points.at(-1)[0]} ${top + h} H${points[0][0]}Z" fill="url(#${id})"/>`;
+      let first = 0;
+      const area = points.map((p, j) => {
+        if (!p) return '';
+        if (!points[j - 1]) first = p[0];
+        return (points[j-1] ? 'L' : 'M') + p.join(' ') + (points[j+1] ? '' : `V${top+h}H${first}Z`);
+      }).join('');
+      svg += `<defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${s.color}" stop-opacity=".3"/><stop offset="1" stop-color="${s.color}" stop-opacity=".04"/></linearGradient></defs><path d="${area}" fill="url(#${id})"/>`;
     }
     svg += `<path d="${d}" stroke="${s.color}" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-    points.forEach((p, j) => {
-      if (p && ((!points[j - 1] && !points[j + 1]) || j === points.length - 1))
-        svg += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${s.color}" stroke="white" stroke-width="1.5"/>`;
-    });
+    const dots = points.map((p,j) => p && ((!points[j-1] && !points[j+1]) || j === points.length-1) ? `M${p[0]} ${p[1]}h.01` : '').join('');
+    svg += `<path d="${dots}" stroke="${s.color}" stroke-width="6" stroke-linecap="round"/>`;
   });
   if (marker && marker.every(Number.isFinite)) {
     const [mx, my] = [x(marker[0]), y(marker[1], false)];
@@ -461,16 +503,17 @@ function chart(
     cross = $('.cross', el);
   el.onpointermove = (e) => {
     const px = Math.min(left + w, Math.max(left, e.clientX - el.getBoundingClientRect().left));
-    const target = minX + ((px - left) / w) * (maxX - minX);
+    const position = Math.max(0,Math.min(1,(px-left-padding) / (w-2*padding || 1)));
+    const target = minX + position * (maxX - minX);
     const near = dates.length
       ? Math.round(target)
       : xs.reduce((a, b) => (Math.abs(b - target) < Math.abs(a - target) ? b : a));
     cross.setAttribute('d', `M${x(near)} ${top}v${h}`);
     tip.innerHTML =
-      `<strong>${dates.length ? date(dates[near], true) : esc(xLabel) + ' · ' + sig(near)}</strong>` +
+      `<strong>${dates.length ? date(dates[near], true) + (ends[near] && ends[near] !== dates[near] ? ' – ' + date(ends[near], true) : '') : esc(xLabel) + ' · ' + sig(near)}</strong>` +
       series
         .map((s) => {
-          const p = s.points.find((p) => p && Math.abs(p[0] - near) < 1e-7);
+          const p = dates.length ? s.points[near] : s.points.find((p) => p && Math.abs(p[0] - near) < 1e-7);
           return p ? `<div>${esc(s.label)} &nbsp; ${sig(p[1])} ${esc(s.unit || '')}</div>` : '';
         })
         .join('');
@@ -501,18 +544,19 @@ function statusCard() {
   <div class="counts">${counts.map(({ s, color, n }) => `<div class="line"><i class="dot" style="background:${color}"></i>${s}<b>${n}</b><small>${fmt((n * 100) / db.wells.length)}%</small></div>`).join('')}</div></section>`;
 }
 function overview() {
-  const dates = Array.from({ length: db.days }, (_, i) => addDay(db.start, i));
-  const lookup = new Map(db.series.map((r) => [r.day, r])),
-    rows = dates.map((d) => lookup.get(d)),
-    last = rows.at(-1);
+  // The cards compare the last two calendar days, independent of chart grouping.
+  const u = operationUnits();
+  const lookup = new Map(db.series.map((r) => [r.day, r]));
+  const rows = Array.from({length:Math.min(18,db.days)}, (_,i) => lookup.get(addDay(db.end,i+1-Math.min(18,db.days))));
+  const last = rows.at(-1);
   const metrics = [
-    ['oil', 'Oil production', 'STB/d'],
-    ['gas', 'Gas production', 'Mscf/d'],
-    ['water', 'Water production', 'bbl/d'],
+    ['oil', 'Oil production', u.unit('oil')],
+    ['gas', 'Gas production', u.unit('gas')],
+    ['water', 'Water production', u.unit('water')],
     ['wc', 'Water cut', '%'],
   ];
   $('#content').innerHTML =
-    heading(dateBtn() + addBtn()) +
+    heading(undoControl() + dateBtn() + addBtn()) +
     (!db.wells.length
       ? empty('Add a well to begin recording production.')
       : `
@@ -527,33 +571,38 @@ function overview() {
             `<button class="${hidden.has(key) ? 'muted' : ''}" data-act="series" data-id="${key}"><i class="dot" style="background:${colors[key]}"></i>${name.split(' ')[0]}</button>`,
         )
         .join('')}</div>
-      <div class="chart" id="history"></div></section>${statusCard()}</div>
+      ${productionControls()}<div class="chart" id="history"></div></section>${statusCard()}</div>
     <section class="card"><div class="cap"><h2>Well performance</h2>${button('nav', 'View all wells', 'arrow', 'link reverse', 'wells')}</div>${wellTable([...db.wells].sort((a, b) => +b.oil - +a.oil).slice(0, 6), false)}</section>`);
   if (!db.wells.length) return;
-  const series = metrics
-    .slice(0, 3)
-    .filter(([key]) => !hidden.has(key))
-    .map(([key, name, unit]) => ({
-      label: name.split(' ')[0],
-      unit,
-      color: colors[key],
-      area: key !== 'gas',
-      right: key === 'gas',
-      points: rows.map((r, i) => [i, r ? +r[key] : null]),
-    }));
   const el = $('#history');
-  const draw = () =>
-    chart(el, series, {
-      dates,
-      yLabel: series.some((s) => s.unit !== 'Mscf/d') ? 'bbl/d' : 'Mscf/d',
-      rightLabel: series.some((s) => s.right) ? 'Mscf/d' : '',
+  function draw() {
+    const bins = productionBuckets(db.series, db.start, db.end, plotInterval);
+    const totals = plotInterval !== 'day';
+    const series = metrics.slice(0,3)
+      .filter(([key]) => !hidden.has(key))
+      .map(([key,name]) => ({
+        label: name.split(' ')[0],
+        unit: u.unit(key,totals),
+        color: colors[key],
+        right: key === 'gas',
+        points: bins.map(({values},i) => values ? [i, u.show(key,values[key])] : null),
+      }));
+    if (series.length === 1) series[0].right = false;
+    if (!series.length) {
+      el.redraw = null;
+      el.innerHTML = empty('Select a fluid to see production.');
+      return;
+    }
+    el.redraw = () => chart(el, series, {
+      dates: bins.map((b) => b.day), ends: bins.map((b) => b.end),
+      type: productionChartType,
+      yLabel: series.length === 1 ? series[0].unit : u.unit('water',totals),
+      rightLabel: series.some((s) => s.right) ? u.unit('gas',totals) : '',
     });
-  if (series.length === 1 && series[0].right) series[0].right = false;
-  if (!series.length) el.innerHTML = empty('Select a fluid to see production.');
-  else {
-    draw();
-    el.redraw = draw;
+    el.redraw();
   }
+  watchProductionControls(draw);
+  draw();
 }
 let resizeTimer;
 window.onresize = () => {
@@ -561,6 +610,7 @@ window.onresize = () => {
   resizeTimer = setTimeout(() => $$('.chart').forEach((el) => el.redraw?.()), 100);
 };
 function wellTable(rows, editing = true) {
+  const u = operationUnits();
   if (!rows.length) return empty('No matching wells.');
   return table(
     [
@@ -569,9 +619,9 @@ function wellTable(rows, editing = true) {
       'Status',
       'Lift method',
       'Last report',
-      'Oil · STB/d',
-      'Gas · Mscf/d',
-      'Water · bbl/d',
+      'Oil · ' + u.unit('oil'),
+      'Gas · ' + u.unit('gas'),
+      'Water · ' + u.unit('water'),
       'Water cut',
       '',
     ],
@@ -579,7 +629,7 @@ function wellTable(rows, editing = true) {
       .map(
         (w) => `<tr>
     <td>${button('detail', w.name, '', 'link wellname', w.id)}</td><td>${esc(w.reservoir)}</td><td>${badges(w.status)}</td><td>${esc(w.lift)}</td><td>${date(w.day, true)}</td>
-    <td>${fmt(w.oil, 1)}</td><td>${fmt(w.gas, 1)}</td><td>${fmt(w.water, 1)}</td><td>${cut(w) === null ? '—' : fmt(cut(w), 1) + '%'}</td><td>${editing && canWrite() ? tool('well', 'Edit well', 'edit', w.id) : tool('detail', 'Well details', 'arrow', w.id)}</td></tr>`,
+    <td>${fmt(u.show('oil', w.oil), 1)}</td><td>${fmt(u.show('gas', w.gas), 1)}</td><td>${fmt(u.show('water', w.water), 1)}</td><td>${cut(w) === null ? '—' : fmt(cut(w), 1) + '%'}</td><td>${editing && canWrite() ? tool('well', 'Edit well', 'edit', w.id) : tool('detail', 'Well details', 'arrow', w.id)}</td></tr>`,
       )
       .join(''),
   );
@@ -588,7 +638,7 @@ function directory() {
   $('#content').innerHTML =
     heading(
       canWrite()
-        ? button('newfield', 'Add field', 'plus') + button('well', 'Add well', 'plus', 'primary')
+        ? undoControl() + button('newfield', 'Add field', 'plus') + button('well', 'Add well', 'plus', 'primary')
         : ' ',
       field().basin + ' · Latest reports through ' + date(db.end, true),
     ) +
@@ -605,45 +655,41 @@ function directory() {
 
 function wellForm(id) {
   const w = well(id) || {};
-  const fields = [
-    ['tvd', 'True vertical depth · ft'],
-    ['md', 'Measured depth · ft'],
-    ['tubing_id', 'Tubing ID · in'],
-    ['pr', 'Reservoir pressure · psia'],
-    ['pi', 'Liquid PI · STB/d/psi'],
-    ['temp_f', 'Temperature · °F'],
-    ['api', 'Oil gravity · °API'],
-    ['gas_sg', 'Gas gravity · air = 1'],
-    ['rsb', 'Solution GOR at Pb · scf/STB'],
-  ];
+  const draft = operationForm([
+    ['tvd','True vertical depth'], ['md','Measured depth'], ['tubing_id','Tubing ID'],
+    ['pr','Reservoir pressure'], ['pi','Liquid PI'], ['temp_f','Temperature'],
+    ['api','Oil gravity'], ['gas_sg','Gas gravity'], ['rsb','Solution GOR at Pb'],
+  ], w);
   modal(
     w.id ? 'Edit well' : 'Add well',
-    `<p>${esc(field().name)} · Enter measured values or documented estimates.</p>${input('name', 'Well name', w.name)}${assetInput(
+    `<p>${esc(field().name)} · Enter measured values or documented estimates.</p>${draft.pick}${input('name', 'Well name', w.name)}${assetInput(
       'reservoir',
       'Primary reservoir',
       w.reservoir,
       db.reservoirs.map((r) => r.name),
-    )}<div class="pair">${select('status', 'Current status', Object.keys(states), w.status)}${select('lift', 'Lift method', ['Natural flow', 'ESP', 'Gas lift', 'Rod pump', 'PCP', 'Other'], w.lift)}${fields.map(([k, t]) => number(k, t, w[k])).join('')}</div>`,
+    )}<div class="pair">${select('status', 'Current status', Object.keys(states), w.status)}${select('lift', 'Lift method', ['Natural flow', 'ESP', 'Gas lift', 'Rod pump', 'PCP', 'Other'], w.lift)}${draft.html}</div>`,
     'Save well',
     async (d) => {
-      await api('well', { ...d, field_id: db.field, id: w.id, version: w.version });
+      await api('well', { ...d, ...draft.read(), field_id: db.field, id: w.id, version: w.version });
       await refresh();
       toast('Well saved');
     },
   );
+  draft.mount();
 }
 function detail(id) {
-  const w = well(id);
+  const w = well(id), u = operationUnits();
+  const quantity = (k, digits = 2) => fmt(u.show(k,w[k]),digits) + ' ' + u.unit(k);
   modal(
     w.name,
     `<p>${esc(field().name)} · ${esc(w.lift)} · ${esc(w.status)}</p><div class="pairs">${[
-      ['TVD / MD', fmt(w.tvd) + ' / ' + fmt(w.md) + ' ft'],
-      ['Tubing ID', fmt(w.tubing_id, 4) + ' in'],
-      ['Reservoir pressure', fmt(w.pr) + ' psia'],
-      ['Productivity', fmt(w.pi, 4) + ' STB/d/psi'],
+      ['TVD / MD', quantity('tvd') + ' / ' + quantity('md')],
+      ['Tubing ID', quantity('tubing_id',4)],
+      ['Reservoir pressure', quantity('pr')],
+      ['Productivity', quantity('pi',5)],
       ['Oil gravity', fmt(w.api, 2) + ' °API'],
       ['Latest report', date(w.day, true)],
-      ['Oil', fmt(w.oil, 2) + ' STB/d'],
+      ['Oil', quantity('oil')],
       ['Water cut', fmt(cut(w), 1) + '%'],
     ]
       .map(([k, v]) => `<div>${k}<b>${v}</b></div>`)
@@ -653,16 +699,17 @@ function detail(id) {
 }
 function record(id) {
   const r = currentRows.find((r) => r.id == id) || {};
+  const draft = operationForm([['oil','Oil'],['gas','Gas'],['water','Water'],['whp','Wellhead pressure']], r, true);
   modal(
     r.id ? 'Correct production' : 'Add production',
-    `<p>Daily stock-tank volumes for ${esc(field().name)}. Gas is in thousands of standard cubic feet.</p>
+    `<p>Daily stock-tank volumes for ${esc(field().name)}. Enter standard gas volumes and absolute pressure.</p>${draft.pick}
   <div class="pair">${select('well_id', 'Well', wellOpts(), r.well_id || wellFilter)}${input('day', 'Report date', r.day || today(), 'date')}
-  ${number('oil', 'Oil · STB', r.oil)}${number('gas', 'Gas · Mscf', r.gas)}${number('water', 'Water · bbl', r.water)}
-  ${number('hours', 'Producing hours', r.hours ?? 24, 'min="0" max="24" required')}${number('whp', 'Wellhead pressure · psia', r.whp, 'min="0.001"')}</div>
+  ${draft.html}
+  ${number('hours', 'Producing hours', r.hours ?? 24, 'min="0" max="24" required')}</div>
   ${input('notes', 'Notes', r.notes, 'text', 'maxlength="500"')}`,
     'Save production',
     async (d) => {
-      await api('record', { ...d, id: r.id, version: r.version });
+      await api('record', { ...d, ...draft.read(), id: r.id, version: r.version });
       if (d.day > db.end || d.day < db.start) period.end = d.day;
       offset = 0;
       if (wellFilter) wellFilter = d.well_id;
@@ -670,6 +717,7 @@ function record(id) {
       toast('Production saved');
     },
   );
+  draft.mount();
 }
 function pager(count, size = 50) {
   return `<div class="pager"><span>${count ? fmt(offset + 1) + '–' + fmt(Math.min(offset + size, count)) + ' of ' : ''}${fmt(count)} records</span><div class="line">${offset ? button('offset', 'Previous', '', '', offset - size) : ''}${offset + size < count ? button('offset', 'Next', 'arrow', 'reverse', offset + size) : ''}</div></div>`;
@@ -693,17 +741,28 @@ function csv(name, rows, keys) {
 function datesForm() {
   modal(
     'Reporting period',
-    `<p>Show daily production through the selected date. Well details use the latest report on or before that date.</p><div class="pair">${input('start', 'From', db.start, 'date')}${input('end', 'Through', db.end, 'date')}</div>${button('latest', 'Latest 30 days', 'calendar')}`,
+    `<p>Choose 1 to 73,049 calendar days within 1900–2099. Both dates count.</p>
+      <div class="pair">${input('start', 'From', db.start, 'date')}${input('end', 'Through', db.end, 'date')}</div>
+      ${input('days','Days through end date',db.days,'number','required min="1" max="73049" step="1"')}
+      ${button('latest', 'Latest 30 days', 'calendar')}`,
     'Apply dates',
     async (d) => {
       const days = 1 + (Date.parse(d.end) - Date.parse(d.start)) / 864e5;
       if (d.start < '1900-01-01' || d.end > '2099-12-31') throw Error('Choose dates within 1900–2099.');
-      if (days < 1 || days > 20000) throw Error('Choose between 1 and 20,000 days.');
+      if (days < 1 || days > 73049 || +d.days !== days) throw Error('Choose between 1 and 73,049 days.');
       period = { field: db.field, days, end: d.end };
       offset = 0;
       await refresh();
     },
   );
+  const { start, end, days } = $('form', panel).elements;
+  start.oninput = () => {
+    if (end.value && start.value) days.value = 1 + (Date.parse(end.value) - Date.parse(start.value)) / 864e5;
+  };
+  days.oninput = () => {
+    if (end.value && days.value && days.validity.valid) start.value = addDay(end.value, 1 - +days.value);
+  };
+  end.oninput = start.oninput;
 }
 
 function cases() {
@@ -717,7 +776,7 @@ async function library(turn) {
   const n = fmt(data.topics.reduce((a, t) => a + +t.n, 0));
   $('#content').innerHTML =
     heading(
-      button('saved', saved ? 'All papers' : 'Bookmarks', 'bookmark', saved ? 'primary' : ''),
+      user.guest?'':button('saved', saved ? 'All papers' : 'Bookmarks', 'bookmark', saved ? 'primary' : ''),
       n + ' Crossref citations linked to OnePetro. Partial coverage. Full text may require publisher access.',
     ) +
     `<section class="card"><form id="lookup" class="cap wrap"><input class="grow" name="q" type="search" maxlength="140" value="${esc(search)}" placeholder="Title, author, publication or DOI" aria-label="Search literature">
@@ -731,7 +790,7 @@ async function library(turn) {
          ) => `<article><div class="grow"><small>${esc(r.topic)} &nbsp; · &nbsp; ${esc(r.year)} &nbsp; · &nbsp; ${esc(r.publication)}</small>
      <a href="https://doi.org/${esc(encodeURI(r.doi))}" target="_blank" rel="noopener noreferrer">${esc(r.title)} ${icon('external')}</a>
      <p>${esc(r.authors)}</p><small>${esc(r.doi)}</small></div>
-     <button class="tool ${r.saved ? 'marked' : ''}" title="Bookmark paper" aria-label="Bookmark paper" aria-pressed="${!!r.saved}" data-act="bookmark" data-id="${esc(r.doi)}">${icon('bookmark')}</button></article>`,
+     ${user.guest?'':`<button class="tool ${r.saved ? 'marked' : ''}" title="Bookmark paper" aria-label="Bookmark paper" aria-pressed="${!!r.saved}" data-act="bookmark" data-id="${esc(r.doi)}">${icon('bookmark')}</button>`}</article>`,
        )
        .join('') || empty('No matching records. Try another term or topic.')
    }
@@ -842,6 +901,7 @@ document.addEventListener(
         await api('logout');
         return login();
       case 'profile':
+        if (user.guest) return modal('Guest demo','<p>These synthetic records are recreated for each request. Sign out to use your account.</p>');
         return modal(
           'Change password',
           `<p>${esc(user.email)}</p>` +
@@ -864,7 +924,7 @@ document.addEventListener(
       case 'guide':
         return modal(
           appVersion ? 'StrataField ' + appVersion : 'StrataField',
-          `<h3>Production records</h3><p>Each well has one report per calendar day. Enter oil in STB, water in bbl, gas in Mscf (1,000 scf) and time on stream in hours. The overview compares the last day with the day before. Missing reports stay blank.</p>
+          `<h3>Production records</h3><p>Each well has one report per calendar day. Select field or metric units. Enter daily volumes and hours on stream. Undo reverses your latest hierarchy change, report or production batch. The overview compares the last day with the day before. Missing reports stay blank.</p>
       <h3>Engineering cases</h3><p>Choose field or metric units in each module. Pressures are absolute. Expand the equations for the method, variables and assumptions. Well inputs use the latest report through the selected date. Target rates are scaled to 24 hours on stream. Verify assumptions and remove any recycled lift gas from the measured GOR.</p>
       <p>Save cases to compare alternatives. The engineering guide included with the package details the models and limitations.</p>
       <div class="line wrap">${documentationLink}${button('nav', 'Browse papers', 'papers', 'primary', 'papers')}</div>`,

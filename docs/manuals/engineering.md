@@ -2,11 +2,9 @@
 
 A well currently flows under its own pressure. Could it support 1,550 stock-tank barrels of liquid per day? Follow the worked example from fluid properties through inflow, tubing loss and artificial lift. The reservoir, pipeline and monitoring examples address separate questions. All field cases here are synthetic.
 
-### Which features apply to my installation?
+### How to use release 1.3.0
 
-- **1.0.0 and 1.0.1** include the seven core calculators. Use the field-unit inputs printed here.
-- **1.1.0** adds selectable engineering units, spreadsheet imports, reservoir filters and depth-indexed logs.
-- **1.2.0 and 1.2.1** add networks, digital twins, geomodeling and local machine learning. The seven core equations are unchanged across these releases.
+Choose **Field** or **Metric** before reviewing a case. Use **Modules** to run a custom calculation and **Engineering assistant** to prepare inputs. Try the synthetic examples in guest mode. To save changes, sign in to a training installation.
 
 ### Units at a glance
 
@@ -53,6 +51,35 @@ Import actual calendar-day volumes. Hours do not rescale them. **Load well** in 
 ### Keep depth and curve units separate
 
 Measured depth (MD) follows the borehole. Imported MD of 1,524 m becomes 5,000.000 ft in storage. Curve values retain their named units. For example, a density of 2.42 g/cm³ stays in g/cm³. Set the file's null marker explicitly. A blank preserves an existing measurement during updates, while zero replaces it.
+
+<!-- page -->
+
+## Import scale and production history
+
+### A source reports thousands of barrels
+
+A spreadsheet lists oil as 0.400, gas as 0.360 and water as 0.100. The headings say thousands of STB, thousands of Mscf and thousands of bbl. In **Import production**, map each column to its phase and select the base unit. Choose **Volume multiplier → ×1,000** once. Confirm the converted quantities in the preview before saving.
+
+| Source column | Raw value | Stored daily value |
+| --- | --- | --- |
+| Oil, thousands of STB | 0.400 | 400 STB |
+| Gas, thousands of Mscf | 0.360 | 360 Mscf |
+| Water, thousands of bbl | 0.100 | 100 bbl |
+| GOR, scf/STB | 900 | 900 scf/STB |
+| Water cut, % | 20 | 20% |
+| Producing hours | 12 | 12 h |
+
+Only explicitly mapped oil, gas and water volumes receive this multiplier. If the source already gives 360 Mscf, use ×1 for that file. Normalize mixed scales before import. Ratios alone cannot reveal a common factor of 1,000. Compare an absolute volume with a meter ticket.
+
+### Plot the reporting interval
+
+Choose 1 to 73,049 days through the end date. The range includes both endpoints and stays within 1900–2099. For a 20,000-day review, start with **Group by → Year**, then move to month, week or day around any break in the trend. Weeks begin on Monday. **Plot type** switches between line, area, bar and scatter.
+
+Each period sums reported volumes. A gap means missing reports. The first and last periods can be partial. Compare their coverage before interpreting a fall in oil. The cumulative oil curve starts at the beginning of the selected window. Wellhead pressure averages available readings.
+
+### Two-day check
+
+Day one yields 400 STB oil and 360 Mscf gas. Day two yields 100 STB and 30 Mscf. Together they produce 500 STB and 390 Mscf. The combined GOR is 1,000 × 390 / 500 = **780 scf/STB**. The arithmetic mean of the two daily ratios gives 600 scf/STB because it gives both days the same weight.
 
 <!-- page -->
 
@@ -310,6 +337,8 @@ Use free gas entering each pipe. The network assumes common phase velocity and f
 
 **Daily reports** show historical production. **PLC gateway** shows forwarded observations. **Simulator** runs synthetic scenarios. Remote operations affect only the simulation. The application cannot send commands to equipment.
 
+Select **Overview**, **On deck**, **Drill floor** or **Separation**. Drag to look around. Move with W/A/S/D and descend or ascend with Q/E. The scene illustrates equipment. **Cutaway** also works without WebGL.
+
 ### Production step response
 
 At minute 15, the simulator sets a drawdown target d in percent. With liquid productivity J and reservoir pressure Pr, the target rate is Q* = J Pr d / 100. After t minutes, with time constant τ in minutes,
@@ -328,6 +357,8 @@ The result falls from 90,480 to 70,444 psi with all other inputs fixed. Each 30-
 
 Metric channels use m, mm, kN, kN·m, rpm, m/h, MPa, bara, m³/d and Sm³/d. Review signal quality and timestamps before interpreting a trend.
 
+In **Drilling → Decision replay**, the synthetic feed advances every three seconds. At both pauses, predict the direction of the next minute’s penetration rate. Compare your answer with the simulated readings and the local neural network’s forecast.
+
 <!-- page -->
 
 ## Geomodeling from horizons and rock data
@@ -338,7 +369,7 @@ Metric channels use m, mm, kN, kN·m, rpm, m/h, MPa, bara, m³/d and Sm³/d. Rev
 
 Supply projected X and Y plus interpreted top and base depths in metres or feet. For two-way time (TWT), depth in metres = velocity in m/s × TWT in ms / 2,000. At 2,500 m/s, top and base times of 800 and 808 ms give depths of 1,000 and 1,010 m.
 
-A unit selector here changes how existing numbers are interpreted. Check the coordinate system and vertical datum first. Convert deviated measured depths to surveyed positions and true vertical depths before import. The wizard starts with interpreted picks and does not process raw seismic traces.
+Source units define the meaning of uploaded numbers. Choose **Metric** to reproduce the example. Changing display units converts results while preserving the declared source units. Check the coordinate system and vertical datum first. Convert deviated measured depths to surveyed positions and true vertical depths before import. The wizard starts with interpreted picks and does not process raw seismic traces.
 
 ### Four-cell benchmark
 
@@ -360,7 +391,7 @@ Use **Grid CSV** to check geometry. Do not treat HCPV as stock-tank oil. The wiz
 
 ## Reservoir pressure and material balance
 
-Use the preceding four-cell model. Select the first cell in each direction as the producer. The solver estimates single-phase pressure change with closed external boundaries and one fixed flowing bottomhole pressure (BHP).
+Use the preceding four-cell model in **Metric** units. Select the first cell in each direction as the producer. The solver estimates single-phase pressure change with closed external boundaries and one fixed flowing bottomhole pressure (BHP).
 
 ### One-day benchmark [12]
 
@@ -381,6 +412,8 @@ For the producer, qi = PI × (pi − BHP). All other cell withdrawals are zero. 
 ### Check the result independently
 
 The end-of-day rate is 161.77 reservoir m³/d. One backward Euler step therefore withdraws 161.77 reservoir m³. Mean pressure is weighted by pore volume.
+
+Switching to field units displays reservoir barrels (rb) and rb/d. No surface shrinkage applies.
 
 Mean pressure = 200 − 161.77 / (20,000 × 0.0002) = **159.56 bar absolute**.
 
@@ -416,6 +449,91 @@ The first row uses thousand bbl/d. The second uses porosity percentage points. *
 
 <!-- page -->
 
+## Engineering assistant and input review
+
+Use **Engineering assistant** to prepare a case. Select the calculator and unit basis before entering a request. The assistant proposes inputs. The server runs the selected engineering equations after your review. This workflow cannot issue equipment commands.
+
+### Estimate oil in place at a lower porosity
+
+Choose **Oil in place** and **Field** units. If Chrome supports the on-device language model, select **Local AI**. Try “Use 640 acres, 45 ft of net pay and 18 percent effective porosity.” The model uses the browser’s Prompt API. Availability depends on the browser and device. To enter the same assumptions directly, select **Named inputs**.
+
+**area=640, net_pay=45, porosity=18**
+
+Select **Read inputs**. Verify each proposed number and every remaining default. Enter 18 when the label shows %. A fractional value of 0.18 in a percent field would reduce pore volume by a factor of 100.
+
+| Parameter | Reviewed value | Source |
+| --- | --- | --- |
+| Area and net pay | 640 acres and 45 ft | User input |
+| Effective porosity | 18% | User input |
+| Water and free gas | 25% and 0% | Example defaults |
+| Initial oil FVF | 1.24 rb/STB | Example default |
+| Recovery factor | 35% | Scenario assumption |
+| Oil produced | 2,150,000 STB | Example default |
+
+### Verify the result
+
+Choose **Run calculation**. The volumetric equation gives **24,326,236 STB** of original oil. At 35% recovery, 8,514,182 STB could be recovered under the stated assumptions. Subtracting historical production leaves **6,364,182 STB** in this scenario.
+
+Reproduce the same case in **Oil in place**. A mismatch calls for a check of the area basis, porosity scale, initial saturations and formation volume factor. A matching answer verifies the inputs and calculation. Independent measurements are still needed to support the selected values.
+
+<!-- page -->
+
+## Testing and sharing custom calculators
+
+Open **Modules** in any section. **My modules** lists installed calculators for that section. **Show all sections** expands the list. Choose **Downloads** to try examples without installing them.
+
+### Reconcile an oil test with the gas meter
+
+Select **Daily production check → Try example**. A full-day test gives 400 STB/d of oil, 100 STB/d of water and a produced gas–oil ratio of 900 scf/STB. Exclude recycled lift gas. Select **Calculate**, then switch **Display units** to Metric.
+
+| Output | Field calculation | Metric check |
+| --- | --- | --- |
+| Gas rate, Mscf/d | 400 × 900 / 1,000 = 360 | 10,194 Sm³/d |
+| Liquid rate, STB/d | 400 + 100 = 500 | 79.494 m³/d |
+| Water cut, % | 100 × 100 / 500 = 20 | 20% |
+
+The package keeps a fixed unit basis. The display converts values before and after the calculation. Other examples check a well’s drawdown and productivity index or estimate reservoir pore volume.
+
+### Write and test an expression
+
+The installation administrator can open **Own modules development**. Give the template a unique ID and choose its sections. Each input needs a name, unit, default and valid range. Define outputs in calculation order. For gas in Mscf/d use **qo * gor / 1000**. For total liquid use **qo + qw**. If the liquid output key is **ql**, the next output may use **100 * qw / ql**.
+
+Choose **Test and review**. Compare the results with an independent case before selecting **Export package** or **Install module**. The interpreter accepts arithmetic and selected numerical functions. It checks limits and unit names. Verify that the equations themselves use consistent dimensions.
+
+### Review a publisher update
+
+Obtain a compatible .sfmodule.json package from the publisher. Export a backup of the current version. Choose **Install or update**, verify the SHA-256 checksum supplied by the publisher and check the formulas. Updates require the same ID and a higher version. The publisher handles purchases and licensing.
+
+<!-- page -->
+
+## Workspaces, corrections and data exchange
+
+### Choose where reports will live
+
+| Workspace | Typical use | Data behavior |
+| --- | --- | --- |
+| Guest | Demonstrate calculations | Synthetic records in isolated, temporary SQLite storage |
+| Portable SQLite | Work on one host | One private database file on that host |
+| MySQL | Share an installation | Server database shared by authorized accounts |
+
+Guest access is read-only. Use a separate training installation to practice data entry. In portable mode, keep **config/stratafield.sqlite** outside the public web directory. To relocate the workspace, stop writes, back up the database and private configuration together and verify the restored reports before resuming work.
+
+### Correct an allocation
+
+In **Asset hierarchy**, check the path from country through region, basin and field to reservoir and well. Check the well identifier and date before adjusting production. **Save** commits one form or reviewed production batch.
+
+**Undo** acts once on your most recent supported hierarchy or production change, even after a reload or a switch to another field. Read the description before confirming. If an affected report has changed since the save, the application rejects the batch reversal. Compare the latest values with the original report before entering a correction.
+
+**Delete** applies only to empty assets. Linked records prevent deletion. Verify the correct assignments before removing an unused branch.
+
+### Prepare daily reports for OSDU
+
+The command-line exporter prepares daily production records for a custom OSDU Storage schema. Obtain the target tenant’s mappings before export. The receiving team handles schema registration, permissions and ingestion. StrataField provides an outbound file only.
+
+For a handoff, reconcile the well identifiers, reporting dates, original units and totals. For example, 400 STB and 100 STB on consecutive days must give 500 STB after import into the receiving system. Check the gas scale independently. A 360 Mscf report represents 360,000 scf.
+
+<!-- page -->
+
 ## Bibliography and verification
 
 These sources describe the underlying methods. The equations and worked examples in this guide follow the StrataField implementation. Publisher access conditions apply to individual papers.
@@ -442,4 +560,4 @@ These sources describe the underlying methods. The equations and worked examples
 
 - [13] Huang, G.-B., Zhu, Q.-Y. and Siew, C.-K. (2006). [Extreme learning machine theory and applications](https://doi.org/10.1016/j.neucom.2005.12.126).
 - Public examples use [EIA monthly oil data](https://www.eia.gov/dnav/pet/hist_xls/MCRFPUS2m.xls) and [SEG tutorial logs](https://github.com/seg/tutorials-2016/tree/master/1610_Facies_classification). Source notes accompany the sample CSV files.
-- Reproduce the checks with tests/engineering.php, tests/units.js, tests/network.js, tests/geomodel.js, tests/twin.js and tests/ml.js in the corresponding release. Software checks establish reproducibility. Field calibration requires measured data.
+- Reproduce the checks with tests/engineering.php, tests/units.js, tests/network.js, tests/geomodel.js, tests/twin.js, tests/ml.js, tests/modules.js and tests/modules.php in the corresponding release. Software checks establish reproducibility. Field calibration requires measured data.

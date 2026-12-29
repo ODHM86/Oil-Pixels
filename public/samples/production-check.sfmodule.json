@@ -1,0 +1,57 @@
+{
+  "format": "stratafield.formula/1",
+  "id": "production-check",
+  "version": "1.0.0",
+  "name": "Daily production check",
+  "author": "StrataField",
+  "description": "Recover gas, total liquid and water cut from oil, water and producing GOR. Exclude recycled lift gas.",
+  "sections": [
+    "*"
+  ],
+  "inputs": [
+    {
+      "key": "qo",
+      "label": "Oil",
+      "unit": "STB/d",
+      "default": 400,
+      "min": 0.001,
+      "max": 10000000
+    },
+    {
+      "key": "qw",
+      "label": "Water",
+      "unit": "STB/d",
+      "default": 100,
+      "min": 0,
+      "max": 10000000
+    },
+    {
+      "key": "gor",
+      "label": "Produced GOR",
+      "unit": "scf/STB",
+      "default": 900,
+      "min": 0,
+      "max": 100000
+    }
+  ],
+  "outputs": [
+    {
+      "key": "qg",
+      "label": "Produced gas",
+      "unit": "Mscf/d",
+      "formula": "qo * gor / 1000"
+    },
+    {
+      "key": "ql",
+      "label": "Total liquid",
+      "unit": "STB/d",
+      "formula": "qo + qw"
+    },
+    {
+      "key": "wc",
+      "label": "Water cut",
+      "unit": "%",
+      "formula": "100 * qw / ql"
+    }
+  ]
+}

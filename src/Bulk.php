@@ -106,9 +106,10 @@ function bulkWell(array $row,array $wells,array $names): int {
 }
 
 /** Query only the submitted keys, in bounded groups. Lock current versions on commit. */
-function bulkExisting(array $keys,?string $log,bool $lock): array {
+function bulkExisting(array $keys,?string $log,bool $lock,bool $identityOnly=false): array {
     $result=[];
-    $sql=$log===null?'SELECT * FROM sf_production WHERE (well_id,day) IN ':
+    $fields=$identityOnly?'id,version,well_id,day':'*';
+    $sql=$log===null?"SELECT $fields FROM sf_production WHERE (well_id,day) IN ":
         'SELECT * FROM sf_log_samples WHERE (well_id,log_name,depth) IN ';
     foreach (array_chunk($keys,250) as $group) {
         $args=[];
@@ -119,7 +120,7 @@ function bulkExisting(array $keys,?string $log,bool $lock): array {
         }
         $tuples=implode(',',array_fill(0,count($group),$log===null?'(?,?)':'(?,?,?)'));
         foreach (allRows($sql."($tuples)".($lock?' FOR UPDATE':''),$args) as $existing) {
-            $result[$existing['well_id']][$existing['day']??$existing['depth']]=$existing;
+            $result[$existing['well_id']][$existing['day']??number_format((float)$existing['depth'],3,'.','')]=$existing;
         }
     }
     return $result;
@@ -162,7 +163,7 @@ function bulkImport(array $d,bool $commit): array {
     $db->beginTransaction();
     try {
         $sql='SELECT id,name,version FROM sf_wells WHERE field_id=? ORDER BY id';
-        $wells=array_column(allRows($sql.($commit?' LOCK IN SHARE MODE':''),[$field]),null,'id');
+        $wells=array_column(allRows($sql.($commit && !isPortable()?' LOCK IN SHARE MODE':''),[$field]),null,'id');
         if (!$wells) throw new InvalidArgumentException('Choose a field with at least one well.');
         $names=[];
         foreach ($wells as $id=>$well) $names[mb_strtolower($well['name'])]=$id;
@@ -235,6 +236,17 @@ function bulkImport(array $d,bool $commit): array {
             }
             bulkWrite($changes,$wells,$log,$headers,$newUnits,$token);
             $summary=($log===null?'Production':$log)." · Field $field · $inserts added, $updates updated, $skipped skipped";
+            if ($log===null && $changes) {
+                // Capture generated primary keys after the inserts. Never infer
+                // them from auto-increment order or from a potentially reused date.
+                $saved=bulkExisting($changes,null,true,true);
+                $journal=[];
+                foreach ($changes as [$id,$day,$before]) {
+                    $report=$saved[$id][$day];
+                    $journal[]=[$report['id'],$report['version'],$before];
+                }
+                rememberProduction($summary,$journal);
+            }
             $batch=substr($token,0,16);
             audit('Spreadsheet import',$summary,compact('batch','field','kind','log','policy','units','rows','inserts','updates','skipped'));
         }
@@ -252,11 +264,18 @@ function bulkImport(array $d,bool $commit): array {
  * All identifiers come from fixed column lists below. Only update keys that
  * were found and locked during the version check. New keys use plain INSERT.
  */
-function bulkInsertSql(string $table,array $columns,int $size,array $update,bool $alias): string {
+function bulkInsertSql(string $table,array $columns,int $size,array $update,bool $alias,bool $portable=false): string {
     $marks='('.implode(',',array_fill(0,count($columns),'?')).')';
     $sql="INSERT INTO $table (".implode(',',$columns).') VALUES '.implode(',',array_fill(0,$size,$marks));
     if ($update) {
         $assignments=[];
+        if ($portable) {
+            foreach ($update as $column) $assignments[]="$column=excluded.$column";
+            $key=match ($table) {
+                'sf_production'=>'well_id,day', 'sf_log_samples'=>'well_id,log_name,depth', 'sf_well_logs'=>'well_id,log_name',
+            };
+            return $sql." ON CONFLICT($key) DO UPDATE SET ".implode(',',$assignments).",version=$table.version+1";
+        }
         foreach ($update as $column) $assignments[]=$column.'='.($alias?"incoming.$column":"VALUES($column)");
         $sql.=($alias?' AS incoming':'').' ON DUPLICATE KEY UPDATE '.implode(',',$assignments).",version=$table.version+1";
     }
@@ -264,14 +283,14 @@ function bulkInsertSql(string $table,array $columns,int $size,array $update,bool
 }
 
 function bulkInsert(string $table,array $columns,array $rows,array $update=[],bool $alias=false): void {
-    if ($rows) query(bulkInsertSql($table,$columns,count($rows),$update,$alias),array_merge(...$rows));
+    if ($rows) query(bulkInsertSql($table,$columns,count($rows),$update,$alias,isPortable()),array_merge(...$rows));
 }
 
 function bulkWrite(array $changes,array $wells,?string $log,array $headers,array $newUnits,string $token): void {
     global $user;
     if (!$changes) return;
     require_once __DIR__.'/setup.php';
-    $alias=databaseVersion()['rowAlias'];
+    $alias=!isPortable() && databaseVersion()['rowAlias'];
     foreach (array_chunk($newUnits,50,true) as $group) {
         $create=$update=[];
         foreach ($group as $id=>$units) {
@@ -289,7 +308,7 @@ function bulkWrite(array $changes,array $wells,?string $log,array $headers,array
     $dataColumns=$log===null?['oil','gas','water','hours','whp','notes','updated_by']:['readings','updated_by'];
     $columns=[...$keyColumns,...$dataColumns];
     $batch=substr($token,0,16);
-    foreach (array_chunk($changes,100) as $group) {
+    foreach (array_chunk($changes,isPortable()?90:100) as $group) {
         $create=$update=$audits=[];
         foreach ($group as [$id,$index,$before,$data]) {
             $identity=$log===null?['well_id'=>$id,'day'=>$index]:['well_id'=>$id,'log_name'=>$log,'depth'=>$index];

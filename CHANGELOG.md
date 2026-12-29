@@ -2,6 +2,16 @@
 
 The first two tags reproduce the previously delivered ZIP files. They record the source at each release, including the bundled bibliography. They contain no site configuration or database records.
 
+## v1.3.0
+
+- Added portable SQLite installation and recovery, plus isolated guest sessions with synthetic field data. MySQL and MariaDB remain supported.
+- Added a section-specific module catalog and installer-managed, versioned formula packages. Publishers handle purchases and licensing.
+- Added workspace unit presets, longer reporting windows, multiple plot types and calendar groupings, a volume multiplier, protected asset deletion and conflict-checked undo.
+- Added a browser assistant with optional on-device language input, explicit review and deterministic server calculations.
+- Added a 3D offshore digital twin and synthetic drilling decisions with a local neural comparison.
+- Added a command-line OSDU production exporter, a custom data schema and tenant mapping checks. Live ingestion is a separate tenant operation.
+- Published a new [documentation edition](docs/releases.md). The shared signed upgrade accepts 1.1.0 with the bridge, 1.2.0 and 1.2.1. All three paths require the separate documentation ZIP and installer-led schema upgrade to 1.3.0.
+
 ## v1.2.1
 
 - Added an online **Documentation** page with PDF, Word and PowerPoint downloads, an [archive](docs/releases.md) by version, and release checks for all six manuals.

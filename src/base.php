@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/Portable.php';
 const LOCAL_CONFIG = __DIR__.'/../config/local.php';
 const KEY_PATH = __DIR__.'/../config/install.key';
 const PAPER_FILE = __DIR__.'/../data/papers.csv';
@@ -43,6 +44,10 @@ function config(): ?array {
     return null;
 }
 function database(array $c): PDO {
+    if (($c['driver']??'')==='sqlite') {
+        if (!is_file(PORTABLE_FILE)) throw new RuntimeException('Restore the portable database file.');
+        return portableConnection();
+    }
     if (!preg_match('/^[a-zA-Z0-9.:\-_]{1,250}$/D',$c['host']??'')
         || !preg_match('/^[a-zA-Z0-9_]{1,64}$/D',$c['database']??'')
         || !ctype_digit((string)($c['port']??'')) || $c['port']<1 || $c['port']>65535
@@ -56,7 +61,7 @@ function database(array $c): PDO {
 }
 function query(string $sql,array $params=[]): PDOStatement {
     global $db;
-    $q=$db->prepare($sql);
+    $q=$db->prepare(isPortable()?portableSQL($sql):$sql);
     $q->execute($params);
     return $q;
 }
@@ -64,7 +69,7 @@ function one(string $sql,array $params=[]): ?array { return query($sql,$params)-
 function allRows(string $sql,array $params=[]): array {return query($sql,$params)->fetchAll();}
 function installed(): bool {
     try { return one("SELECT id FROM sf_users LIMIT 1")!==null; }
-    catch (PDOException $e) { if ($e->getCode()==='42S02') return false; throw $e; }
+    catch (PDOException $e) { if ($e->getCode()==='42S02' || (isPortable() && str_contains($e->getMessage(),'no such table'))) return false; throw $e; }
 }
 function clean(mixed $value, string $label, int $len=90, bool $optional=false): string {
     $s=is_scalar($value) ? trim((string)$value) : '';
@@ -112,7 +117,7 @@ function protect(callable $callback): void {
     catch (Throwable $e) {
         if (isset($db) && $db->inTransaction()) $db->rollBack();
         if ($e instanceof InvalidArgumentException || $e instanceof DomainException) fail($e->getMessage());
-        if ($e instanceof PDOException && ($e->errorInfo[1]??0)===1062) fail('This record already exists. Edit the existing entry or use another name or date.',409);
+        if ($e instanceof PDOException && in_array($e->errorInfo[1]??0,[1062,19],true)) fail('This record already exists. Edit the existing entry or use another name or date.',409);
         error_log('StrataField '.get_class($e).' '.$e->getCode().' at '.basename($e->getFile()).':'.$e->getLine());
         fail('Request failed. Check the database, configuration and server logs.',500);
     }

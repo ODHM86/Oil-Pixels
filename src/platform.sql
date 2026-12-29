@@ -10,3 +10,8 @@ CREATE TABLE IF NOT EXISTS sf_projects (
  UNIQUE(field_id,kind,name), FOREIGN KEY(field_id) REFERENCES sf_fields(id),
  FOREIGN KEY(updated_by) REFERENCES sf_users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS sf_modules (
+ slug VARCHAR(64) PRIMARY KEY, version VARCHAR(36) NOT NULL, manifest TEXT NOT NULL,
+ modified_by INTEGER NOT NULL, modified_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

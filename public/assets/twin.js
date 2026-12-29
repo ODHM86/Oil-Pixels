@@ -84,6 +84,8 @@ const TwinModel = (() => {
         throw Error('Check the allowed range for ' + field[key][0].toLowerCase() + '.');
       clean[key] = Math.min(hi, Math.max(lo, v));
     }
+    // Old twin-v1 payloads omit halt. Reject truthy strings from edited files.
+    if (inputs.halt === true) clean.halt = true;
     return clean;
   }
   function initial(w) {
@@ -103,9 +105,12 @@ const TwinModel = (() => {
     return Array.from({ length: 121 }, (_, i) => {
       const t = i * 30;
       const elapsed = Math.max(0, t - 900) / 60;
+      // A simulated stop is instantaneous at the end of the 15th minute.
+      // Preserve the preceding full drilling interval at its baseline ROP.
+      const halted = c.halt && t >= 900;
       let values;
       if (mode === 'production') {
-        const q = target + (start - target) * Math.exp(-elapsed / c.tau);
+        const q = halted ? 0 : target + (start - target) * Math.exp(-elapsed / c.tau);
         const oil = q * (1 - c.wcut / 100);
         values = {
           oil_stbd: oil,
@@ -114,15 +119,15 @@ const TwinModel = (() => {
           pwf_psia: Math.max(0, w.pr - q / w.pi),
         };
       } else {
-        const rop = c.rop_ft_h + (c.ropTarget - c.rop_ft_h) * Math.min(1, elapsed / 10);
-        if (i) md += (rop + last) / 2 / 120;
+        const rop = halted ? 0 : c.rop_ft_h + (c.ropTarget - c.rop_ft_h) * Math.min(1, elapsed / 10);
+        if (i) md += (halted && t === 900 ? last : (rop + last) / 2) / 120;
         last = rop;
         values = {
           md_ft: md,
           rop_ft_h: rop,
-          wob_klbf: c.wob_klbf,
-          rpm: c.rpm,
-          torque_lbft: c.torque_lbft,
+          wob_klbf: halted ? 0 : c.wob_klbf,
+          rpm: halted ? 0 : c.rpm,
+          torque_lbft: halted ? 0 : c.torque_lbft,
           bit_in: c.bit_in,
         };
       }
@@ -208,6 +213,238 @@ const TwinModel = (() => {
   };
 })();
 
+// Fictional, deterministic drilling exercise. Only generate through the next
+// unanswered checkpoint so CSV, charts, review model and slider see the same
+// observation window. Learner predictions never change the script.
+const TwinExercise = (() => {
+  const stops = [40, 80];
+  const steps = 20;
+  const duration = 120;
+  function generate(answerCount) {
+    const limit = stops[answerCount] ?? duration;
+    let md = 8460, last = 0;
+    return Array.from({ length: limit + 1 }, (_, i) => {
+      const progress = (a, b) => Math.max(0, Math.min(1, (i - a) / (b - a)));
+      const transition = progress(33, 59) - progress(76, 97);
+      const torque = 5800 + 1800 * (progress(27, 48) - progress(69, 91)) + 40 * Math.sin(i / 3);
+      const rop = 52 - 23 * transition + .9 * Math.sin(i / 2);
+      if (i) md += (last + rop) / 2 / 1200; // 3 seconds in hours
+      last = rop;
+      return {
+        quality: 'synthetic', t: 3 * i,
+        values: TwinModel.properties('drilling', { md_ft: md, wob_klbf: 18, rpm: 95,
+          torque_lbft: torque, rop_ft_h: rop, bit_in: 8.5 }),
+      };
+    });
+  }
+  // Allow a ±5% band for a practically unchanged penetration rate.
+  function direction(before, after) {
+    return after > before * 1.05 ? 'Higher' : after < before * .95 ? 'Lower' : 'Steady';
+  }
+  // Fit the one-minute comparison before revealing the next sample. Each
+  // label ends on or before the decision time. No operator answer enters fit.
+  function compare(rows, predict) {
+    if (!predict || rows.length < steps + 6) return null;
+    const features = (i) => {
+      const now = rows[i].values, prior = rows[i - 4].values;
+      return [now.rop_ft_h, now.rop_ft_h - prior.rop_ft_h,
+        now.torque_lbft, now.torque_lbft - prior.torque_lbft];
+    };
+    const x = [], y = [];
+    for (let i = 4; i + steps < rows.length; i++) {
+      x.push(features(i));
+      y.push(rows[i + steps].values.rop_ft_h);
+    }
+    try {
+      const estimate = predict(x, y, [features(rows.length - 1)])[0];
+      return Number.isFinite(estimate) && estimate >= 0 ? direction(rows.at(-1).values.rop_ft_h, estimate) : null;
+    } catch {
+      return null;
+    }
+  }
+  function result(rows, index) {
+    const a = rows[stops[index]], b = rows[stops[index] + steps];
+    if (!a || !b) return null;
+    const before = a.values.rop_ft_h, after = b.values.rop_ft_h;
+    return { before, after, outcome: direction(before, after) };
+  }
+  return { stops, steps, duration, generate, result, compare };
+})();
+
+// Original axonometric overview. Build geometry once per asset/source, then
+// update only its channel state. Device geometry is illustrative, never a tag.
+const TwinScene = (() => {
+  const repeats = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
+  const oil = '#53efbc', gas = '#ffb453', water = '#4cb4ff', rig = '#ffd170';
+  const finish = (id, a, b, c, d) =>
+    `<linearGradient id="tw-${id}"><stop stop-color="${a}"/><stop offset=".26" stop-color="${b}"/>
+      <stop offset=".7" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></linearGradient>`;
+
+  // A local skew projection keeps the same vanishing directions across skids.
+  function skid(x, y, width, depth, height, color = '#57788c') {
+    const a = width * 0.18, b = depth * 0.36;
+    return `<g transform="translate(${x} ${y})" stroke="#8dafbf" stroke-width=".65">
+      <path d="M0 0l${width} ${a}v${height}l-${width} -${a}z" fill="${color}"/>
+      <path d="M${width} ${a}l${depth} -${b}v${height}l-${depth} ${b}z" fill="#173244"/>
+      <path d="M0 0l${depth} -${b} ${width} ${a} -${depth} ${b}z" fill="#9eb6be"/></g>`;
+  }
+  function pipe(d, flow, color, diameter = 8) {
+    return `<g fill="none" stroke-linejoin="round">
+      <path d="${d}" stroke="#071722" stroke-width="${diameter + 3}"/>
+      <path d="${d}" stroke="#41647a" stroke-width="${diameter}"/>
+      <path d="${d}" stroke="#bbd1da" stroke-width="${diameter / 1.8}" transform="translate(0 -.8)"/>
+      <path d="${d}" stroke="#102e3f" stroke-width="${diameter * .68}"/>
+      <path d="${d}" class="twFlow twF-${flow}" stroke="${color}" stroke-width="${diameter * .52}"/></g>`;
+  }
+  function valve(x, y) {
+    return `<g transform="translate(${x} ${y})">
+      <path d="M-10 -6L10 6V-6L-10 6Z" fill="url(#tw-metal)" stroke="#193a4f"/>
+      <path d="M0 0V-15" stroke="#d2e2e5" stroke-width="3"/>
+      <g fill="none" stroke="#fd744d" stroke-width="2">
+        <ellipse cy="-16" rx="10" ry="3.6"/><path d="M-9 -16H9M-5 -19L5 -13"/></g></g>`;
+  }
+  function pump(x, y) {
+    return `<g transform="translate(${x} ${y})">
+      ${skid(-27, -1, 53, 12, 6)}
+      <path d="M-17 -25L23 -17V6L-17 -1Z" fill="#23898a" stroke="#113044"/>
+      ${repeats(6, (i) => `<path d="M${i * 5 - 10} ${i - 23}v21" stroke="#87d2c1" stroke-width="2"/>`)}
+      <ellipse cx="23" cy="-6" rx="9" ry="12" fill="#134459" stroke="#58b5b1" stroke-width="3"/>
+      <circle cx="23" cy="-6" r="3" fill="#dce6ea"/></g>`;
+  }
+  function tank(x, y, radius, height, color, name) {
+    return `<g transform="translate(${x} ${y})">
+      <ellipse cy="3" rx="${radius + 6}" ry="15" fill="#102633"/>
+      <path d="M-${radius} 0V-${height}h${radius * 2}V0a${radius} 12 0 0 1 -${radius * 2} 0Z" fill="url(#tw-metal)" stroke="#344b5d"/>
+      ${repeats(3, (i) => `<path d="M-${radius} -${(height * i) / 3}a${radius} 12 0 0 0 ${radius * 2} 0" stroke="#294960" opacity=".6" fill="none"/>`)}
+      <path d="M-${radius} -${height - 8}a${radius} 12 0 0 0 ${radius * 2} 0" stroke="${color}" stroke-width="5" fill="none"/>
+      <ellipse cy="-${height}" rx="${radius}" ry="12" fill="#bbd1d6" stroke="#deeff1"/>
+      <ellipse cy="-${height}" rx="${radius / 3.5}" ry="4" fill="#456579"/>
+      <text x="-6" y="-17" text-anchor="middle" fill="#0c3247" font-size="10.5" font-weight="800">${name}</text>
+      <g transform="translate(${radius - 13} -${height}) skewY(-22)" stroke="#b0c9d2" fill="none">
+        <path d="M0 ${height + 8}V-2Q4 -9 8 -2V${height + 8}" stroke-width="1.7"/>
+        ${repeats(Math.floor(height / 5) + 2, (i) => `<path d="M0 ${i * 5}h8"/>`)}</g></g>`;
+  }
+  function geology() {
+    return `<path fill="#06141f" opacity=".66" d="M26 275L513 358L787 269L301 178Z"/>
+      <g stroke-width="1.1" stroke="#385364">
+        <path fill="#3c566a" d="M30 167L518 255V349L30 261Z"/>
+        <path fill="#243f54" d="M518 255L771 164V258L518 349Z"/>
+        <path fill="#836d58" d="M30 195Q130 200 224 230T410 242L518 275V302Q397 258 330 268T150 235L30 213Z"/>
+        <path fill="#574e48" d="M518 275 Q580 283 630 238T771 181V208Q687 216 643 256T518 302Z"/>
+        <path fill="#305263" d="M30 232Q135 249 246 275T421 286L518 316V340L30 254Z"/>
+        <path fill="#226968" d="M30 239Q103 261 168 258T348 292L518 327V346L30 260Z"/>
+        <path fill="#164d56" d="M518 327Q637 296 663 268T771 235V257L518 346Z"/>
+        <path d="M30 167L518 255L771 164V258L518 349L30 261Z" fill="url(#tw-grain)"/>
+        <path fill="url(#tw-deck)" stroke="#7392a3" d="M30 167L283 76L771 164L518 255Z"/>
+        <path fill="url(#tw-mesh)" d="M30 167L283 76L771 164L518 255Z"/>
+        <path fill="none" d="M43 166L282 81L756 164L516 250Z" stroke="#7998a3"/>
+      </g>
+      <path d="M180 161V281Q194 294 208 282V166" stroke="#9eb2be" stroke-width="2" fill="#102032"/>
+      <ellipse cx="194" cy="163" rx="14" ry="5" fill="#234e62" stroke="#668293"/>
+      ${repeats(4, (i) => `<path d="M174 ${261 + 6 * i}h9m22 0h9" stroke="#8eb4b8" stroke-width="2"/>`)}`;
+  }
+  function production() {
+    return `${skid(447, 123, 113, 33, 6)}${pump(499, 122)}
+      ${pipe('M398 66V49L494 66V103', 'gas', gas)}
+      ${pipe('M523 116L553 121L623 96', 'gas', gas)}
+      ${valve(449, 58)}
+      ${tank(673, 157, 40, 66, water, 'WATER')}
+      ${tank(568, 187, 43, 70, oil, 'OIL')}
+      ${pipe('M398 147V178L506 198L546 184', 'oil', oil)}
+      ${valve(480, 194)}
+      ${pipe('M398 171V187L516 209L606 177L642 183L668 174V158', 'water', water)}
+      ${valve(586, 184)}
+      ${skid(349, 166, 65, 42, 7)}
+      <g stroke="#344b5d">
+        <path d="M378 146V165M418 146V172" stroke-width="7"/>
+        <rect x="366" y="63" width="64" height="99" rx="23" fill="url(#tw-metal)"/>
+        <ellipse cx="398" cy="71" rx="22" ry="6" fill="#c2d4de"/>
+        <rect x="380" y="86" width="36" height="60" rx="6" fill="#1b384e" stroke-width="2"/>
+        <path d="M385 92H411V105H385Z" fill="${gas}"/><path d="M385 106H411V126H385Z" fill="${oil}"/>
+        <path d="M385 127H411V141H385Z" fill="${water}"/>
+        ${repeats(8, (i) => `<path d="M417 ${91 + i * 7}h5"/>`)}
+        <path d="M368 83q30 11 60 0M368 145q30 11 60 0" fill="none"/>
+      </g>
+      ${pipe('M194 279V112L263 124V151L333 164L369 151V123', 'feed', '#99f6e7', 11)}
+      ${pump(299, 163)}
+      ${valve(238, 120)}
+      <g stroke="#16354a">
+        <rect x="183" y="78" width="22" height="82" rx="3" fill="url(#tw-blue)"/>
+        <rect x="147" y="104" width="78" height="15" rx="2" fill="url(#tw-blue)"/>
+        <path d="M148 111h-12m0 -10v20" stroke="#f57955" stroke-width="4"/>
+        ${repeats(5, (i) => `<rect x="178" y="${82 + i * 18}" width="32" height="6" rx="2" fill="url(#tw-metal)"/>`)}
+        <path d="M194 78V66" stroke="#c2d3dc" stroke-width="4"/>
+        <circle cx="194" cy="61" r="11" fill="#e0eaf0" stroke-width="2"/>
+        <path d="M194 62l5 -6" stroke-width="2"/>
+        <rect x="184" y="227" width="20" height="23" rx="4" fill="url(#tw-blue)"/>
+        <path d="M187 240l7 -8 7 8m-14 7 7 -8 7 8" stroke="#d6efee" fill="none" stroke-width="2"/>
+      </g>`;
+  }
+  function drilling() {
+    const leg = (i) => 14 + i * 6;
+    const lattice = (dx, dy) => `<g transform="translate(${194 + dx} ${28 + dy})" stroke="#ecc369" fill="none">
+      <path d="M-44 120L-14 0H14L44 120" stroke-width="4"/>
+      ${repeats(5, (i) => `<path stroke-width="1.55" d="M-${leg(i)} ${24 * i}H${leg(i)}L-${leg(i + 1)} ${24 * (i + 1)}H${leg(i + 1)}L-${leg(i)} ${24 * i}"/>`)}
+      </g>`;
+    return `${skid(336, 131, 175, 83, 8)}
+      ${skid(405, 88, 92, 61, 51, '#20667a')}
+      ${repeats(4, (i) => `<path d="M${416 + i * 20} ${102 + i * 3.6}l14 2v12l-14 -2Z" fill="#b8e5e9"/>`)}
+      ${repeats(3, (i) => skid(555 + i * 34, 156 - i * 12, 74, 29, 32, '#297775'))}
+      ${pipe('M194 155L299 174L368 149V121L559 156', 'fixed', water)}
+      ${pump(365, 139)}
+      ${pipe('M365 122L254 102V45L194 35', 'fixed', water, 5)}
+      ${valve(309, 113)}
+      ${skid(321, 195, 137, 34, 7)}
+      ${repeats(6, (i) => `<path d="M${303 + i * 6} ${188 - i * 2}l165 30" stroke="#203d57" stroke-width="6"/>
+        <path d="M${303 + i * 6} ${187 - i * 2}l165 30" stroke="#a1bccb" stroke-width="3"/>`)}
+      ${skid(130, 143, 92, 36, 22)}
+      ${lattice(16, -6)}${lattice(-9, 3)}
+      ${skid(159, 25, 48, 24, 7, '#eaab4c')}
+      <path d="M194 31v48" stroke="#0e202a" stroke-width="3"/>
+      <rect x="183" y="74" width="22" height="27" fill="url(#tw-blue)" stroke="#cfdee8" rx="3"/>
+      ${pipe('M194 101V269', 'spin', rig, 10)}
+      <path d="M186 268H202V276L198 282H190L186 276Z" fill="url(#tw-metal)" stroke="#ffbf46" stroke-width="2"/>
+      <path d="M189 274l5 6 5 -6" fill="none" stroke="#485f6b" stroke-width="2"/>`;
+  }
+  function draw(mode, source) {
+    const drill = mode === 'drilling';
+    const pressure = source === 'model' ? 'pwf_psia' : 'whp_psia';
+    const tags = drill
+      ? [[28, 47, 182, 79, 'rpm', 'Rotary', rig], [37, 292, 190, 278, 'rop_ft_h', 'Bit', oil],
+        [285, 30, 204, 84, 'torque_lbft', 'Top drive', water], [536, 241, 210, 234, 'md_ft', 'Depth', '#d6dfff']]
+      : [[26, 35, 184, 59, 'liquid', 'Wellhead', '#a1f1e3'], [267, 10, 445, 58, 'gas_mscfd', 'Gas', gas],
+        [430, 228, 540, 183, 'oil_stbd', 'Oil', oil], [625, 36, 674, 88, 'water_bbld', 'Water', water],
+        [26, 290, 182, source === 'model' ? 248 : 110, pressure, source === 'model' ? 'Bottomhole' : 'Pressure', '#d6dfff']];
+    return `<svg viewBox="0 0 800 370" role="group" aria-label="${drill ? 'Drilling rig' : 'Production site'} cutaway. Select a label to inspect its signal.">
+      <defs>
+        ${finish('metal', '#688395', '#eff8fa', '#8ba4b4', '#405b70')}
+        ${finish('blue', '#196184', '#62b1cf', '#20678d', '#163953')}
+        ${finish('deck', '#233f50', '#334e5d', '#335469', '#1b3b50')}
+        <pattern id="tw-mesh" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="matrix(1 .18 -1 .36 0 0)">
+          <path d="M0 28V0H28" stroke="#91b3c2" opacity=".23" fill="none"/></pattern>
+        <pattern id="tw-grain" width="13" height="11" patternUnits="userSpaceOnUse">
+          <path d="M1 2h2M6 8h5" stroke="#bad5e1" opacity=".17"/></pattern>
+      </defs>
+      <g aria-hidden="true">${geology()}${drill ? drilling() : production()}</g>
+      ${tags.map(([x, y, px, py, k, title, color]) => `<g role="button" tabindex="0" class="twSceneTag" data-tw-tag="${k}">
+        <path d="M${x + 62} ${y + 22}L${px} ${py}" stroke="${color}" opacity=".74" fill="none" stroke-dasharray="3 3"/>
+        <circle cx="${px}" cy="${py}" r="3.4" fill="${color}" stroke="#112b3e" stroke-width="1.5"/>
+        <rect x="${x}" y="${y}" width="130" height="44" fill="#0a1d2b" stroke="${color}" rx="7"/>
+        <text x="${x + 10}" y="${y + 16}" font-size="12" fill="${color}">${title}</text>
+        <text data-tw-read="${k}" x="${x + 10}" y="${y + 34}" fill="#f5fafc" font-size="13" font-weight="600">—</text>
+      </g>`).join('')}</svg>`;
+  }
+  // Each phase moves only for positive rates. Rotation follows measured RPM.
+  function flows(values, valid) {
+    const v = valid && values ? values : {};
+    const phases = [v.oil_stbd, v.gas_mscfd, v.water_bbld];
+    return { oil: phases[0] > 0, gas: phases[1] > 0, water: phases[2] > 0,
+      feed: phases.some((n) => n > 0), spin: v.rpm > 0 };
+  }
+  return { draw, flows };
+})();
+
+
 if (typeof window !== 'undefined')
   window.openTwin = async function (turn) {
     const M = TwinModel,
@@ -221,7 +458,9 @@ if (typeof window !== 'undefined')
     let w = db.wells[0],
       mode = 'production',
       source = w.day ? 'history' : 'model',
-      metric = false,
+      metric = !!window.sfUnits?.metric,
+      plot = 'line',
+      speed = 1,
       signal = 'oil_stbd';
     let controls = M.defaults(mode, w),
       rows = [],
@@ -229,6 +468,8 @@ if (typeof window !== 'undefined')
       configured = false,
       clock = 0,
       clockRead = 0;
+    let offshore = null;
+    const answers = [];
     let generation = 0,
       playTimer,
       feedTimer,
@@ -236,6 +477,8 @@ if (typeof window !== 'undefined')
       playing = false,
       disconnected = false,
       loading = false;
+    const undo = [];
+    const plots = [['line', 'Line'], ['area', 'Area'], ['bar', 'Bar'], ['scatter', 'Scatter']];
     let limits = {},
       analysis = null,
       analysisKey = '',
@@ -246,10 +489,11 @@ if (typeof window !== 'undefined')
     const shown = (k, v) => (Number.isFinite(v) ? v * scale(k) : null);
     const value = (k, v) => (Number.isFinite(v) ? sig(shown(k, v)) : '—');
     const precision = (n) => Number(n.toPrecision(11));
+    const practice = () => source === 'training';
     const model = () => source === 'model',
       gateway = () => source === 'gateway';
     const stamp = (r) =>
-      model()
+      practice() ? '+' + r.t + ' s' : model()
         ? `+${fmt(r.t / 60, 1)} min`
         : new Date(r.t * 1000)
             .toISOString()
@@ -259,10 +503,12 @@ if (typeof window !== 'undefined')
     const active = () => rows[cursor];
     const elapsed = () => Math.max(0, Math.floor((performance.now() - clockRead) / 1000));
     const opNames = { production: 'Production', drilling: 'Drilling' };
-    const sourceNames = { history: 'Daily reports', model: 'Simulator', gateway: 'PLC gateway' };
+    const sourceNames = { history: 'Daily reports', model: 'Simulator', training: 'Decision replay', gateway: 'PLC gateway' };
     const get = (s) => $(s, content);
     const validTurn = (n) => alive() && n === generation;
     function stop() {
+      offshore?.dispose();
+      offshore = null;
       playing = false;
       clearTimeout(playTimer);
       clearTimeout(feedTimer);
@@ -288,7 +534,7 @@ if (typeof window !== 'undefined')
         ${select(
           'twSource',
           'Data source',
-          Object.entries(sourceNames).filter(([k]) => mode === 'production' || k !== 'history'),
+          Object.entries(sourceNames).filter(([k]) => mode === 'production' ? k !== 'training' : k !== 'history'),
           source,
         )}
         ${select(
@@ -303,6 +549,19 @@ if (typeof window !== 'undefined')
         <div id="twStatus" role="status"></div>
       </section>
       <div id="twMessage"></div>
+      <section class="card twStage" aria-label="Wellsite viewer">
+        <div class="twOverview">
+          <div id="twEquipment">${TwinScene.draw(mode, source)}</div>
+          <div class="twReadings">
+            <div><small>${sourceNames[source]} · ${opNames[mode]}</small>
+              <h2>${practice() ? 'Training rig' : esc(w.name)}</h2><p id="twMotion"></p></div>
+            <div>${keys().map((k) => `<button type="button" data-tw-tag="${k}">
+              <span>${label(k)}</span><strong data-tw-read="${k}">—</strong></button>`).join('')}</div>
+            <small>Illustrative equipment · Select a signal to plot</small>
+          </div>
+        </div>
+        <div id="twTime"></div><div id="twDecision"></div>
+      </section>
       <div id="twStats" class="twStats"></div>
       <div class="twLayout">
         <div class="twStack">
@@ -310,9 +569,8 @@ if (typeof window !== 'undefined')
             <div class="cap wrap"><h2>Signal history</h2><select id="twSignal" aria-label="Trend signal">${opts(
               keys().map((k) => [k, label(k) + ' · ' + unit(k)]),
               signal,
-            )}</select></div>
+            )}</select><select id="twPlot" aria-label="Plot type">${opts(plots, plot)}</select></div>
             <div id="twTrend" class="chart"></div>
-            <div id="twTime"></div>
           </section>
           <section class="card twWatch">
             <div class="cap wrap"><h2>Signal review</h2><small id="twCount"></small></div>
@@ -324,7 +582,6 @@ if (typeof window !== 'undefined')
         <div class="twStack">
           <section class="card twRemote">
             <div class="cap wrap"><h2>Remote operations</h2><span>Simulation only</span></div>
-            <div id="twEquipment"></div>
             <div id="twPanel"></div>
           </section>
           <section class="card twShared"><div class="cap"><h2>Shared scenarios</h2></div>
@@ -335,6 +592,16 @@ if (typeof window !== 'undefined')
       </div>
       <details class="card twNotes"><summary>Equations, units and limitations</summary>${explain()}</details>
     </div>`;
+      // Keep the cutaway and the complete signal workflow available on
+      // devices that cannot create a WebGL context.
+      if (typeof TwinOffshore !== 'undefined') {
+        try {
+          offshore = TwinOffshore.mount(get('#twEquipment'), mode);
+        } catch {
+          offshore = null;
+        }
+      }
+      get('[name=twWell]').disabled = practice();
       get('[name=twWell]').onchange = guard(async (e) => {
         w = well(e.target.value);
         reset();
@@ -356,6 +623,18 @@ if (typeof window !== 'undefined')
             await refreshSource();
           })),
       );
+      for (const b of $$('[data-tw-tag]', content)) {
+        b.onclick = () => selectSignal(b.dataset.twTag);
+        if (b.matches('g')) b.onkeydown = (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          selectSignal(b.dataset.twTag);
+        };
+      }
+      get('#twPlot').onchange = (e) => {
+        plot = e.target.value;
+        drawTrend(rows.slice(0, cursor + 1));
+      };
       get('#twSignal').onchange = (e) => selectSignal(e.target.value);
       get('#twProjects').onchange = guard(async (e) => {
         const id = +e.target.value;
@@ -370,6 +649,8 @@ if (typeof window !== 'undefined')
       });
     }
     function reset() {
+      answers.length = 0;
+      undo.length = 0;
       limits = {};
       signal = keys()[0];
       controls = M.defaults(mode, w);
@@ -388,6 +669,7 @@ if (typeof window !== 'undefined')
       const inputForm = get('#twInputs'),
         rangeForm = get('#twLimits');
       const dirty = inputForm && !get('#twUnsaved').hidden;
+      const rangeDirty = rangeForm.dataset.dirty === 'true';
       const drafts = [];
       for (const [form, names] of [
         [inputForm, Object.keys(M.ranges[mode])],
@@ -411,6 +693,7 @@ if (typeof window !== 'undefined')
         }
       }
       metric = e.target.value === 'metric';
+      if (window.sfUnits?.metric !== metric) window.sfUnits?.setMetric(metric);
       get('#twSignal').innerHTML = opts(
         keys().map((k) => [k, label(k) + ' · ' + unit(k)]),
         signal,
@@ -420,6 +703,8 @@ if (typeof window !== 'undefined')
       for (const [selector, key, channel, v] of drafts)
         get(selector).elements[key].value = v == null ? '' : precision(shown(channel, v));
       if (dirty) get('#twUnsaved').hidden = false;
+      if (rangeDirty) rangeForm.dataset.dirty = 'true';
+      if (model() && (dirty || rangeDirty)) get('#twUndo').disabled = false;
       draw();
     }
     function guide() {
@@ -445,6 +730,7 @@ if (typeof window !== 'undefined')
           : `<p><b>Mechanical specific energy = (1,000 W + 120 π N T / R) / A</b> in psi, where W is weight on bit (klbf), N rotary speed (rpm), T torque (lbf·ft), R penetration rate (ft/h) and A = π D² / 4 for bit diameter D (in). At zero penetration, MSE is undefined. Surface torque includes friction and can misrepresent bit energy.</p>
        <p><b>Depth increment = (R₁ + R₂) Δt / 2</b> for Δt in hours. The scenario starts at the well's measured depth. At 15 min, ROP ramps linearly to the final rate over ten minutes. This kinematic exercise assumes constant weight, torque and speed. It does not predict rock response or well control.</p>`
       }
+       <p>The optional simulated stop at 15 minutes replaces the ramp or drawdown response. Production sets all rates to zero and P<sub>wf</sub> to P<sub>r</sub> immediately, ignoring buildup. Drilling holds depth and zeros ROP, weight, torque and speed. Motion illustrates positive rates or RPM only. Equipment positions, tank levels and well geometry are schematic.</p>
        <p>Field units drive the formulas. Metric display uses 1 bbl = 0.1589873 m³, 1 ft = 0.3048 m and 1 psi = 6.894757 kPa. Standard gas volumes preserve the same reference conditions.</p>
        <p>Signal review trains a local neural network on earlier observations, using three preceding readings to estimate the next one. It compares eight held-out errors with persistence, which repeats the previous reading. The latest observation is excluded from fitting and comparison. Review flags are advisory. No automatic equipment actions occur.</p>
        <p>Methods and references are in <code>docs/twin.md</code>.</p></div>`;
@@ -479,6 +765,8 @@ if (typeof window !== 'undefined')
       controls = clean;
       signal = keys().includes(d.signal) ? d.signal : keys()[0];
       metric = d.metric === true;
+      plot = plots.some(([k]) => k === d.plot) ? d.plot : 'line';
+      if (window.sfUnits?.metric !== metric) window.sfUnits?.setMetric(metric);
       for (const k of keys()) {
         const { low, high } = d.limits?.[k] || {};
         if (
@@ -493,9 +781,8 @@ if (typeof window !== 'undefined')
     }
     function saveScenario() {
       if (!canWrite() || !model()) return;
-      if (!applyInputs()) return;
-      if (!applyLimits()) return;
-      const d = { type: 'twin-v1', mode, well_id: +w.id, inputs: controls, signal, metric, limits };
+      if (!applyInputs(false, true)) return;
+      const d = { type: 'twin-v1', mode, well_id: +w.id, inputs: controls, signal, metric, limits, plot };
       const n = generation;
       modal(
         'Save simulation',
@@ -512,25 +799,59 @@ if (typeof window !== 'undefined')
         },
       );
     }
-    function applyInputs() {
+    // Commit immutable input and review snapshots together. A save counts as
+    // one edit even when both forms contain changes. Database records are
+    // append-only here. Undo restores this tab's working scenario.
+    function commit(next, bands) {
+      if (model() && JSON.stringify([next, bands]) !== JSON.stringify([controls, limits])) {
+        undo.push({ controls, limits });
+        if (undo.length > 20) undo.shift();
+      }
+      controls = next;
+      limits = bands;
+    }
+    function undoEdit() {
+      if (!get('#twUnsaved').hidden || get('#twLimits').dataset.dirty === 'true') {
+        renderPanel();
+        configureLimits();
+        return;
+      }
+      const previous = undo.pop();
+      if (!previous) return;
+      controls = previous.controls;
+      limits = previous.limits;
+      renderPanel();
+      configureLimits();
+      calculate();
+    }
+    function applyInputs(toggle = false, save = false) {
       const form = get('#twInputs');
       if (!form?.reportValidity()) return false;
       const d = obj(form);
       const inputs = Object.fromEntries(Object.keys(M.ranges[mode]).map((k) => [k, +d[k] / scale(k)]));
-      controls = M.validate(mode, inputs);
+      inputs.halt = toggle ? !controls.halt : controls.halt;
+      const next = M.validate(mode, inputs);
+      const bands = save ? readLimits() : limits;
+      if (!bands) return false;
+      commit(next, bands);
+      if (save) configureLimits();
+      renderPanel();
+      if (get('#twLimits').dataset.dirty === 'true') get('#twUndo').disabled = false;
+      calculate();
+      return true;
+    }
+    function calculate() {
       rows = M.simulate(mode, w, controls);
       cursor = rows.length - 1;
       playing = false;
       clearTimeout(playTimer);
       analysisKey = '';
       draw();
-      get('#twUnsaved').hidden = true;
-      return true;
     }
     function renderPanel() {
       const fieldPanel = get('#twPanel');
       if (!model()) {
-        fieldPanel.innerHTML = `<p>${gateway() ? 'Monitor site observations from an approved gateway.' : 'Replay archived volumes without editing production.'} Switch to a separate simulation to try what-if changes. No equipment commands are available.</p>
+        fieldPanel.innerHTML = `<p>${practice() ? 'This synthetic exercise is independent of the selected well.' : gateway() ? 'Monitor site observations from an approved gateway.' : 'Replay archived volumes without editing production.'} Switch to a separate simulation to try what-if changes. No equipment commands are available.</p>
       <button class="wide" id="twTry">${icon('run')} Open simulator</button>`;
         get('#twTry').onclick = guard(async () => {
           source = 'model';
@@ -545,6 +866,7 @@ if (typeof window !== 'undefined')
         mode === 'production'
           ? `Starting liquid ${fmt(shown('liquid', base.q), 1)} ${unit('liquid')} · ${base.report ? 'Scaled from ' + esc(base.report) : 'Assumed 20% drawdown'}`
           : `Start ${fmt(shown('md_ft', +w.md), 1)} ${unit('md_ft')} MD · Prescribed ROP ramp`;
+      const action = mode === 'production' ? 'shut-in' : 'drilling stop';
       fieldPanel.innerHTML = `<p>${description}</p>
       <form id="twInputs"><div class="pair">${Object.entries(M.ranges[mode])
         .map(([k, [lo, hi]]) =>
@@ -558,9 +880,15 @@ if (typeof window !== 'undefined')
         .join('')}</div>
       <small id="twUnsaved" hidden>Inputs changed. Run the scenario to refresh results.</small>
       <div class="line wrap"><button class="primary grow">${icon('run')} Run scenario</button>
-      ${canWrite() ? '<button type="button" id="twSave">Save</button>' : ''}</div></form>
+      <button type="button" id="twUndo" ${undo.length ? '' : 'disabled'}>Undo</button>
+      ${canWrite() ? '<button type="button" id="twSave">Save</button>' : ''}</div>
+      <button type="button" class="wide" id="twHalt" aria-pressed="${!!controls.halt}">
+        ${controls.halt ? 'Remove' : 'Simulate'} ${action} at 15 min</button></form>
       <small>Illustrative local model · No controller writes</small>`;
+      get('#twHalt').onclick = guard(() => applyInputs(true));
+      get('#twUndo').onclick = undoEdit;
       get('#twInputs').oninput = () => {
+        get('#twUndo').disabled = false;
         get('#twUnsaved').hidden = false;
       };
       get('#twInputs').onsubmit = guard((e) => {
@@ -581,12 +909,22 @@ if (typeof window !== 'undefined')
         );
       form.innerHTML =
         control('low', 'Review below') + control('high', 'Review above') + '<button>Apply range</button>';
+      form.dataset.dirty = 'false';
+      form.oninput = () => {
+        form.dataset.dirty = 'true';
+        if (model()) get('#twUndo').disabled = false;
+      };
       form.onsubmit = guard((e) => {
         e.preventDefault();
-        if (applyLimits()) draw();
+        const bands = readLimits();
+        if (!bands) return;
+        commit(controls, bands);
+        form.dataset.dirty = 'false';
+        if (model()) get('#twUndo').disabled = !undo.length && get('#twUnsaved').hidden;
+        draw();
       });
     }
-    function applyLimits() {
+    function readLimits() {
       const form = get('#twLimits');
       if (!form.reportValidity()) return false;
       const d = obj(form);
@@ -596,36 +934,49 @@ if (typeof window !== 'undefined')
       if (low !== null && high !== null && low >= high) throw Error('Enter a lower minimum than maximum.');
       if ([low, high].some((v) => v !== null && (!Number.isFinite(v) || Math.abs(v) > 1e15)))
         throw Error('Review threshold is outside the supported range.');
-      limits[signal] = { low, high };
-      return true;
+      const next = { ...limits };
+      if (low === null && high === null) delete next[signal];
+      else next[signal] = { low, high };
+      return next;
     }
     function equipment(r) {
-      const rig = mode === 'drilling';
-      const a = rig ? 'md_ft' : model() ? 'pwf_psia' : 'whp_psia';
-      const b = rig ? 'wob_klbf' : 'liquid';
-      const labelAt = (k, y) => `<text x="117" y="${y}" fill="#b1cfd6" font-size="11">${label(k)}</text>
-      <text x="117" y="${y + 21}" font-size="17" fill="white" font-weight="600">${value(k, r?.values[k])} <tspan font-size="11" fill="#b1cfd6">${unit(k)}</tspan></text>`;
-      get('#twEquipment').innerHTML =
-        `<svg viewBox="0 0 306 130" aria-label="${opNames[mode]} schematic" role="img">
-      <g fill="none" stroke="#6b96ae" stroke-width="1.4"><path d="M0 66H97M0 79l41 6m13 2 43 6M0 96l41-3m13 0 43 10M0 115l39-6m16 1 42 10" opacity=".6"/>
-      <path d="M39 65v50H55V65M26 61h43v5H26z" stroke="#95b9c4"/>
-      <g stroke="#58dbbf" stroke-width="2.3">
-      ${
-        rig
-          ? '<path d="M24 60L42 9h11l18 51M30 45h35L37 29h22L42 12M30 45l24-16M47 9v102m-6-7l6 9 6-9M35 20h24"/>'
-          : '<path d="M46 110V21M28 40H67M39 17h14v7H39zM40 28h12v6H40zM39 45h14v6H39zM40 55h12v5H40zM69 36l7 4-7 4zM76 40h10v25M28 35v10M41 98l5-6 5 6M41 86l5-6 5 6"/>'
+      const current = !!r && !loading && !disconnected &&
+        (!gateway() || M.status(r, clock + elapsed(), configured)[0] === 'online');
+      const flow = TwinScene.flows(r?.values, current);
+      offshore?.update(flow, label(signal), value(signal, r?.values[signal]) + ' ' + unit(signal),
+        current ? stamp(r) : 'No current sample');
+      const site = get('#twEquipment');
+      for (const [name, active] of Object.entries(flow)) site.classList.toggle('twOn-' + name, active);
+      for (const tag of $$('[data-tw-tag]', content)) {
+        const k = tag.dataset.twTag;
+        tag.setAttribute('aria-pressed', String(signal === k));
+        const readout = tag.querySelector('[data-tw-read]');
+        const text = value(k, r?.values[k]) + ' ' + unit(k);
+        readout.textContent = text;
+        if (tag.matches('g')) {
+          // Large values may exceed a compact SVG label. Full precision remains
+          // available on the larger, always-visible readings panel.
+          readout.setAttribute('font-size', String(Math.min(13, 182 / text.length)));
+          tag.setAttribute('aria-label', 'Plot ' + label(k) + ' · ' + text);
+        }
       }
-      </g></g>${labelAt(a, 24)}${labelAt(b, 85)}<path d="M117 65H289" stroke="#ffffff" opacity=".17"/></svg>`;
+      get('#twMotion').textContent = !current
+        ? (loading ? 'Loading…' : r ? 'Last sample · Motion suspended' : 'Waiting for readings')
+        : model() && controls.halt && r.t >= 900
+          ? (mode === 'production' ? 'Simulated shut-in' : 'Simulated drilling stop')
+          : mode === 'production'
+            ? (flow.feed ? 'Phase flow indicated' : 'No positive rates')
+            : (flow.spin ? 'Rotation indicated' : 'No positive RPM');
     }
     function download() {
       const fields = keys();
       const headers = fields.map((k) => label(k) + ' (' + unit(k) + ')');
-      const time = model() ? 'Elapsed (s)' : 'Sample UTC';
-      const data = rows.map((r) => ({
+      const time = model() || practice() ? 'Elapsed (s)' : 'Sample UTC';
+      const data = (practice() ? rows.slice(0, cursor + 1) : rows).map((r) => ({
         Source: sourceNames[source],
-        Well: w.name,
+        Well: practice() ? 'Training rig' : w.name,
         Quality: r.quality,
-        [time]: model() ? r.t : new Date(r.t * 1000).toISOString(),
+        [time]: model() || practice() ? r.t : new Date(r.t * 1000).toISOString(),
         ...Object.fromEntries(fields.map((k, i) => [headers[i], shown(k, r.values[k])])),
       }));
       csv('twin-' + source + '-' + mode, data, ['Source', 'Well', 'Quality', time, ...headers]);
@@ -638,6 +989,7 @@ if (typeof window !== 'undefined')
           ? ['warn', 'Connection lost']
           : gateway()
             ? M.status(current, clock + elapsed(), configured)
+            : practice() ? ['model', 'Synthetic exercise']
             : [model() ? 'model' : 'offline', model() ? 'Simulation' : 'Historical'];
       get('#twStatus').innerHTML = `<span class="twFlag tw-${style}">${text}</span>`;
       let note = '';
@@ -651,7 +1003,8 @@ if (typeof window !== 'undefined')
           age +
           (style === 'warn' ? 'Review signal freshness and quality. ' : '') +
           'Site alarms remain authoritative.';
-      } else if (model()) note = 'One-hour scenario · 30 s steps · Changes at minute 15 are simulated only.';
+      } else if (practice()) note = 'Synthetic drilling exercise · 3 s intervals · Predict the next minute at each checkpoint. No operating actions.';
+      else if (model()) note = 'One-hour scenario · 30 s steps · Changes at minute 15 are simulated only.';
       else note = 'Most recent 120 reports through ' + date(db.end, true) + ' · Recorded daily volumes.';
       get('#twMessage').className = style === 'warn' ? 'twWarning' : '';
       get('#twMessage').textContent = note;
@@ -687,7 +1040,7 @@ if (typeof window !== 'undefined')
         return;
       }
       const t0 = data[0].t;
-      const step = model() ? 60 : gateway() ? 1 : 86400;
+      const step = model() ? 60 : gateway() || practice() ? 1 : 86400;
       const points = [];
       data.forEach((r, i) => {
         if (i && M.gap(data[i - 1], r, source)) points.push(null);
@@ -715,11 +1068,11 @@ if (typeof window !== 'undefined')
           }
         }
       }
-      const title = model()
+      const title = practice() ? 'Elapsed seconds' : model()
         ? 'Elapsed minutes'
         : (gateway() ? 'Seconds from ' : 'Days from ') + stamp(data[0]);
       el.redraw = () =>
-        chart(el, lines, { zero: false, xLabel: title, yLabel: label(signal) + ' · ' + unit(signal) });
+        chart(el, lines, { type: plot, zero: false, xLabel: title, yLabel: label(signal) + ' · ' + unit(signal) });
       el.redraw();
     }
     function drawTime() {
@@ -734,14 +1087,25 @@ if (typeof window !== 'undefined')
         return;
       }
       if (!get('#twSlider')) {
-        el.innerHTML = `<button id="twPlay" type="button">Replay</button><input id="twSlider" type="range" min="0" aria-label="Review sample">
-        <small id="twStamp"></small>`;
-        get('#twSlider').oninput = (e) => {
+        el.innerHTML = `<button id="twPlay" type="button">Replay</button>
+          <button id="twPrev" type="button" aria-label="Previous sample">‹</button>
+          <input id="twSlider" type="range" min="0" aria-label="Review sample">
+          <button id="twNext" type="button" aria-label="Next sample">›</button>
+          <select id="twSpeed" aria-label="Replay speed">${opts([.5, 1, 2, 4].map((s) => [s, s + '×']), speed)}</select>
+          ${model() ? '<button id="twStep" type="button">15 min</button>' : ''}
+          <button id="twEnd" type="button">Latest</button><small id="twStamp"></small>`;
+        const seek = (index) => {
           playing = false;
           clearTimeout(playTimer);
-          cursor = +e.target.value;
+          cursor = Math.max(0, Math.min(rows.length - 1, index));
           draw();
         };
+        get('#twSlider').oninput = (e) => seek(+e.target.value);
+        get('#twPrev').onclick = () => seek(cursor - 1);
+        get('#twNext').onclick = () => seek(cursor + 1);
+        get('#twEnd').onclick = () => seek(rows.length - 1);
+        if (model()) get('#twStep').onclick = () => seek(30);
+        get('#twSpeed').onchange = (e) => { speed = +e.target.value; };
         get('#twPlay').onclick = () => {
           playing = !playing;
           clearTimeout(playTimer);
@@ -752,17 +1116,56 @@ if (typeof window !== 'undefined')
             cursor = Math.min(rows.length - 1, cursor + 1);
             if (cursor === rows.length - 1) playing = false;
             draw();
-            if (playing) playTimer = setTimeout(tick, 350);
+            if (playing) playTimer = setTimeout(tick, 350 / speed);
           };
           draw();
-          if (playing) playTimer = setTimeout(tick, 350);
+          if (playing) playTimer = setTimeout(tick, 350 / speed);
         };
       }
+      get('#twPrev').disabled = cursor === 0;
+      get('#twNext').disabled = cursor >= rows.length - 1;
+      get('#twEnd').disabled = cursor >= rows.length - 1;
+      if (practice()) get('#twEnd').textContent = answers.length < TwinExercise.stops.length ? 'Checkpoint' : 'End';
       get('#twSlider').max = rows.length - 1;
       get('#twSlider').value = cursor;
       get('#twPlay').disabled = rows.length < 2;
       get('#twPlay').textContent = playing ? 'Pause' : cursor === rows.length - 1 ? 'Replay' : 'Play';
       get('#twStamp').textContent = stamp(r) + ' · ' + (cursor + 1) + ' / ' + rows.length;
+    }
+    function decision() {
+      const exercise = TwinExercise, step = answers.length, panel = get('#twDecision');
+      const here = cursor === exercise.stops[step];
+      const next = step < exercise.stops.length;
+      const choices = ['Lower', 'Steady', 'Higher'];
+      const outcomes = answers.map(({ answer, forecast }, index) => {
+        if (cursor < exercise.stops[index] + exercise.steps) return '';
+        const r = exercise.result(rows, index);
+        return `<div><b>${index + 1} · ${answer === r.outcome ? 'Correct' : 'Review'}</b>
+          · Your prediction ${answer.toLowerCase()} · Local network ${forecast?.toLowerCase() || 'unavailable'} · ROP ${value('rop_ft_h', r.before)} → ${value('rop_ft_h', r.after)}
+          ${unit('rop_ft_h')} (${r.outcome.toLowerCase()})</div>`;
+      }).join('');
+      panel.innerHTML = `<div>${outcomes}
+          <b>${here ? 'Checkpoint ' + (step + 1) + ' of 2 · Predict ROP one minute ahead'
+            : next ? 'Replay to the next checkpoint to make a prediction.' : 'Predictions complete · Review the remaining samples.'}</b>
+          ${here ? '<small>Review torque and penetration rate. Steady means within ±5%.</small>' : ''}
+        </div><div class="line wrap">
+        ${here ? choices.map((choice) => `<button type="button" data-pick="${choice}">${choice}</button>`).join('') : ''}
+        <button type="button" id="twRestart">Restart case</button></div>`;
+      const reveal = (index) => {
+        playing = false;
+        clearTimeout(playTimer);
+        rows = exercise.generate(answers.length);
+        cursor = index;
+        draw();
+      };
+      for (const button of $$('[data-pick]', panel)) button.onclick = () => {
+        answers.push({ answer: button.dataset.pick, forecast: exercise.compare(rows, window.FieldML?.predict) });
+        reveal(cursor + exercise.steps);
+      };
+      get('#twRestart').onclick = () => {
+        answers.length = 0;
+        reveal(0);
+      };
     }
     function drawReview(data) {
       const checks = [],
@@ -844,6 +1247,7 @@ if (typeof window !== 'undefined')
       drawTime();
       drawReview(data);
       equipment(active());
+      if (practice()) decision();
     }
     async function refreshSource() {
       stop();
@@ -856,6 +1260,13 @@ if (typeof window !== 'undefined')
       disconnected = false;
       configured = false;
       setPage();
+      if (practice()) {
+        loading = false;
+        rows = TwinExercise.generate(0);
+        cursor = rows.length - 1;
+        draw();
+        return;
+      }
       if (model()) {
         rows = M.simulate(mode, w, controls);
         cursor = rows.length - 1;
@@ -916,11 +1327,29 @@ if (typeof window !== 'undefined')
         if (!document.hidden) {
           showStatus();
           const status = get('#twStatus').textContent;
-          if (status !== last) drawReview(rows);
+          if (status !== last) {
+            drawReview(rows);
+            equipment(active());
+          }
           last = status;
         }
       }, 1000);
       await poll();
     }
+    // Keep only one subscription across route changes. Validate local drafts
+    // before switching, even when the event came from the workspace selector.
+    const subscription = new AbortController();
+    window.addEventListener('sf-before-render', () => {
+      stop();
+      subscription.abort();
+    }, { once: true, signal: subscription.signal });
+    window.addEventListener('sf-units', () => {
+      if (!alive()) return subscription.abort();
+      if (window.sfUnits.metric === metric) return;
+      const target = get('[name=twUnits]');
+      target.value = window.sfUnits.metric ? 'metric' : 'field';
+      changeUnits({ target });
+      if (window.sfUnits.metric !== metric) window.sfUnits.setMetric(metric);
+    }, { signal: subscription.signal });
     await refreshSource();
   };

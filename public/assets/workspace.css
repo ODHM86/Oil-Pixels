@@ -211,3 +211,45 @@
     margin-left: 0;
   }
 }
+
+/* Keep plot controls accessible when the overview collapses to one column. */
+.prodScale {
+  padding: 8px 20px;
+  gap: 10px;
+}
+.prodScale label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  gap: 6px;
+  margin: 0;
+}
+.prodScale select {
+  padding: 5px 9px;
+  width: auto;
+  font-size: 12px;
+  min-height: 32px;
+}
+.prodScale small {
+  margin-left: auto;
+}
+.emptyAssets {
+  margin-top: var(--gap);
+}
+button.link.assetDelete {
+  color: #a63931;
+  font-size: 12px;
+  min-height: 28px;
+}
+button.link.assetDelete:hover {
+  background: #fff0ec;
+}
+@media (max-width: 580px) {
+  .prodScale {
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  .prodScale small {
+    margin: 0;
+  }
+}

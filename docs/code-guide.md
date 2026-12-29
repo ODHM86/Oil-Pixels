@@ -1,6 +1,6 @@
 # StrataField code guide
 
-This guide follows requests through StrataField 1.2.1. It is for maintainers changing a calculation, adding a field workflow or preparing a release. Read [Contributing](../CONTRIBUTING.md) for the documentation expected with changes.
+This guide follows requests through StrataField 1.3.0. It is for maintainers changing a calculation, adding a field workflow or preparing a release. Read [Contributing](../CONTRIBUTING.md) for the documentation expected with changes.
 
 ## Application boundaries
 
@@ -23,6 +23,12 @@ The API permits viewers to run calculations and inspect shared data. It handles 
 
 When adding an action, place its access check before the write, validate identifiers and dimensions on the server and decide which layer owns the transaction. The API starts the transaction for ordinary field and production writes. Batch imports and project saves manage their own transactions. Keep the associated audit entry in the same transaction as the data change.
 
+## Portable storage and guest access
+
+[Portable.php](../src/Portable.php) uses a fixed private path for the portable database and a separate in-memory database for guest requests. The default database server path remains available. Keep [portable.sql](../src/portable.sql) synchronized with the MySQL schema, including foreign keys, uniqueness and update behavior. Use bound parameters in both paths. Verify writes, rollback and migration on both engines when changing storage.
+
+The `guestLogin` action creates a guest cookie. For each subsequent guest request the API checks the allowed actions and creates a synthetic workspace. A guest ID may have the same numeric value as a real account in a different database. Keep these sessions and all saved UI preferences separate. Verify guests cannot read private fields, change records or use installer actions.
+
 ## Follow a field record
 
 [Assets.php](../src/Assets.php) groups wells by country, region, basin, field and reservoir. [operations.php](../src/operations.php) handles well details, production and dashboard queries. One production row represents one well and one accounting day. The date range is inclusive. The dashboard returns both actual daily totals and the latest report for each well through the end date. A missing day contributes no report. Carrying forward the last daily volume would overstate production.
@@ -34,6 +40,15 @@ For Excel and CSV imports, [sheets.js](../public/assets/sheets.js) and [workbook
 3. The transaction saves all accepted rows and the audit record together. Production keys use a well and day. Log samples use a well, log name and measured depth rounded to 0.001 ft.
 
 **Example check.** For a test well, map oil of 600 STB, GOR of 800 scf/STB and water cut of 25%. With gas and water omitted, the server derives 480 Mscf of gas and 200 bbl of water. The calculation is `600 × 800 / 1,000` for gas and `600 × 25 / (100 − 25)` for water. A conflicting supplied volume should yield a validation error. See [import rules](bulk.md) for allowed tolerances and update behavior.
+
+[History.php](../src/History.php) records the reversible part of supported changes. Keep each action and its inverse in the same transaction as its audit record. Verify newer edits and dependencies block a stale undo. The [production guide](production13.md) explains volume scaling and aggregation rules.
+
+## Application extensions
+
+- [assistant.js](../public/assets/assistant.js) dispatches the `sf-units` event and parses named values or a proposal from the browser model. Validate the proposal against the selected engineering schema, show the complete input set and require review before calling `compute`. Keep calculation and access decisions on the server.
+- [Modules.php](../src/Modules.php) validates versioned manifests and evaluates bounded expressions. [modules.js](../public/assets/modules.js) provides the catalog, review and development interface. Test the installer checks directly against the API. Follow [package rules](modules.md) for variable units, identifier limits and publisher checks.
+- [osdu.php](../tools/osdu.php) exports daily production to files through an explicit, versioned mapping. See the [tenant handoff](osdu.md) and [compatibility checklist](../CONTRIBUTING.md#osdu-compatibility). Keep exports, mappings and credentials out of source control.
+- [showcase.php](../tools/showcase.php) produces public sample grids for the standalone portfolio. It uses only the engineering library and application version. Rebuild and compare the sample cases after equation changes.
 
 ## Change an engineering method
 
@@ -49,10 +64,12 @@ For Excel and CSV imports, [sheets.js](../public/assets/sheets.js) and [workbook
 
 The browser runs [network](../public/assets/network.js), [geomodel](../public/assets/geomodel.js), [digital twin](../public/assets/twin.js) and [machine learning](../public/assets/ml.js) calculations. [Platform.php](../src/Platform.php) stores a saved project as a field-scoped JSON snapshot. A write to an existing project must match its field, model kind and last revision. Handle a conflict by reloading and reviewing the stored revision.
 
+[twin3d.js](../public/assets/twin3d.js) renders the offshore viewer. The cutaway remains available without WebGL. For decision replay, restrict the exercise and model training to data available at the checkpoint before showing future samples.
+
 The gateway uses a separate credential and a fixed destination field. A browser session cannot write observations through the gateway. The history response includes timestamps and quality indicators. A poor-quality reading yields a null measurement. Never substitute zero or label a simulated value as measured. Remote controls in this release affect simulations only. See [Digital twin](twin.md) for the observation contract.
 
 ## Version and migration boundaries
 
-The application version comes from `STRATA_VERSION`. The latest required database migration is `STRATA_SCHEMA_VERSION` in [Platform.php](../src/Platform.php). Version 1.2.1 uses the 1.2.0 schema. A documentation or interface patch can advance the application version without adding a database migration. For schema changes, define the migration, test each supported starting version, and verify that a second invocation preserves the original installer and data.
+The application version comes from `STRATA_VERSION`. The latest required database migration is `STRATA_SCHEMA_VERSION` in [Platform.php](../src/Platform.php). Version 1.2.1 used the 1.2.0 schema. Version 1.3.0 requires migration 1.3.0 for the module store. A documentation or interface patch can advance the application version without adding a database migration. For schema changes, define the migration, test each supported starting version, and verify that a second invocation preserves the original installer and data.
 
 Before releasing, follow the [documentation checklist](../CONTRIBUTING.md#prepare-the-documentation-for-each-version) and record the results in [verification](verification.md).

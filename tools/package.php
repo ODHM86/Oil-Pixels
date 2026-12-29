@@ -9,8 +9,8 @@ if ($argc!==4 || !class_exists('ZipArchive') || !function_exists('sodium_crypto_
     exit("Usage with PHP zip and sodium: php tools/package.php <from-version[,from-version]> <private-key-file> <new.zip>\n");
 [, $from, $keyfile, $out]=$argv;
 $sources=explode(',',$from);
-if (count(array_unique($sources))!==count($sources) || array_diff($sources,['1.1.0','1.2.0']))
-    throw new InvalidArgumentException('Use 1.1.0, 1.2.0 or both separated by a comma.');
+if (count(array_unique($sources))!==count($sources) || array_diff($sources,['1.1.0','1.2.0','1.2.1']))
+    throw new InvalidArgumentException('Use 1.1.0, 1.2.0 or 1.2.1, optionally separated by a comma.');
 foreach ($sources as $source) {
     if (!version_compare($source,STRATA_VERSION,'<')) throw new InvalidArgumentException('Choose an earlier release.');
 }

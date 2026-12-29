@@ -113,7 +113,7 @@ const EngineeringUnits = (() => {
     return (u) => all[u] || linear(u);
   }
   const session = new Map();
-  const storageKey = () => 'strata.engineering.units.v1.' + user.id;
+  const storageKey = () => 'strata.engineering.units.v1.' + (user.guest?'guest':user.id);
   function load() {
     const key = storageKey();
     if (session.has(key)) return session.get(key);
@@ -298,7 +298,7 @@ async function engineering(turn) {
     }
   }
   for (const b of $$('.eng-units [data-preset]')) {
-    b.onclick = () => changeUnits(EngineeringUnits.preset(b.dataset.preset === 'metric'));
+    b.onclick = () => window.sfUnits.setMetric(b.dataset.preset === 'metric');
   }
   for (const s of $$('.eng-units select')) {
     s.onchange = () => {
@@ -306,8 +306,10 @@ async function engineering(turn) {
         Object.keys(EngineeringUnits.definitions).map((u) => [u, engineeringDisplay(u).unit]),
       );
       changeUnits({ ...prefs, [s.dataset.unit]: s.value });
+      $('#unit-system').value=window.sfUnits.selector();
     };
   }
+  form.applyPreset = changeUnits;
   showUnits(EngineeringUnits.load(), inputs);
   function markDirty() {
     $('#results').classList.add('stale');

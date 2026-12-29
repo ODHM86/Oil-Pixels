@@ -793,9 +793,38 @@ if (typeof window !== 'undefined')
         const canvas = lookup('#net-svg');
         if (canvas) canvas.innerHTML = diagram(state.data, solved, state.active, connecting, metric);
       }
+      // A unit switch is a view preference. It does not apply a draft, push
+      // an undo frame, change the model geometry or discard a rate sweep.
+      const selectedUnits = () => window.sfUnits?.metric ? 'metric' : 'field';
+      watchModelUnits(() => {
+        if (!current() || selectedUnits() === state.data.units) return;
+        const prior = N.converter(state.data.units), next = N.converter(selectedUnits());
+        const element = item(state.data, state.active);
+        const pending = editing && lookup('#net-edit') ? obj(lookup('#net-edit')) : null;
+        const percent = lookup('#net-scale [name=scale]')?.value;
+        const hadEdits = editing;
+        if (pending && element) {
+          const type = isPipe(element) ? 'pipe' : element.type;
+          for (const [key, , unit] of N.fields[type]) {
+            // Untouched values will be reprojected from the original model.
+            // Keep blank cells and all edited names or pipe connections.
+            if (pending[key] === '') continue;
+            if (+pending[key] === pretty(prior.show(unit,element[key]))) delete pending[key];
+            else pending[key] = +next.show(unit,prior.read(unit,+pending[key])).toPrecision(14);
+          }
+        }
+        paint();
+        if (percent != null) lookup('#net-scale [name=scale]').value = percent;
+        if (pending) {
+          const target = lookup('#net-edit');
+          for (const [key,value] of Object.entries(pending)) target.elements.namedItem(key).value = value;
+          editing = hadEdits;
+        }
+      });
       function paint() {
         if (!current()) return;
         const g = state.data;
+        if (window.sfUnits) g.units = selectedUnits();
         const old = lookup('.net-scroll');
         const scroll = [old?.scrollLeft || 0, old?.scrollTop || 0];
         const details = lookup('.net-method')?.open;
@@ -1014,17 +1043,7 @@ if (typeof window !== 'undefined')
           });
         }
         lookup('#net-units').onchange = guard((e) => {
-          if (!ready()) {
-            e.target.value = state.data.units;
-            return;
-          }
-          change(
-            (g) => {
-              g.units = e.target.value;
-            },
-            state.active,
-            true,
-          );
+          window.sfUnits.setMetric(e.target.value === 'metric');
         });
         lookup('#net-attribute').onchange = (e) => {
           metric = e.target.value;

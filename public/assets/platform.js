@@ -80,7 +80,20 @@ async function openIntelligence(turn) {
   const source = $('#ml-source'),
     options = $('#ml-options'),
     out = $('#ml-content');
-  let seq = 0;
+  // Fit once using native source values. Display-only scaling keeps the
+  // original split, residual ranking and neural predictions reproducible.
+  let seq = 0, reproject = null;
+  const targets = () => {
+    const u = operationUnits();
+    return [['oil','Oil · '+u.unit('oil')],['gas','Gas · '+u.unit('gas')],
+      ['water','Water · '+u.unit('water')],['wcut','Water cut · %'],['gor','GOR · '+u.unit('gor')]];
+  };
+  watchModelUnits(() => {
+    if (requestId !== turn) return;
+    const signal = options.querySelector('[name=mlSignal]');
+    if (signal) signal.innerHTML = opts(targets(), signal.value);
+    reproject?.();
+  });
   const current = (n) => requestId === turn && seq === n;
   function alertBox(err) {
     out.innerHTML = empty(err.message);
@@ -88,6 +101,7 @@ async function openIntelligence(turn) {
   async function run(setup = false) {
     const n = ++seq,
       s = source.value;
+    reproject = null;
     out.innerHTML = empty('Preparing measurements…');
     try {
       if (setup) {
@@ -111,13 +125,7 @@ async function openIntelligence(turn) {
               select(
                 'mlSignal',
                 'Target',
-                [
-                  ['oil', 'Oil · STB/d'],
-                  ['gas', 'Gas · Mscf/d'],
-                  ['water', 'Water · bbl/d'],
-                  ['wcut', 'Water cut · %'],
-                  ['gor', 'GOR · scf/STB'],
-                ],
+                targets(),
                 ctx.signal || 'oil',
               ) +
               dateBtn()
@@ -153,7 +161,7 @@ async function openIntelligence(turn) {
           FieldML.series(values),
           signal.selectedOptions[0].textContent,
           'Daily totals · ' + db.start + ' to ' + db.end,
-          'Next day',
+          'Next day', signal.value,
         );
       }
       if (s === 'logs') {
@@ -187,7 +195,7 @@ async function openIntelligence(turn) {
         const usable = info.rows.filter((r) =>
           [...features, target].every((k) => Number.isFinite(r.values[k])),
         );
-        const axis = usable.map((r) => r.depth + ' ft'),
+        const axis = usable.map((r) => +r.depth),
           y = usable.map((r) => r.values[target]);
         const model = FieldML.evaluate(
           usable.map((r) => features.map((k) => r.values[k])),
@@ -218,7 +226,7 @@ async function openIntelligence(turn) {
           FieldML.series(rows.map((r) => +r[1])),
           'Oil · thousand bbl/d',
           'US Energy Information Administration · Monthly field production, 1920–2026',
-          'Next month',
+          'Next month', 'eia',
         );
       const target = rows.map((r) => +r[5]);
       const result = FieldML.evaluate(
@@ -227,7 +235,7 @@ async function openIntelligence(turn) {
         [target[0], ...target.slice(0, -1)],
       );
       show(
-        rows.map((r) => r[1] + ' ft'),
+        rows.map((r) => +r[1]),
         result,
         'PHIND · %',
         'SEG · SHRIMPLIN · GR, ILD_log10, DeltaPHI and PE → PHIND',
@@ -237,7 +245,20 @@ async function openIntelligence(turn) {
       if (current(n)) alertBox(e);
     }
   }
-  function show(labels, model, target, subtitle, horizon) {
+  function show(labels, model, target, subtitle, horizon, quantity) {
+    reproject = () => {
+      const u = operationUnits();
+      const depthLabels = horizon ? labels : labels.map((d) => +u.show('md',d).toFixed(7)+' '+u.unit('md'));
+      const factor = !quantity || quantity === 'wcut' ? 1 : u.show(quantity === 'eia' ? 'oil' : quantity,1);
+      const label = quantity === 'eia' ? (window.sfUnits?.metric ? 'Oil · thousand m³/d' : target)
+        : targets().find(([key]) => key === quantity)?.[1] || target;
+      const scale = (v) => Number.isFinite(v) ? v*factor : v;
+      draw(depthLabels, { ...model, fit:model.fit.map(scale), actual:model.actual.map(scale),
+        next:scale(model.next), error:scale(model.error), baseline:scale(model.baseline) }, label, subtitle, horizon);
+    };
+    reproject();
+  }
+  function draw(labels, model, target, subtitle, horizon) {
     const { fit, actual, split, error, baseline, next } = model;
     const rows = actual.map((v, i) => ({
       position: labels[model.at?.[i] ?? split + i],

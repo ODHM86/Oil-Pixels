@@ -1,6 +1,6 @@
-# StrataField 1.2.1
+# StrataField 1.3.0
 
-A PHP and MySQL workspace for field production, well performance and reservoir screening. The interface is in English. Consulte [Inicio rápido](docs/inicio.md) para leer las instrucciones de instalación en español.
+A PHP workspace with MySQL, MariaDB and portable SQLite storage for field production, well performance and reservoir screening. The interface is in English. Consulte [Inicio rápido](docs/inicio.md) para leer las instrucciones de instalación en español.
 
 [Release history](CHANGELOG.md) · [Branches, changes and releases](docs/version-control.md)
 
@@ -8,21 +8,30 @@ A PHP and MySQL workspace for field production, well performance and reservoir s
 
 Use **Documentation** on the sign-in page or in the workspace to read the PDFs online. On a deployed site, open `documentation.php` beside `index.php`. The public manuals contain synthetic and public examples only.
 
-| Guide for 1.2.1 | Read | Edit |
+| Guide for 1.3.0 | Read | Edit |
 | --- | --- | --- |
-| Product overview and pilot proposal | [PDF](public/documentation/1.2.1/Product-Overview.pdf) | [PowerPoint](public/documentation/1.2.1/Product-Overview.pptx) |
-| Workflow tutorials | [PDF](public/documentation/1.2.1/Workflow-Tutorials.pdf) | [PowerPoint](public/documentation/1.2.1/Workflow-Tutorials.pptx) |
-| Engineering equations, units, cases and references | [PDF](public/documentation/1.2.1/Engineering-Reference.pdf) | [Word](public/documentation/1.2.1/Engineering-Reference.docx) |
+| Product overview and pilot proposal | [PDF](public/documentation/1.3.0/Product-Overview.pdf) | [PowerPoint](public/documentation/1.3.0/Product-Overview.pptx) |
+| Workflow tutorials | [PDF](public/documentation/1.3.0/Workflow-Tutorials.pdf) | [PowerPoint](public/documentation/1.3.0/Workflow-Tutorials.pptx) |
+| Engineering equations, units, cases and references | [PDF](public/documentation/1.3.0/Engineering-Reference.pdf) | [Word](public/documentation/1.3.0/Engineering-Reference.docx) |
 
-[All five editions](docs/releases.md) / [Code guide](docs/code-guide.md) / [Contribution and release requirements](CONTRIBUTING.md)
+[All editions](docs/releases.md) / [Code guide](docs/code-guide.md) / [Contribution and release requirements](CONTRIBUTING.md)
 
-The full installation and container include the manuals. **For a signed update from 1.1.0 or 1.2.0**, also extract `StrataField-1.2.1-documentation.zip` into the application root containing `public/`. Keep the signed runtime ZIP unopened for the updater.
+The full installation and container include the manuals. **For a signed update from 1.1.0, 1.2.0 or 1.2.1**, also extract `StrataField-1.3.0-documentation.zip` into the application root containing `public/`. Keep the signed runtime ZIP unopened for the updater.
 
-## New in 1.2.1
+## New in 1.3.0
+
+- **Explore as guest** opens an isolated, read-only sample workspace. This option requires PDO SQLite, even when the main installation uses MySQL. Set `SF_GUEST=0` to disable it.
+- **[Production history](docs/production13.md)** supports 1 to 73,049 days within 1900–2099. Group plots by day, week, month or year. Choose line, area, bar or scatter. Use ×1,000 on imported volumes reported in thousands. Review **Undo** before reversing a change. **Delete** protects linked assets.
+- Use **Field** or **Metric** in the header to convert display units. Confirm source units independently when importing spreadsheets. **[Modules](docs/modules.md)** opens the calculator catalog for the current section. The original installer can develop formulas or install approved packages, including files obtained from publishers.
+- **Engineering assistant** accepts named values or uses a compatible browser’s local language model to suggest inputs. Choose **Oil in place**, set field units, enter `area=640, net_pay=45, porosity=18` and select **Read inputs**. Check all proposed values and remaining defaults, then **Run calculation**. The server calculates about 24.33 million STB of original oil in place. Local AI may require an initial model download. Named inputs work without it.
+- **Digital twin** offers a 3D offshore platform, a cutaway and a synthetic **Drilling → Decision replay** exercise. Predict the next minute from visible samples, then reveal the outcome. This exercise sends no equipment commands.
+- The **[OSDU export](docs/osdu.md)** prepares daily production records and a custom data schema for tenant review. The receiving team supplies mappings, access groups and legal tags, registers the schema and validates ingestion.
+
+## Upgrade or recover a site
 
 The setup wizard can reconnect an existing database when a PHP installation has lost its private connection file. If you see **Installation already complete**, open the normal site address first. If setup opens again, follow [Recover a connection](docs/administration.md#recover-a-connection). Keep your existing database and accounts.
 
-Sites already running 1.2.0 can install `StrataField-1.2.1-upgrade.zip` through **Administration → Package upgrade**. The database schema remains at 1.2.0.
+For 1.2.0 and 1.2.1, back up the database, configuration and application files, stop other writers and follow [the signed upgrade procedure](docs/administration.md). Use **Administration → Package upgrade** with `StrataField-1.3.0-upgrade.zip`. The original installer must complete **Upgrade database** before reopening the site. Check for schema 1.3.0 and verify production totals. For 1.1.0 use the bridge described below.
 
 ## Features introduced in 1.2.0
 
@@ -53,7 +62,17 @@ Open [the installation wizard](http://127.0.0.1:8080/install.php). Enter the set
 
 For private cluster installation, TLS, backups and recovery see [Deployment](docs/deployment.md). Kubernetes manifests are in [deploy/kubernetes](deploy/kubernetes/kustomization.yaml). Configure your image registry, namespace, secrets, storage and ingress for the target cluster. Before installation use port forwarding to the Deployment because readiness requires setup.
 
-## Alternative installation on a PHP host
+## Portable installation on a PHP host
+
+Use PHP 8.2–8.4 with mbstring and PDO SQLite (SQLite 3.38+ with JSON support) on one server. Use a private, persistent local directory writable by the PHP process for `config/`. Serve only `public/`. The supplied Compose and Kubernetes deployments use a database server.
+
+1. On a development machine, start `php -S 127.0.0.1:8080 -t public` from the extracted application directory. Open the site and read the setup token privately from `config/install.key`.
+2. Select **Portable · SQLite**, enter the token, test the connection and create the original administrator. Choose sample data only for training. Keep the resulting database and connection file outside the web root.
+3. To move the installation, stop all writers and the server first. Copy the entire private `config/` directory, including `stratafield.sqlite` and `local.php`, alongside the corresponding application version. Protect the copy like a backup containing field and account data. Restore private access for PHP, start one instance and verify the installer login and totals. Keep the source copy offline until verification succeeds.
+
+Selecting portable storage on a new site creates a separate database. To retain an existing MySQL workspace, upgrade it in place using the original connection.
+
+## MySQL or MariaDB installation on a PHP host
 
 1. Use PHP 8.2–8.4 with PDO MySQL and mbstring (plus zip and sodium for signed package upgrades), and a compatible MySQL or MariaDB server. Check [tested versions](docs/verification.md). Serve only the `public/` directory. Keep `config/`, `data/` and `src/` as siblings outside the document root. No package managers, external fonts or CDN are required.
 2. Provision an empty UTF-8 database and a dedicated account. Use a generated password in place of the placeholder and restrict the database account host to the actual web server. For a same-machine example an administrator can run
@@ -72,7 +91,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES
 ## First field to first calculation
 
 1. In **Asset hierarchy**, add a field, its reservoir and a well. Record the true vertical and measured depths, tubing, pressure, liquid productivity and fluid properties. The well status is maintained manually. Keep sample and operating assets in separate fields.
-2. In **Production log**, record a daily report. Enter oil and water in surface barrels, gas in thousands of standard cubic feet and time on stream in hours. Enter wellhead pressure in **psia**. All timestamps use UTC. Use your agreed field accounting date for the day column.
+2. In **Production log**, record a daily report. In field units, enter oil and water in surface barrels, gas in thousands of standard cubic feet and time on stream in hours. Enter wellhead pressure in **psia**. All timestamps use UTC. Use your agreed field accounting date for the day column.
 3. Choose **Import data** for Excel, CSV or pasted cells. Match source columns to Qo, Qg, Qw, GOR, Wcut, WHP, date, well, hours and notes. Validate and save each batch. Use the plot buttons above the table to explore the selected period. **Well logs** uses the same spreadsheet workflow for measured depth and named curves.
 4. **Overview** shows the last selected calendar day, its percentage change from the prior day, and daily history. Missing reports are excluded. A partial total can change with reporting coverage. The well table shows each well’s latest report through the selected end date. Check the report dates before comparing.
 5. Choose **Nodal analysis**, **Black-oil PVT**, **Vertical lift**, **Horizontal flow**, **Artificial lift**, **Decline forecast** or **Oil in place**. Start with the illustrative inputs or load an available well. Check every assumption. The well rate is scaled to 24 producing hours and produced GOR uses gross recorded gas divided by oil. Remove any recycled gas before modeling. Volumetrics requires reservoir-specific inputs.
@@ -93,9 +112,16 @@ Node.js 20+ is only needed for the JavaScript tests. Spreadsheet features use th
 php tests/engineering.php
 php tests/database-version.php
 php tests/bulk.php
+php tests/production13.php
+php tests/modules.php
+php tests/osdu.php
+php tools/documentation.php
+node tests/modules.js
+node tests/production13.js
 node tests/sheets.js
 node tests/importer.js
 node tests/units.js
+node tests/assistant.js
 node tests/ml.js
 node tests/twin.js
 node tests/network.js

@@ -1,0 +1,51 @@
+{
+  "format": "stratafield.formula/1",
+  "id": "pore-volume",
+  "version": "1.0.0",
+  "name": "Reservoir pore volume",
+  "author": "StrataField",
+  "description": "Screen a uniform zone at reservoir conditions. Use effective porosity and net pay. This estimates pore space only.",
+  "sections": [
+    "assets",
+    "logs",
+    "geomodel",
+    "volumetrics",
+    "assistant",
+    "cases",
+    "papers"
+  ],
+  "inputs": [
+    {
+      "key": "area",
+      "label": "Area",
+      "unit": "acres",
+      "default": 640,
+      "min": 0.01,
+      "max": 10000000
+    },
+    {
+      "key": "pay",
+      "label": "Net pay",
+      "unit": "ft",
+      "default": 45,
+      "min": 0,
+      "max": 100000
+    },
+    {
+      "key": "phi",
+      "label": "Porosity",
+      "unit": "%",
+      "default": 20,
+      "min": 0,
+      "max": 100
+    }
+  ],
+  "outputs": [
+    {
+      "key": "pv",
+      "label": "Pore volume",
+      "unit": "rb",
+      "formula": "7758.36735 * area * pay * phi / 100"
+    }
+  ]
+}
