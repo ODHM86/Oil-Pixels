@@ -160,7 +160,7 @@ function setup(array $data): array {
     $portable=$local && ($data['driver']??'')==='sqlite';
     if ($portable) $c=['driver'=>'sqlite'];
     try {
-        $db=$portable?portableConnection(!is_file(PORTABLE_FILE) && ($data['step']??'')!=='install'):database($c);
+        $db=$portable?portableConnection(!is_file(portableFile()) && ($data['step']??'')!=='install'):database($c);
     }
     catch (PDOException $e) {fail($portable?'Check private config directory permissions.':'Could not connect to MySQL or MariaDB. Check the server, database, username and password.');}
     $server=databaseVersion();
@@ -172,7 +172,7 @@ function setup(array $data): array {
         if (!$local || !$existing) fail('No existing workspace found. Check the connection again.',409);
         return reconnectWorkspace($c,$data['installer']??[]);
     }
-    if ($existing) fail('This database already contains a StrataField workspace. Test the connection again to reconnect it.',409);
+    if ($existing) fail('This database already contains an Oil Pixels workspace. Test the connection again to reconnect it.',409);
     if ($step!=='install') fail('Unknown setup action.');
     if (!is_readable(PAPER_FILE)) fail('Restore data/papers.csv before installing a new workspace.');
     if (!lockWorkspace() || installed()) fail('Setup is locked.',409);

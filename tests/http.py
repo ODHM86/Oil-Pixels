@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in loopback integration tests for a disposable, installed StrataField.
+"""Opt-in loopback integration tests for a disposable, installed Oil Pixels.
 
 python3 tests/http.py --disposable --port 8080 --admin admin@example.org
 
@@ -39,7 +39,7 @@ class Client:
     def request(self, path, status=200, data=None, csrf=True):
         # No proxy, remote host or automatic redirects, including for logins.
         conn = HTTPConnection('127.0.0.1', self.port, timeout=90)
-        headers = {'X-StrataField': '1', 'Content-Type': 'application/json'}
+        headers = {'X-OilPixels': '1', 'Content-Type': 'application/json'}
         if self.cookie:
             headers['Cookie'] = self.cookie
         if csrf and self.csrf:
@@ -54,11 +54,11 @@ class Client:
             check(response.status == status, f'{action} expected HTTP {status}, got {response.status}')
             if response.getheader('Set-Cookie'):
                 jar = SimpleCookie(response.getheader('Set-Cookie'))
-                if 'strata_sid' in jar:
-                    token = jar['strata_sid']
+                if 'oilpixels_sid' in jar:
+                    token = jar['oilpixels_sid']
                     check(token['httponly'] and token['samesite'].lower() == 'strict',
                           'Session cookie attributes')
-                    self.cookie = 'strata_sid=' + token.value if token.value else ''
+                    self.cookie = 'oilpixels_sid=' + token.value if token.value else ''
             payload = json.loads(body)
             if status >= 400:
                 check(bool(payload.get('error')), f'{action} error message')

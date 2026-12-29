@@ -4,19 +4,19 @@ The command-line exporter writes a local JSON array of [OSDU Storage records](ht
 
 ## Prepare the tenant mapping
 
-Run from the StrataField installation directory with the same PHP database drivers and configuration used by the installed application. Use an authorized database operator account. The command reads the installation directly, outside browser roles. Store the mapping and output in a private local directory outside the public web root.
+Run from the Oil Pixels installation directory with the same PHP database drivers and configuration used by the installed application. Use an authorized database operator account. The command reads the installation directly, outside browser roles. Store the mapping and output in a private local directory outside the public web root.
 
 ```sh
 umask 077
-mkdir -p "$HOME/strata-handoff"
-php tools/osdu.php template > "$HOME/strata-handoff/mapping.json"
+mkdir -p "$HOME/oilpixels-handoff"
+php tools/osdu.php template > "$HOME/oilpixels-handoff/mapping.json"
 ```
 
 Replace every sample value with tenant-approved values. Do this before generating the schema or exporting records. The example identifiers and access groups are fictional.
 
 | Mapping key | What the exporter expects |
 | --- | --- |
-| `mappingVersion` | Integer `1` for the StrataField mapping format. Independent of the tenant schema version. |
+| `mappingVersion` | Integer `1` for the Oil Pixels mapping format. Independent of the tenant schema version. |
 | `partition` | Target data partition. Use the same prefix in field and well references. |
 | `kind` | Registered four-part kind with a numeric version, such as `example:wks:DailyProduction:1.0.0`. Confirm the authority, dataset and record type with the tenant. |
 | `field.id` | Positive integer from `sf_fields.id`. One field per export. |
@@ -41,7 +41,7 @@ Use the tenant's verified crosswalk. Names alone may be ambiguous. The command c
 ## Generate the data schema and export
 
 ```sh
-handoff="$HOME/strata-handoff"
+handoff="$HOME/oilpixels-handoff"
 php tools/osdu.php schema "$handoff/mapping.json" > "$handoff/data-schema.json"
 php tools/osdu.php export "$handoff/mapping.json" "$handoff/march.json" 2026-03-01 2026-03-31
 ```

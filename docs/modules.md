@@ -1,4 +1,4 @@
-# Installing and building calculators in StrataField 1.3.0
+# Installing and building calculators in Oil Pixels 1.4.0
 
 Select **Modules** in the current section. The dialog opens over your workspace and starts with calculators assigned to this section. **Show all sections** reveals the rest of the catalog. Section tags help people find a calculator. They do not restrict access to its results.
 
@@ -11,13 +11,15 @@ Select **Modules** in the current section. The dialog opens over your workspace 
 
 | Download | Formula in field units | Default check and limits |
 | --- | --- | --- |
-| [Daily production check](../public/samples/production-check.sfmodule.json) | `qg = qo * gor / 1000`, `ql = qo + qw`, `wc = 100 * qw / ql` | M means one thousand. GOR requires positive oil production. |
-| [Test drawdown](../public/samples/well-drawdown.sfmodule.json) | `dp = pr - pwf` and `pi = ql / max(dp, 0)` | For stabilized single-phase flow at one datum, 3400 and 2700 psia give a 700 psi drawdown. At 840 STB/d the productivity index is 1.2 STB/d/psi. Zero or negative drawdown stops the calculation. |
-| [Reservoir pore volume](../public/samples/pore-volume.sfmodule.json) | `pv = 7758.36735 * area * pay * phi / 100` | 640 acres, 45 ft net pay and 20% effective porosity give about 44.69 million reservoir barrels of pore space. The factor converts acre-feet to reservoir barrels. Saturation, fluid expansion and recovery are outside this estimate. |
+| [Daily production check](../public/samples/production-check.opmodule.json) | `qg = qo * gor / 1000`, `ql = qo + qw`, `wc = 100 * qw / ql` | M means one thousand. GOR requires positive oil production. |
+| [Test drawdown](../public/samples/well-drawdown.opmodule.json) | `dp = pr - pwf` and `pi = ql / max(dp, 0)` | For stabilized single-phase flow at one datum, 3400 and 2700 psia give a 700 psi drawdown. At 840 STB/d the productivity index is 1.2 STB/d/psi. Zero or negative drawdown stops the calculation. |
+| [Reservoir pore volume](../public/samples/pore-volume.opmodule.json) | `pv = 7758.36735 * area * pay * phi / 100` | 640 acres, 45 ft net pay and 20% effective porosity give about 44.69 million reservoir barrels of pore space. The factor converts acre-feet to reservoir barrels. Saturation, fluid expansion and recovery are outside this estimate. |
 
 ## Install or update a package
 
-The original installation administrator can add, update, export and remove calculators for the entire installation. Use **Downloads → Install** on a sample or **Install or update** to select a UTF-8 `.sfmodule.json` file up to 24 KiB. Application upgrade ZIPs use the separate [Administration](administration.md) workflow.
+The bundled examples are now at version 1.0.1. An installer can upgrade the original 1.0.0 examples through **Downloads** after reviewing each change. Existing user-authored packages retain their source and checksum.
+
+The original installation administrator can add, update, export and remove calculators for the entire installation. Use **Downloads → Install** on a sample or **Install or update** to select a UTF-8 `.opmodule.json` file up to 24 KiB. You can still import earlier `.sfmodule.json` packages using the original `stratafield.formula/1` format. Application upgrade ZIPs use the separate [Administration](administration.md) workflow.
 
 1. Obtain the original package from its publisher. If the publisher provides a SHA-256 checksum through a trusted channel, enter it before selecting **Review package**. A mismatch stops the process. A matching checksum verifies the file against that value. Identity and license checks remain with you and the publisher.
 2. Check the ID, version, inputs, defaults, formulas and results. Change display units to cross-check the test case. Select **Install module** and confirm. Open **My modules → Run** to check a second case before using the calculator.
@@ -34,7 +36,7 @@ The original installation administrator can add, update, export and remove calcu
 
 Use the exact object structure in the examples. Only JSON data and bounded arithmetic expressions are supported. An expression can use declared inputs and earlier outputs. It cannot call PHP or JavaScript, open files, contact a service, read other data or issue commands.
 
-- Set `format` to `stratafield.formula/1`. Use a 3–64 character `id` beginning with a lowercase letter. Subsequent characters may include lowercase letters, digits and hyphens. Use `version` such as `1.0.0` with up to six digits per part and no leading zeros. Include `name`, `author` and `description`.
+- Set `format` to `oilpixels.formula/1`. Use a 3–64 character `id` beginning with a lowercase letter. Subsequent characters may include lowercase letters, digits and hyphens. Use `version` such as `1.0.0` with up to six digits per part and no leading zeros. Include `name`, `author` and `description`.
 - Set `sections` to a nonempty list of section IDs. Use `["*"]` to show a calculator everywhere. Expand **Formula language and units** in the editor for all supported section IDs and units.
 - Define 1–16 inputs. Each requires `key`, `label`, `unit`, `default`, `min` and `max`. Enter numeric limits and defaults as numbers between −10¹⁵ and 10¹⁵. Keep each default inside its limits.
 - Define 1–12 outputs. Each requires `key`, `label`, `unit` and `formula`. Variable keys begin with a lowercase letter and contain up to 32 lowercase letters, digits or underscores. Use unique names. Function names, `constructor` and `prototype` are reserved.
@@ -43,7 +45,7 @@ Use the exact object structure in the examples. Only JSON data and bounded arith
 
 ## Publisher catalog for a deployment
 
-An operator can set the PHP process environment variable `STRATA_MODULE_CATALOG` to a JSON list of up to 50 entries. Each requires a `name`, an HTTPS `url` without embedded credentials, and a lowercase 64-character hexadecimal `sha256` for the exact downloaded file. The example below is a placeholder. Replace both the address and checksum with values from a trusted publisher.
+An operator can set the PHP process environment variable `OILPIXELS_MODULE_CATALOG` to a JSON list of up to 50 entries. Each requires a `name`, an HTTPS `url` without embedded credentials, and a lowercase 64-character hexadecimal `sha256` for the exact downloaded file. The example below is a placeholder. Replace both the address and checksum with values from a trusted publisher.
 
 ```json
 [

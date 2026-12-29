@@ -52,7 +52,7 @@ window.SheetFiles = (() => {
   }
   function excel(message) {
     return new Promise((resolve, reject) => {
-      const worker = new Worker('assets/workbook.js?v=1.3.0');
+      const worker = new Worker('assets/workbook.js?v=1.4.0');
       const finish = (error, result) => {
         worker.terminate();
         clearTimeout(timeout);
@@ -133,7 +133,7 @@ window.SheetFiles = (() => {
             [name, addDay(db.end, 1), 800, 720, 200, 900, 20, 24, 345, 'Example'],
             [name, addDay(db.end, 2), 810, 729, 190, 900, 19, 24, 340, 'Example'],
           ];
-    return download('stratafield-' + kind + '-template', rows, format).catch(error);
+    return download('oil-pixels-' + kind + '-template', rows, format).catch(error);
   }
   return { parse, read, download, template };
 })();

@@ -19,7 +19,7 @@ async function openAdministration(turn) {
   $('#content').innerHTML =
     heading('', 'Installer account · ' + user.email) +
     `<section class="card sf-release">
-    <div><small>Installed release</small><h2>StrataField ${esc(status.version)}</h2>
+    <div><small>Installed release</small><h2>Oil Pixels ${esc(status.version)}</h2>
     <p>Inspect an upgrade package, verify its signature and install the release.</p></div>
     <a href="upgrade.php" class="button primary">${icon('upload')} Package upgrade</a></section>
     <div class="sf-columns"><section class="card sf-info"><h2>Access and history</h2>
@@ -289,7 +289,7 @@ async function openIntelligence(turn) {
     plot.redraw();
     $('#ml-download').onclick = () =>
       csv(
-        'stratafield-evaluation',
+        'oil-pixels-evaluation',
         rows.map((r) => ({ target, ...r })),
         ['target', 'position', 'observed', 'predicted', 'residual'],
       );

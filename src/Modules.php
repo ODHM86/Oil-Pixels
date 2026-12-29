@@ -109,7 +109,8 @@ final class FieldModule {
         try { $m=json_decode($raw,true,10,JSON_THROW_ON_ERROR); }
         catch (JsonException $e) { throw new InvalidArgumentException('Invalid JSON. Check commas, quotes and brackets.'); }
         self::keys($m,['format','id','version','name','author','description','sections','inputs','outputs']);
-        if ($m['format']!=='stratafield.formula/1') throw new InvalidArgumentException('Use the stratafield.formula/1 format.');
+        // Original third-party files and saved formulas keep their original bytes and digests.
+        if (!in_array($m['format'],['oilpixels.formula/1','stratafield.formula/1'],true)) throw new InvalidArgumentException('Use the oilpixels.formula/1 format.');
         self::slug($m['id']);
         if (!is_string($m['version']) || !preg_match('/^(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/D',$m['version']))
             throw new InvalidArgumentException('Enter a three-part version such as 1.0.0.');
@@ -170,7 +171,7 @@ final class FieldModule {
  * The server never fetches a URL. Purchase, license management and download remain with the publisher.
  */
 function moduleOffers(): array {
-    $entries=json_decode(getenv('STRATA_MODULE_CATALOG')?:'[]',true,6);
+    $entries=json_decode(getenv('OILPIXELS_MODULE_CATALOG')?:getenv('STRATA_MODULE_CATALOG')?:'[]',true,6);
     if (!is_array($entries)) return [];
     $offers=[];
     foreach (array_slice($entries,0,50) as $entry) {
@@ -199,7 +200,7 @@ function moduleRequest(array $d): array {
             $list[]=FieldModule::summary(FieldModule::read($row['manifest']));
         $samples=[];
         foreach ($examples as $name) {
-            $raw=file_get_contents(__DIR__.'/../public/samples/'.$name.'.sfmodule.json');
+            $raw=file_get_contents(__DIR__.'/../public/samples/'.$name.'.opmodule.json');
             if ($raw===false) throw new RuntimeException('Missing example module.');
             $samples[]=FieldModule::summary(FieldModule::read($raw));
         }
@@ -211,7 +212,7 @@ function moduleRequest(array $d): array {
         $id=FieldModule::slug($d['id']??null);
         if (!empty($d['sample'])) {
             choice($id,$examples,'example');
-            $raw=file_get_contents(__DIR__.'/../public/samples/'.$id.'.sfmodule.json');
+            $raw=file_get_contents(__DIR__.'/../public/samples/'.$id.'.opmodule.json');
         } else {
             $raw=one('SELECT manifest FROM sf_modules WHERE slug=?',[$id])['manifest']??null;
         }

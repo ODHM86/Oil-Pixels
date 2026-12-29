@@ -1,4 +1,6 @@
-# Upgrading StrataField to 1.1.0
+# Legacy upgrade to 1.1.0
+
+This intermediate step is for the earliest releases of Oil Pixels. After verifying version 1.1.0, use the [administrator bridge and signed upgrade](administration.md#existing-php-host-running-110) to reach 1.4.0.
 
 Use this procedure for a working installation of 1.0.0 or 1.0.1. For an empty database or a setup that stopped at the MySQL connection test, use the full 1.1.0 package and the [installation instructions](../README.md).
 
@@ -7,7 +9,7 @@ Use this procedure for a working installation of 1.0.0 or 1.0.1. For an empty da
 1. Schedule a maintenance window and stop writes on every old application instance. Back up the database, application files, environment and private `config/` directory. Test the restore with a separate database. See [Deployment](deployment.md) for backups and Kubernetes.
 2. Keep the same database, login settings, secrets, volume and `data/papers.csv`. Never replace `config/local.php` or regenerate installation secrets during an upgrade.
 3. The application account needs `SELECT`, `INSERT`, `UPDATE`, `DELETE` and, during migration, `CREATE` and `REFERENCES` on its own database. The upgrade creates tables without dropping or altering any existing table. A site that revoked creation privileges after setup should grant them for this step only.
-4. Before using imports, allow the expected JSON request size through PHP and any proxy or ingress. StrataField accepts up to 16,000,000 bytes of JSON. The included PHP image allows 18 MiB POSTs. Excel workbooks are parsed in the browser. The server receives the selected rows for preview and save.
+4. Before using imports, allow the expected JSON request size through PHP and any proxy or ingress. The application accepts up to 16,000,000 bytes of JSON. The included PHP image allows 18 MiB POSTs. Excel workbooks are parsed in the browser. The server receives the selected rows for preview and save.
 
 ## Install the new code
 

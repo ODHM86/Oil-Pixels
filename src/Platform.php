@@ -4,10 +4,10 @@ require_once __DIR__.'/version.php';
 require_once __DIR__.'/Updates.php';
 
 // Application patches can share the same migration history.
-const STRATA_SCHEMA_VERSION='1.3.0';
+const OILPIXELS_SCHEMA_VERSION='1.3.0';
 
 function platformReady(): bool {
-    return currentSchema() && one("SELECT version FROM sf_migrations WHERE version=?",[STRATA_SCHEMA_VERSION])!==null;
+    return currentSchema() && one("SELECT version FROM sf_migrations WHERE version=?",[OILPIXELS_SCHEMA_VERSION])!==null;
 }
 function createPlatformTables(): void {
     global $db;
@@ -22,7 +22,7 @@ function registerPlatform(int $installer): void {
         query('INSERT INTO sf_installation(singleton,installer_id) VALUES(1,?)',[$installer]);
     if (!one("SELECT version FROM sf_migrations WHERE version='1.2.0'"))
         query("INSERT INTO sf_migrations(version) VALUES('1.2.0')");
-    query("INSERT INTO sf_migrations(version) VALUES(?)",[STRATA_SCHEMA_VERSION]);
+    query("INSERT INTO sf_migrations(version) VALUES(?)",[OILPIXELS_SCHEMA_VERSION]);
 }
 /**
  * Run table creation separately because MySQL DDL can commit implicitly.
@@ -43,7 +43,7 @@ function upgradePlatform(): void {
     $db->beginTransaction();
     if ($legacy) populateAssets();
     registerPlatform($user['id']);
-    audit('Upgrade','StrataField database '.STRATA_SCHEMA_VERSION.' · module registry, installer administration, projects and telemetry');
+    audit('Upgrade','Oil Pixels database '.OILPIXELS_SCHEMA_VERSION.' · module registry, installer administration, projects and telemetry');
     $db->commit();
 }
 function projectKind(array $d): string {

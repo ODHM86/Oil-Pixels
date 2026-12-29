@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const file = (name) => readFileSync(join(__dirname, '../public', name), 'utf8');
 const samples = ['production-check', 'well-drawdown', 'pore-volume']
-  .map((id) => JSON.parse(file('samples/' + id + '.sfmodule.json')));
+  .map((id) => JSON.parse(file('samples/' + id + '.opmodule.json')));
 const { inputs, outputs } = samples[0];
 const results = outputs.map((f, i) => ({ ...f, value: [360, 500, 20][i] }));
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -79,7 +79,7 @@ async function open(installer) {
   await guest.submit('.sm-run');
   const sent = guest.requests.at(-1);
   assert.equal(sent.sample, true);
-  assert.equal(sent.version, '1.0.0');
+  assert.equal(sent.version, samples[0].version);
   assert.deepEqual({ ...sent.values }, Object.fromEntries(inputs.map((i) => [i.key,i.default])));
   assert.match(guest.find('.sm-results').innerHTML, /Sm³\/d/);
   guest.units('field');

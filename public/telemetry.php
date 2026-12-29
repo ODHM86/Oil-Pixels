@@ -11,7 +11,7 @@ protect(function() {
     if (!httpsOn() && !in_array($_SERVER['REMOTE_ADDR']??'',['127.0.0.1','::1'],true))
         fail('HTTPS required.',403);
     // This route accepts a gateway credential only. Browser sessions never grant ingress.
-    if (isset($_SERVER['HTTP_ORIGIN']) || !hash_equals((string)getenv('TELEMETRY_TOKEN'),$_SERVER['HTTP_X_STRATAFIELD_TELEMETRY']??''))
+    if (isset($_SERVER['HTTP_ORIGIN']) || !hash_equals((string)getenv('TELEMETRY_TOKEN'),$_SERVER['HTTP_X_OILPIXELS_TELEMETRY']??$_SERVER['HTTP_X_STRATAFIELD_TELEMETRY']??''))
         fail('Invalid gateway credentials.',401);
     if (strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE']??'')[0]))!=='application/json')
         fail('Expected application/json.',415);

@@ -1,4 +1,4 @@
-# StrataField literature guide
+# Oil Pixels literature guide
 
 The library links to technical literature through DOI records. The installer reads `data/papers.csv` locally. Search by author, title fragment, DOI or publication. A DOI link asks the resolver for the publisher’s record. You may need an institutional login, membership entitlement or purchase to read a paper.
 

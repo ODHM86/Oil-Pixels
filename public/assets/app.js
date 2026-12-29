@@ -76,7 +76,9 @@ const paths = {
 function icon(k) {
   return `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k] || ''}"/></svg>`;
 }
-const brand = `<div class="brand"><img src="assets/mark.svg" alt="">StrataField</div>`;
+// Light artwork sits on the white installer and login cards, dark on the sidebar.
+const wordmark = surface => `<div class="brand"><img src="assets/oil-pixels-${surface}.svg?v=1.4.0" width="206" height="34" alt="Oil Pixels"></div>`;
+const brand = wordmark('light');
 // Keep the working tab open so reading a manual never discards an import or an unsaved case.
 const documentationLink = `<a class="button docs-link" href="documentation.php" target="_blank" rel="noopener" aria-label="Documentation (opens in a new tab)">${icon('documentation')}Documentation${icon('external')}</a>`;
 const button = (action, label, ic = '', cls = '', id = '') =>
@@ -150,7 +152,7 @@ function guard(fn) {
 async function api(action, data = {}) {
   const res = await fetch('api.php', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-StrataField': '1', 'X-CSRF': user?.csrf || '' },
+    headers: { 'Content-Type': 'application/json', 'X-OilPixels': '1', 'X-CSRF': user?.csrf || '' },
     body: JSON.stringify({ ...data, action }),
   });
   if (res.status === 401 && action !== 'login') {
@@ -265,8 +267,8 @@ function shell() {
       page
     ] || page;
   const group = navGroups().find((g) => g[1].includes(parent))?.[0] || 'Administration';
-  document.title = title(page) + ' · StrataField';
-  root.innerHTML = `<aside>${brand}<nav>${navGroups()
+  document.title = title(page) + ' · Oil Pixels';
+  root.innerHTML = `<aside>${wordmark('dark')}<nav>${navGroups()
     .map(
       ([name, keys]) =>
         `<div class="navtitle">${name}</div>${keys.map((k) => button('nav', k === 'overview' ? 'Overview' : k === 'wells' ? 'Wells' : title(k), k, parent === k ? 'active' : '', k)).join('')}`,
@@ -923,7 +925,7 @@ document.addEventListener(
         return quickFind();
       case 'guide':
         return modal(
-          appVersion ? 'StrataField ' + appVersion : 'StrataField',
+          appVersion ? 'Oil Pixels ' + appVersion : 'Oil Pixels',
           `<h3>Production records</h3><p>Each well has one report per calendar day. Select field or metric units. Enter daily volumes and hours on stream. Undo reverses your latest hierarchy change, report or production batch. The overview compares the last day with the day before. Missing reports stay blank.</p>
       <h3>Engineering cases</h3><p>Choose field or metric units in each module. Pressures are absolute. Expand the equations for the method, variables and assumptions. Well inputs use the latest report through the selected date. Target rates are scaled to 24 hours on stream. Verify assumptions and remove any recycled lift gas from the measured GOR.</p>
       <p>Save cases to compare alternatives. The engineering guide included with the package details the models and limitations.</p>

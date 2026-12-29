@@ -40,7 +40,7 @@ def run(args):
             client = HTTPConnection('127.0.0.1', port, timeout=15)
             try:
                 client.request('POST' if body else 'GET', path, json.dumps(body) if body else None,
-                               {'Content-Type': 'application/json', 'X-StrataField': '1'})
+                               {'Content-Type': 'application/json', 'X-OilPixels': '1'})
                 response = client.getresponse()
                 raw = response.read()
                 if response.status != expected:

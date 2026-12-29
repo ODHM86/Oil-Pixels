@@ -1,9 +1,9 @@
 {
-  "format": "stratafield.formula/1",
+  "format": "oilpixels.formula/1",
   "id": "production-check",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Daily production check",
-  "author": "StrataField",
+  "author": "Oil Pixels",
   "description": "Recover gas, total liquid and water cut from oil, water and producing GOR. Exclude recycled lift gas.",
   "sections": [
     "*"

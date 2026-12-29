@@ -2,7 +2,7 @@
 
 A well currently flows under its own pressure. Could it support 1,550 stock-tank barrels of liquid per day? Follow the worked example from fluid properties through inflow, tubing loss and artificial lift. The reservoir, pipeline and monitoring examples address separate questions. All field cases here are synthetic.
 
-### How to use release 1.3.0
+### Using Oil Pixels 1.4.0
 
 Choose **Field** or **Metric** before reviewing a case. Use **Modules** to run a custom calculation and **Engineering assistant** to prepare inputs. Try the synthetic examples in guest mode. To save changes, sign in to a training installation.
 
@@ -335,7 +335,7 @@ Use free gas entering each pipe. The network assumes common phase velocity and f
 
 ## Digital twin for production and drilling
 
-**Daily reports** show historical production. **PLC gateway** shows forwarded observations. **Simulator** runs synthetic scenarios. Remote operations affect only the simulation. The application cannot send commands to equipment.
+**PLC gateway** displays observations forwarded with the **X-OilPixels-Telemetry** header. **Daily reports** show field history. **Simulator** controls affect synthetic scenarios only. Oil Pixels cannot send commands to equipment.
 
 Select **Overview**, **On deck**, **Drill floor** or **Separation**. Drag to look around. Move with W/A/S/D and descend or ascend with Q/E. The scene illustrates equipment. **Cutaway** also works without WebGL.
 
@@ -502,7 +502,7 @@ Choose **Test and review**. Compare the results with an independent case before 
 
 ### Review a publisher update
 
-Obtain a compatible .sfmodule.json package from the publisher. Export a backup of the current version. Choose **Install or update**, verify the SHA-256 checksum supplied by the publisher and check the formulas. Updates require the same ID and a higher version. The publisher handles purchases and licensing.
+Obtain an **.opmodule.json** file in the **oilpixels.formula/1** format. Export a backup of your current version. Choose **Install or update**, verify the publisher’s SHA-256 checksum and review the formulas. Updates require the same ID and a higher version. The publisher handles purchases and licensing.
 
 <!-- page -->
 
@@ -516,7 +516,7 @@ Obtain a compatible .sfmodule.json package from the publisher. Export a backup o
 | Portable SQLite | Work on one host | One private database file on that host |
 | MySQL | Share an installation | Server database shared by authorized accounts |
 
-Guest access is read-only. Use a separate training installation to practice data entry. In portable mode, keep **config/stratafield.sqlite** outside the public web directory. To relocate the workspace, stop writes, back up the database and private configuration together and verify the restored reports before resuming work.
+Guests have read-only access. Practice edits on a training installation. New portable workspaces store data in **config/oilpixels.sqlite**, outside the public web directory. Existing databases keep their original filename. Before moving a workspace, stop writes and copy the database and private configuration together. Verify the restored reports before resuming work.
 
 ### Correct an allocation
 
@@ -528,7 +528,7 @@ In **Asset hierarchy**, check the path from country through region, basin and fi
 
 ### Prepare daily reports for OSDU
 
-The command-line exporter prepares daily production records for a custom OSDU Storage schema. Obtain the target tenant’s mappings before export. The receiving team handles schema registration, permissions and ingestion. StrataField provides an outbound file only.
+The command-line exporter prepares daily production records for a custom OSDU Storage schema. Obtain the target tenant’s mappings before export. The receiving team handles schema registration, permissions and ingestion. Oil Pixels provides an outbound file only.
 
 For a handoff, reconcile the well identifiers, reporting dates, original units and totals. For example, 400 STB and 100 STB on consecutive days must give 500 STB after import into the receiving system. Check the gas scale independently. A 360 Mscf report represents 360,000 scf.
 
@@ -536,7 +536,7 @@ For a handoff, reconcile the well identifiers, reporting dates, original units a
 
 ## Bibliography and verification
 
-These sources describe the underlying methods. The equations and worked examples in this guide follow the StrataField implementation. Publisher access conditions apply to individual papers.
+These sources describe the underlying methods. The equations and worked examples in this guide follow the Oil Pixels implementation. Publisher access conditions apply to individual papers.
 
 ### Fluid properties
 

@@ -1,12 +1,14 @@
+# Fresh .env files explicitly set both database names to oilpixels. The old
+# defaults keep pre-1.4 credentials connected to the existing MySQL volume.
 services:
   db:
     image: mysql:8.4
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: stratafield
-      MYSQL_USER: stratafield
-      MYSQL_PASSWORD: ${STRATA_DB_PASSWORD:?Run sh deploy/init-env.sh}
-      MYSQL_ROOT_PASSWORD: ${STRATA_ROOT_PASSWORD:?Run sh deploy/init-env.sh}
+      MYSQL_DATABASE: "${OILPIXELS_DB_NAME:-stratafield}"
+      MYSQL_USER: "${OILPIXELS_DB_USER:-stratafield}"
+      MYSQL_PASSWORD: ${OILPIXELS_DB_PASSWORD:-${STRATA_DB_PASSWORD:?Run sh deploy/init-env.sh}}
+      MYSQL_ROOT_PASSWORD: ${OILPIXELS_ROOT_PASSWORD:-${STRATA_ROOT_PASSWORD:?Run sh deploy/init-env.sh}}
       MYSQL_ROOT_HOST: localhost
     volumes:
       - mysql-data:/var/lib/mysql
@@ -33,15 +35,17 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: "3306"
-      DB_NAME: stratafield
-      DB_USER: stratafield
-      DB_PASSWORD: ${STRATA_DB_PASSWORD:?Run sh deploy/init-env.sh}
-      INSTALL_TOKEN: ${STRATA_INSTALL_TOKEN:?Run sh deploy/init-env.sh}
+      DB_NAME: "${OILPIXELS_DB_NAME:-stratafield}"
+      DB_USER: "${OILPIXELS_DB_USER:-stratafield}"
+      DB_PASSWORD: ${OILPIXELS_DB_PASSWORD:-${STRATA_DB_PASSWORD:?Run sh deploy/init-env.sh}}
+      INSTALL_TOKEN: ${OILPIXELS_INSTALL_TOKEN:-${STRATA_INSTALL_TOKEN:?Run sh deploy/init-env.sh}}
+      SF_GUEST: "${SF_GUEST:-1}"
+      OILPIXELS_MODULE_CATALOG: "${OILPIXELS_MODULE_CATALOG:-${STRATA_MODULE_CATALOG:-}}"
       TELEMETRY_TOKEN: "${TELEMETRY_TOKEN:-}"
       TELEMETRY_FIELD_ID: "${TELEMETRY_FIELD_ID:-}"
-      APP_HTTPS: "${STRATA_HTTPS:-0}"
+      APP_HTTPS: "${OILPIXELS_HTTPS:-${STRATA_HTTPS:-0}}"
     ports:
-      - "127.0.0.1:${STRATA_PORT:-8080}:8080"
+      - "127.0.0.1:${OILPIXELS_PORT:-${STRATA_PORT:-8080}}:8080"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

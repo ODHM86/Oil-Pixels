@@ -9,10 +9,10 @@ if ($argc!==4 || !class_exists('ZipArchive') || !function_exists('sodium_crypto_
     exit("Usage with PHP zip and sodium: php tools/package.php <from-version[,from-version]> <private-key-file> <new.zip>\n");
 [, $from, $keyfile, $out]=$argv;
 $sources=explode(',',$from);
-if (count(array_unique($sources))!==count($sources) || array_diff($sources,['1.1.0','1.2.0','1.2.1']))
-    throw new InvalidArgumentException('Use 1.1.0, 1.2.0 or 1.2.1, optionally separated by a comma.');
+if (count(array_unique($sources))!==count($sources) || array_diff($sources,['1.1.0','1.2.0','1.2.1','1.3.0']))
+    throw new InvalidArgumentException('Use 1.1.0, 1.2.0, 1.2.1 or 1.3.0, optionally separated by a comma.');
 foreach ($sources as $source) {
-    if (!version_compare($source,STRATA_VERSION,'<')) throw new InvalidArgumentException('Choose an earlier release.');
+    if (!version_compare($source,OILPIXELS_VERSION,'<')) throw new InvalidArgumentException('Choose an earlier release.');
 }
 $manuals=releaseManuals();
 if (!is_file($keyfile) || (fileperms($keyfile)&0077)!==0)
@@ -36,12 +36,14 @@ if ($zip->open($out,ZipArchive::CREATE|ZipArchive::EXCL)!==true) throw new Runti
 $files=[];
 foreach ($paths as $path) {
     if (str_starts_with($path,'public/documentation/') && (!$embedManuals || !in_array($path,$manuals,true))) continue;
-    if (!releasePath($path,STRATA_VERSION) || !is_file(releaseTarget($path))) throw new RuntimeException("Review release path $path.");
+    if (!releasePath($path,OILPIXELS_VERSION) || !is_file(releaseTarget($path))) throw new RuntimeException("Review release path $path.");
     $content=file_get_contents($path);
     if ($content===false || !$zip->addFromString($path,$content)) throw new RuntimeException('File unavailable.');
     $files[$path]=hash('sha256',$content);
 }
-$manifest=json_encode(['product'=>'StrataField','from'=>$sources,'version'=>STRATA_VERSION,'files'=>$files],JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+// Older installed verifiers reject any change to the internal product key.
+$product=array_intersect($sources,['1.1.0','1.2.0','1.2.1','1.3.0'])?'StrataField':'Oil Pixels';
+$manifest=json_encode(['product'=>$product,'displayName'=>'Oil Pixels','from'=>$sources,'version'=>OILPIXELS_VERSION,'files'=>$files],JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
 $zip->addFromString('manifest.json',$manifest);
 $zip->addFromString('manifest.sig',sodium_crypto_sign_detached($manifest,$key));
 sodium_memzero($key);

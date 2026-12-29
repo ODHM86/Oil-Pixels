@@ -2,20 +2,20 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: stratafield
+  name: oilpixels
 spec:
   ingressClassName: replace-with-your-class
   tls:
-    - hosts: [stratafield.example.com]
-      secretName: stratafield-tls
+    - hosts: [oilpixels.example.com]
+      secretName: oilpixels-tls
   rules:
-    - host: stratafield.example.com
+    - host: oilpixels.example.com
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: stratafield
+                name: oilpixels
                 port:
                   number: 80

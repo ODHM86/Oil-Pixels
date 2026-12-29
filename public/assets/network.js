@@ -147,7 +147,7 @@ const SurfaceNetwork = (() => {
         data.fluid &&
         Array.isArray(data.nodes) &&
         Array.isArray(data.pipes),
-      'Choose a StrataField network project.',
+      'Choose an Oil Pixels network project.',
     );
     const { nodes, pipes } = data;
     ensure(nodes.length <= 48 && pipes.length <= 48, 'Use at most 48 nodes and 48 pipes per model.');

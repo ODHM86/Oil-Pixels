@@ -27,7 +27,7 @@ function reply(array $data, int $status=200): never {
 }
 function fail(string $error, int $status=422): never { reply(['error'=>$error], $status); }
 function requestData(): array {
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_X_STRATAFIELD'] ?? '') !== '1'
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_X_OILPIXELS'] ?? $_SERVER['HTTP_X_STRATAFIELD'] ?? '') !== '1'
         || !str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')) fail('JSON request required.',405);
     $body=file_get_contents('php://input',false,null,0,16000001);
     if (strlen($body)>16000000) fail('Split the file into smaller batches.',413);
@@ -36,6 +36,8 @@ function requestData(): array {
     return $data;
 }
 function config(): ?array {
+    // Older environment-only deployments may rely on the implicit database name.
+    // New deployments explicitly supply DB_NAME=oilpixels.
     if (getenv('DB_HOST')) return [
         'host'=>getenv('DB_HOST'),'port'=>getenv('DB_PORT')?:3306,'database'=>getenv('DB_NAME')?:'stratafield',
         'user'=>getenv('DB_USER'),'password'=>getenv('DB_PASSWORD')
@@ -45,7 +47,7 @@ function config(): ?array {
 }
 function database(array $c): PDO {
     if (($c['driver']??'')==='sqlite') {
-        if (!is_file(PORTABLE_FILE)) throw new RuntimeException('Restore the portable database file.');
+        if (!is_file(portableFile())) throw new RuntimeException('Restore the portable database file.');
         return portableConnection();
     }
     if (!preg_match('/^[a-zA-Z0-9.:\-_]{1,250}$/D',$c['host']??'')
@@ -105,8 +107,17 @@ function audit(string $action,string $summary,?array $changes=null): void {
     global $user;
     query('INSERT INTO sf_audit(user_id,action,summary,changes) VALUES(?,?,?,?)',[$user['id'],$action,mb_substr($summary,0,240),$changes===null?null:json_encode($changes,JSON_THROW_ON_ERROR)]);
 }
+// Keep existing sessions valid during a rolling rename. Retire old cookies on login or logout.
+function sessionCookie(): string {
+    $sid=$_COOKIE['oilpixels_sid']??$_COOKIE['strata_sid']??'';
+    return is_string($sid)?$sid:'';
+}
 function cookieSession(string $key): void {
-    setcookie('strata_sid',$key,[
+    if (isset($_COOKIE['strata_sid'])) {
+        setcookie('strata_sid','',['expires'=>1,'path'=>rtrim(dirname($_SERVER['SCRIPT_NAME']),'/').'/',
+            'httponly'=>true,'secure'=>httpsOn(),'samesite'=>'Strict']);
+    }
+    setcookie('oilpixels_sid',$key,[
         'expires'=>$key===''?1:0,'path'=>rtrim(dirname($_SERVER['SCRIPT_NAME']),'/').'/',
         'httponly'=>true,'secure'=>httpsOn(),'samesite'=>'Strict'
     ]);
@@ -118,7 +129,7 @@ function protect(callable $callback): void {
         if (isset($db) && $db->inTransaction()) $db->rollBack();
         if ($e instanceof InvalidArgumentException || $e instanceof DomainException) fail($e->getMessage());
         if ($e instanceof PDOException && in_array($e->errorInfo[1]??0,[1062,19],true)) fail('This record already exists. Edit the existing entry or use another name or date.',409);
-        error_log('StrataField '.get_class($e).' '.$e->getCode().' at '.basename($e->getFile()).':'.$e->getLine());
+        error_log('Oil Pixels '.get_class($e).' '.$e->getCode().' at '.basename($e->getFile()).':'.$e->getLine());
         fail('Request failed. Check the database, configuration and server logs.',500);
     }
 }

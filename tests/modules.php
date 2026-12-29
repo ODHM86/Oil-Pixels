@@ -37,7 +37,7 @@ foreach (['','2foo','2(2)','log10(0)','ln(-1)','0^-1','1/0','1e300*1e300','sqrt(
 
 $cases=['production-check'=>[360,500,20],'well-drawdown'=>[700,1.2],'pore-volume'=>[44688195.936]];
 foreach ($cases as $id=>$answers) {
-    $raw=file_get_contents(__DIR__.'/../public/samples/'.$id.'.sfmodule.json');
+    $raw=file_get_contents(__DIR__.'/../public/samples/'.$id.'.opmodule.json');
     $m=FieldModule::read($raw);
     checkModule($m['id']===$id,'Catalog/file mismatch.');
     $results=FieldModule::calculate($m);
@@ -46,7 +46,7 @@ foreach ($cases as $id=>$answers) {
         checkModule(abs($results[$i]['value']-$value)<1e-6,'Wrong default result for '.$id);
     checkModule(!isset(FieldModule::summary($m)['outputs']),'Source included in public summary.');
 }
-$raw=file_get_contents(__DIR__.'/../public/samples/production-check.sfmodule.json');
+$raw=file_get_contents(__DIR__.'/../public/samples/production-check.opmodule.json');
 $m=FieldModule::read($raw);
 $inputs=['qo'=>200,'qw'=>200,'gor'=>1200];
 checkModule(array_column(FieldModule::calculate($m,$inputs),'value')===[240.0,400.0,50.0],'Manual calculation failed.');
@@ -64,7 +64,7 @@ foreach ([
 ] as $change) {
     rejectsModule(fn()=>FieldModule::calculate(FieldModule::read(json_encode($change+$m,JSON_THROW_ON_ERROR))));
 }
-putenv('STRATA_MODULE_CATALOG='.json_encode([
+putenv('OILPIXELS_MODULE_CATALOG='.json_encode([
     ['name'=>'Valid','url'=>'https://example.org/catalog','sha256'=>str_repeat('a',64)],
     ['name'=>'Unpinned','url'=>'https://example.org/other'],
     ['name'=>'Insecure','url'=>'http://example.org','sha256'=>str_repeat('b',64)]
@@ -81,10 +81,12 @@ if (in_array('sqlite',PDO::getAvailableDrivers(),true)) {
     $user=['id'=>8,'role'=>'viewer','guest'=>true];
     $catalog=moduleRequest(['op'=>'list']);
     checkModule(count($catalog['samples'])===3 && !$catalog['offers'],'Guest catalog filtering failed.');
-    $run=['op'=>'run','id'=>$m['id'],'version'=>'1.0.0','values'=>$inputs];
+    $run=['op'=>'run','id'=>$m['id'],'version'=>$m['version'],'values'=>$inputs];
     checkModule(moduleRequest($run+['sample'=>true])['results'][0]['value']===240.0,'Guest sample failed.');
     $user=['id'=>7,'role'=>'admin'];
     foreach (['1.0.0','1.0.1'] as $version) {
+        // Legacy source must still calculate, and an Oil Pixels revision can replace it.
+        $m['format']=$version==='1.0.0'?'stratafield.formula/1':'oilpixels.formula/1';
         $run['version']=$m['version']=$version;
         $data=['source'=>json_encode($m,JSON_THROW_ON_ERROR)];
         $data['expected']=hash('sha256',$data['source']);

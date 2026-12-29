@@ -16,8 +16,8 @@ $manuals=[
      'Check equations, units and model assumptions. Work through field examples and trace the methods to their sources.','docx'],
 ];
 $formats=['pdf'=>'Open PDF','pptx'=>'PowerPoint','docx'=>'Word'];
-$directory='documentation/'.rawurlencode(STRATA_VERSION).'/';
-$version=htmlspecialchars(STRATA_VERSION,ENT_QUOTES,'UTF-8');
+$directory='documentation/'.rawurlencode(OILPIXELS_VERSION).'/';
+$version=htmlspecialchars(OILPIXELS_VERSION,ENT_QUOTES,'UTF-8');
 $available=[];
 $missing=false;
 foreach ($manuals as [$name, , , $editable]) {
@@ -38,15 +38,15 @@ foreach ($manuals as [$name, , , $editable]) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Documentation · StrataField <?=$version?></title>
-  <link rel="icon" href="assets/mark.svg">
+  <title>Documentation · Oil Pixels <?=$version?></title>
+  <link rel="icon" href="assets/mark.svg?v=1.4.0">
   <link rel="stylesheet" href="assets/main.css?v=<?=$version?>">
 </head>
 <body class="docs">
   <div class="docs-hero">
     <div class="docs-width">
       <div class="line between wrap">
-        <div class="brand"><img src="assets/mark.svg" alt="">StrataField</div>
+        <div class="brand"><img src="assets/oil-pixels-dark.svg?v=1.4.0" width="206" height="34" alt="Oil Pixels"></div>
         <a href="./">Open workspace <span aria-hidden="true">→</span></a>
       </div>
       <div class="docs-release">Version <?=$version?></div>
@@ -58,7 +58,7 @@ foreach ($manuals as [$name, , , $editable]) {
     <?php if ($missing): ?>
     <div class="warning" role="status">
       <strong>Some documentation files are missing.</strong>
-      Ask the site administrator to extract <code>StrataField-<?=$version?>-documentation.zip</code>
+      Ask the site administrator to extract <code>Oil-Pixels-<?=$version?>-documentation.zip</code>
       into the application root containing <code>public/</code> and <code>src/</code>, then reload this page.
     </div>
     <?php endif; ?>

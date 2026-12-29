@@ -1,16 +1,25 @@
-# Working with StrataField in Git
+# Working with Oil Pixels in Git
 
 The main development branch is `main`. The tags `v1.0.0` and `v1.0.1` preserve the two original source packages. See the [release history](../CHANGELOG.md). The MySQL compatibility fix is in `v1.0.1`.
 
 ## Review or install a release
 
-Run these commands from your local StrataField repository.
+Use [ODHM86/Oil-Pixels](https://github.com/ODHM86/Oil-Pixels) for the field engineering platform. The hyphen distinguishes it from the separate mobile prototype. For a new checkout, use
+
+```sh
+git clone https://github.com/ODHM86/Oil-Pixels.git
+cd Oil-Pixels
+```
+
+If your existing checkout still uses the former repository URL, first verify its identity with `git remote -v`. From the field engineering checkout, update its remote with `git remote set-url origin https://github.com/ODHM86/Oil-Pixels.git`. Leave the mobile prototype’s remote unchanged.
+
+Run these commands from the field engineering checkout to review the release and create its installation ZIP.
 
 ```sh
 git fetch origin --tags
 git log --oneline --decorate --graph --all
-git diff --stat v1.2.1 v1.3.0
-git archive --format=zip --prefix=StrataField/ --output=../StrataField-1.3.0.zip v1.3.0
+git diff --stat v1.3.0 v1.4.0
+git archive --format=zip --prefix=Oil-Pixels/ --output=../Oil-Pixels-1.4.0.zip v1.4.0
 ```
 
 Git stores the application source and the public DOI catalog. Keep deployment secrets, production exports and backups outside Git. Back up MySQL separately using the [deployment guide](deployment.md). For SQLite, stop all writers and back up the entire private `config/` directory. Checking out an older tag leaves the database schema unchanged.
@@ -47,8 +56,8 @@ Update the changelog and version references in the reviewed changes. After testi
 ```sh
 git switch main
 git pull --ff-only
-git tag -a v1.3.1 -m "StrataField 1.3.1"
-git push origin v1.3.1
+git tag -a v1.4.1 -m "Oil Pixels 1.4.1"
+git push origin v1.4.1
 ```
 
 Use a new tag for each release. The tags track the code. Deployment is a separate step.

@@ -1,4 +1,4 @@
-# StrataField release documentation
+# Oil Pixels release documentation
 
 For each code change, document the affected interfaces, units, assumptions, access checks and side effects where relevant. Update the corresponding tests and guides as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -8,18 +8,18 @@ protect(function() {
     global $db,$user,$current;
     if (!empty($_SERVER['PATH_INFO'])) fail('Unavailable.',404);
     $db=database(config()??[]);
-    $session=hash('sha256',$_COOKIE['strata_sid']??'');
+    $session=hash('sha256',sessionCookie());
     $user=one('SELECT u.id,u.role,u.password_hash,s.csrf FROM sf_sessions s JOIN sf_users u ON s.user_id=u.id WHERE s.id=? AND s.expires_at>NOW() AND u.enabled=1',[$session]);
     if (!$user) {
         if ($_SERVER['REQUEST_METHOD']==='GET') {header('Location: ./');exit;}
         fail('Sign in again to continue.',401);
     }
     requireInstaller();
-    $current=defined('STRATA_VERSION')?STRATA_VERSION:'1.1.0';
-    if (!defined('STRATA_VERSION')) {
+    $current=defined('OILPIXELS_VERSION')?OILPIXELS_VERSION:'1.1.0';
+    if (!defined('OILPIXELS_VERSION')) {
         try { $supported=one("SELECT version FROM sf_migrations WHERE version='1.1.0'"); }
         catch (PDOException $e) { $supported=null; }
-        if (!$supported) fail('The one-time upgrade bridge requires a working StrataField 1.1.0 installation.',409);
+        if (!$supported) fail('The one-time upgrade bridge requires a working version 1.1.0 installation.',409);
     }
     if ($_SERVER['REQUEST_METHOD']==='GET') return;
     if ($_SERVER['REQUEST_METHOD']!=='POST' || !hash_equals($user['csrf'],$_SERVER['HTTP_X_CSRF']??'')) fail('Refresh the administration page.',403);
@@ -47,14 +47,14 @@ protect(function() {
 ?>
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Package upgrade · StrataField</title>
-<link rel="stylesheet" href="assets/main.css"><script defer src="assets/upgrade.js?v=1.3.0"></script></head>
+<link rel="icon" href="assets/mark.svg?v=1.4.0"><title>Package upgrade · Oil Pixels</title>
+<link rel="stylesheet" href="assets/main.css?v=1.4.0"><script defer src="assets/upgrade.js?v=1.4.0"></script></head>
 <body class="auth"><main class="authbox wizard">
-<div class="brand"><img src="assets/mark.svg" alt="">StrataField</div>
+<div class="brand"><img src="assets/oil-pixels-light.svg?v=1.4.0" width="206" height="34" alt="Oil Pixels"></div>
 <small>Administration &nbsp; / &nbsp; Installed version <?=htmlspecialchars($current)?></small>
 <h1>Package upgrade</h1>
 <form id="upgradeForm" data-csrf="<?=htmlspecialchars($user['csrf'])?>">
-<p>Choose the signed upgrade ZIP. StrataField checks the release signature, version and contents before making changes.</p>
+<p>Choose the signed upgrade ZIP. Oil Pixels checks the release signature, version and contents before making changes.</p>
 <label>Upgrade package<input type="file" name="package" accept=".zip" required></label>
 <p id="summary" hidden></p>
 <section id="confirm" hidden>

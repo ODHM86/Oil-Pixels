@@ -9,7 +9,7 @@ require_once __DIR__.'/../src/version.php';
  */
 function releaseManuals(): array {
     $root=dirname(__DIR__);
-    $dir='public/documentation/'.STRATA_VERSION;
+    $dir='public/documentation/'.OILPIXELS_VERSION;
     $paths=[];
     foreach (['Product-Overview'=>'pptx','Workflow-Tutorials'=>'pptx','Engineering-Reference'=>'docx'] as $name=>$ext) {
         foreach (['pdf',$ext] as $type) {
@@ -24,7 +24,7 @@ function releaseManuals(): array {
                 if ($doc->open($path,ZipArchive::RDONLY)!==true) throw new RuntimeException("Invalid Office file: $relative");
                 $xml=$doc->getFromName($type==='pptx'?'ppt/slides/slide1.xml':'word/header1.xml');
                 $doc->close();
-                if (!$xml || !str_contains(strip_tags($xml),STRATA_VERSION))
+                if (!$xml || !str_contains(strip_tags($xml),OILPIXELS_VERSION))
                     throw new RuntimeException("Check the release label in $relative");
             }
             $paths[]=$relative;
@@ -45,5 +45,5 @@ if (realpath($_SERVER['SCRIPT_FILENAME']??'')===__FILE__) {
         }
         if (!$zip->close()) throw new RuntimeException('Cannot save documentation ZIP.');
     }
-    echo 'Verified '.count($paths).' manuals for StrataField '.STRATA_VERSION.PHP_EOL;
+    echo 'Verified '.count($paths).' manuals for Oil Pixels '.OILPIXELS_VERSION.PHP_EOL;
 }

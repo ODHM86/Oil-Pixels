@@ -1,3 +1,4 @@
+# New installations only. For existing clusters keep resource identities and change only the web image. See docs/deployment.md.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -5,16 +6,16 @@ resources:
   - web.yaml
 images:
   # Set these to a registry your nodes can access and a unique release tag.
-  - name: stratafield
-    newName: localhost/stratafield
+  - name: oilpixels
+    newName: localhost/oilpixels
     newTag: local
 configMapGenerator:
-  - name: stratafield-database
+  - name: oilpixels-database
     literals:
-      - DB_HOST=stratafield-mysql
+      - DB_HOST=oilpixels-mysql
       - DB_PORT=3306
-      - DB_NAME=stratafield
-      - DB_USER=stratafield
-  - name: stratafield-web
+      - DB_NAME=oilpixels
+      - DB_USER=oilpixels
+  - name: oilpixels-web
     literals:
       - APP_HTTPS=0

@@ -73,8 +73,8 @@ async function test() {
     ],
   });
   const wb = XLSX.read(result, { type: 'array' });
-  assert.equal(wb.Sheets.StrataField.A2.t, 's');
-  assert.equal(wb.Sheets.StrataField.B2.v, 15);
+  assert.equal(wb.Sheets['Oil Pixels'].A2.t, 's');
+  assert.equal(wb.Sheets['Oil Pixels'].B2.v, 15);
   console.log('Passed Excel, CSV, date, percentage, Unicode and workbook export checks.');
 }
 test().catch((e) => {

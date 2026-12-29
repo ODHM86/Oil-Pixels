@@ -1,3 +1,3 @@
 <?php
 declare(strict_types=1);
-const STRATA_VERSION='1.3.0';
+const OILPIXELS_VERSION='1.4.0';

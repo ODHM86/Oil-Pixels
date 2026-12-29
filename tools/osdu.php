@@ -108,6 +108,7 @@ final class OsduDaily {
      * its ID even if the well name or local database row ID changes. */
     private function uuid(string $well,string $day): string {
         $namespace=hex2bin('6ba7b8119dad11d180b400c04fd430c8');
+        // Permanent legacy namespace prevents duplicate well-day records after the name change.
         $hash=sha1($namespace."urn:stratafield:daily:$well:$day");
         $hash[12]='5';
         $hash[16]=dechex((hexdec($hash[16])&3)|8);
@@ -126,7 +127,7 @@ final class OsduDaily {
             'WellID'=>$well,'WellName'=>$r['well_name'],
             'SourceFieldID'=>(string)$r['field_id'],'SourceWellID'=>(string)$r['well_id'],
             'SourceReportID'=>(string)$r['report_id'],'SourceReportVersion'=>(int)$r['report_version'],
-            'SourceApplication'=>'StrataField '.STRATA_VERSION,'MappingVersion'=>1,'ReportDate'=>$day,
+            'SourceApplication'=>'Oil Pixels '.OILPIXELS_VERSION,'MappingVersion'=>1,'ReportDate'=>$day,
             'OilVolume'=>num($r['oil'],'oil',0,1e11)*$bbl,
             'GasVolume'=>num($r['gas'],'gas',0,1e11)*($metric?28.316846592:1),
             'WaterVolume'=>num($r['water'],'water',0,1e11)*$bbl,

@@ -3,7 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/../src/Engineering.php';
 require_once __DIR__.'/../src/version.php';
 /**
- * Build public illustrations of the same field-unit examples used by StrataField.
+ * Build public illustrations of the same field-unit examples used by Oil Pixels.
  * The static site runs entirely offline. It has no access to workspace data.
  * Only evaluated cases are exported. No interpolation is made across flow regimes.
  */
@@ -13,7 +13,7 @@ $models=[
  'decline'=>['qi'=>range(500,1700,200),'di'=>range(15,55,5),'b'=>[0,0.3,0.6,1]],
  'pvt'=>['api'=>range(25,45,5),'temp_f'=>range(140,220,20),'pressure'=>range(800,4000,400)]
 ];
-$res=['version'=>STRATA_VERSION,'models'=>[]];
+$res=['version'=>OILPIXELS_VERSION,'models'=>[]];
 foreach ($models as $mode=>$grid) {
     $fields=Engineering::schema()[$mode]['fields'];
     $cases=[];

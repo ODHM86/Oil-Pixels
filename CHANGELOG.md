@@ -1,6 +1,13 @@
-# StrataField releases
+# Oil Pixels releases
 
 The first two tags reproduce the previously delivered ZIP files. They record the source at each release, including the bundled bibliography. They contain no site configuration or database records.
+
+## v1.4.0
+
+- Renamed the field engineering platform Oil Pixels. Added a pixel-letter wordmark with an oil drop and updated the setup wizard, application, engineering reference, product slides and tutorials.
+- Kept schema 1.3.0, existing installation IDs and portable databases. New SQLite installations use `config/oilpixels.sqlite`. The previous private filename remains supported.
+- Introduced `.opmodule.json` and `X-OilPixels-Telemetry` while retaining compatibility with previous module packages and telemetry headers.
+- Updated the [deployment guide](docs/deployment.md#upgrade-an-existing-deployment) for current and legacy data volumes. The signed runtime accepts 1.1.0 with the administrator bridge, 1.2.0, 1.2.1 and 1.3.0. Extract the separate documentation ZIP when upgrading.
 
 ## v1.3.0
 

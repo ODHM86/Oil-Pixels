@@ -25,7 +25,7 @@ def run(args):
         conn = HTTPConnection('127.0.0.1', args.port, timeout=10)
         try:
             conn.request('POST', '/telemetry.php', json.dumps(row), {
-                'Content-Type': 'application/json', 'X-StrataField-Telemetry': key, **(extra or {})})
+                'Content-Type': 'application/json', 'X-OilPixels-Telemetry': key, **(extra or {})})
             res = conn.getresponse()
             check(res.status == status, f'Gateway expected HTTP {status}, got {res.status}')
             body = json.loads(res.read())

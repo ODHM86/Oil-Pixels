@@ -1,11 +1,11 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: stratafield
+  name: oilpixels
 spec:
   type: ClusterIP
   selector:
-    app.kubernetes.io/name: stratafield
+    app.kubernetes.io/name: oilpixels
   ports:
     - name: http
       port: 80
@@ -14,16 +14,16 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: stratafield
+  name: oilpixels
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: stratafield
+      app.kubernetes.io/name: oilpixels
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: stratafield
+        app.kubernetes.io/name: oilpixels
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -35,7 +35,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: stratafield:local
+          image: oilpixels:local
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -47,30 +47,30 @@ spec:
               containerPort: 8080
           envFrom:
             - configMapRef:
-                name: stratafield-database
+                name: oilpixels-database
             - configMapRef:
-                name: stratafield-web
+                name: oilpixels-web
           env:
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: stratafield-secrets
-                  key: STRATA_DB_PASSWORD
+                  name: oilpixels-secrets
+                  key: OILPIXELS_DB_PASSWORD
             - name: INSTALL_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: stratafield-secrets
-                  key: STRATA_INSTALL_TOKEN
+                  name: oilpixels-secrets
+                  key: OILPIXELS_INSTALL_TOKEN
             - name: TELEMETRY_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: stratafield-telemetry
+                  name: oilpixels-telemetry
                   key: TELEMETRY_TOKEN
                   optional: true
             - name: TELEMETRY_FIELD_ID
               valueFrom:
                 secretKeyRef:
-                  name: stratafield-telemetry
+                  name: oilpixels-telemetry
                   key: TELEMETRY_FIELD_ID
                   optional: true
           startupProbe:

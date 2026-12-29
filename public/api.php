@@ -14,7 +14,7 @@ protect(function() {
     $d=requestData();
     $action=$d['action']??'';
     $db=database(config()??[]);
-    $sid=hash('sha256',$_COOKIE['strata_sid']??'');
+    $sid=hash('sha256',sessionCookie());
     if ($action==='login') {
         $email=strtolower(clean($d['email']??'','email',190));
         $key=hash('sha256',$email.'|'.$_SERVER['REMOTE_ADDR']);
@@ -30,7 +30,7 @@ protect(function() {
         cookieSession($secret);
         reply(['ok'=>true]);
     }
-    $cookie=$_COOKIE['strata_sid']??'';
+    $cookie=sessionCookie();
     if ($action==='guestLogin') {
         if (!installed() || !in_array('sqlite',PDO::getAvailableDrivers(),true) || getenv('SF_GUEST')==='0') fail('Guest access unavailable.',403);
         cookieSession('guest-'.bin2hex(random_bytes(32)));
@@ -45,14 +45,14 @@ protect(function() {
     if (!$user) fail('Sign in to continue.',401);
     if ($action==='init') {
         $user['installer']=$user['role']==='admin' && (int)$user['id']===installerId();
-        reply(['user'=>$user,'schema'=>Engineering::schema(),'upgrade'=>!platformReady(),'version'=>STRATA_VERSION]);
+        reply(['user'=>$user,'schema'=>Engineering::schema(),'upgrade'=>!platformReady(),'version'=>OILPIXELS_VERSION]);
     }
     if (!hash_equals($user['csrf'],$_SERVER['HTTP_X_CSRF']??'')) fail('Refresh this page to renew your session.',403);
     if ($action==='upgrade') {
         upgradePlatform();
         reply(['ok'=>true]);
     }
-    if ($action!=='logout' && !platformReady()) fail('Sign in as the original installer to upgrade the database for StrataField '.STRATA_VERSION.'.',409);
+    if ($action!=='logout' && !platformReady()) fail('Sign in as the original installer to upgrade the database for Oil Pixels '.OILPIXELS_VERSION.'.',409);
     switch ($action) {
         case 'modules': reply(moduleRequest($d));
         case 'telemetry': reply(!empty($user['guest'])?['enabled'=>false,'now'=>time(),'rows'=>[]]:telemetryHistory($d));
@@ -60,7 +60,7 @@ protect(function() {
         case 'project': reply(readProjects($d));
         case 'administration':
             requireInstaller();
-            reply(['version'=>STRATA_VERSION,'migrations'=>allRows('SELECT version,applied_at FROM sf_migrations ORDER BY applied_at DESC,version DESC'),
+            reply(['version'=>OILPIXELS_VERSION,'migrations'=>allRows('SELECT version,applied_at FROM sf_migrations ORDER BY applied_at DESC,version DESC'),
                 'gatewayField'=>telemetryField(),'signedPackages'=>class_exists('ZipArchive') && function_exists('sodium_crypto_sign_verify_detached')]);
         case 'wellLogs': reply(wellLogs($d));
         case 'logSamples': reply(logSamples($d));

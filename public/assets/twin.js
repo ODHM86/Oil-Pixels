@@ -717,7 +717,7 @@ if (typeof window !== 'undefined')
         `<p>Configure your approved historian or OT gateway to forward observations to <code>/telemetry.php</code> over HTTPS. Credentials stay on the gateway and server.</p>
       <h3>Selected asset</h3><p>Field ${fid} · Well ID ${w.id} · ${esc(w.name)} · ${mode}</p>
       <h3>Required channels in field units</h3><p>${channels}</p>
-      <p>Use UTC sample times, one aligned snapshot per stream, at most once per second. See <code>docs/twin.md</code> for the schema and quality flags. StrataField polls every five seconds and marks the last reading stale after thirty seconds.</p>
+      <p>Use UTC sample times, one aligned snapshot per stream, at most once per second. See <code>docs/twin.md</code> for the schema and quality flags. Oil Pixels polls every five seconds and marks the last reading stale after thirty seconds.</p>
       <p>Simulated controls have no command path to equipment. Use your site's dedicated safeguards and alarm system.</p>`,
       );
     }

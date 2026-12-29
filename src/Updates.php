@@ -33,7 +33,7 @@ function validateRelease(string $zipPath,string $current): array {
     if (!class_exists('ZipArchive') || !function_exists('sodium_crypto_sign_verify_detached'))
         throw new InvalidArgumentException('Enable the PHP zip and sodium extensions to verify signed packages.');
     $z=new ZipArchive();
-    if ($z->open($zipPath,ZipArchive::RDONLY)!==true) throw new InvalidArgumentException('Choose a StrataField upgrade ZIP.');
+    if ($z->open($zipPath,ZipArchive::RDONLY)!==true) throw new InvalidArgumentException('Choose an Oil Pixels upgrade ZIP.');
     try {
         if ($z->numFiles<3 || $z->numFiles>502) throw new InvalidArgumentException('Invalid package size.');
         $raw=$z->getFromName('manifest.json',131073);
@@ -42,7 +42,9 @@ function validateRelease(string $zipPath,string $current): array {
             !sodium_crypto_sign_verify_detached($sig,$raw,base64_decode(RELEASE_PUBLIC_KEY,true)))
             throw new InvalidArgumentException('Release signature missing or invalid. Use the signed upgrade ZIP.');
         $m=json_decode($raw,true,12);
-        if (($m['product']??null)!=='StrataField' || !preg_match('/^\d+\.\d+\.\d+$/D',$m['version']??'')
+        // Previous clients require their exact legacy identifier on a signed upgrade.
+        $legacy=in_array($current,['1.1.0','1.2.0','1.2.1','1.3.0'],true) && ($m['product']??null)==='StrataField';
+        if ((!$legacy && ($m['product']??null)!=='Oil Pixels') || !preg_match('/^\d+\.\d+\.\d+$/D',$m['version']??'')
             || !is_array($m['files']??null) || !isset($m['files']['src/version.php']) || !isset($m['files']['public/index.php'])
             || !in_array($current,$m['from']??[],true) || !version_compare($m['version'],$current,'>'))
             throw new InvalidArgumentException("Package does not upgrade version $current. Check the current and target versions.");

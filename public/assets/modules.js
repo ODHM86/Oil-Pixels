@@ -4,13 +4,13 @@
  * inputs. Only a manifest travels to the API. No package is loaded as JavaScript. */
 (() => {
   const call = (op, fields = {}) => api('modules', { op, ...fields });
-  const samplePath = (m) => 'samples/' + encodeURIComponent(m.id) + '.sfmodule.json';
+  const samplePath = (m) => 'samples/' + encodeURIComponent(m.id) + '.opmodule.json';
   const action = (id, label, index = '', cls = '') =>
     `<button type="button" class="${cls}" data-sm="${id}" data-index="${index}">${esc(label)}</button>`;
   function download(m, source) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([source], { type: 'application/json' }));
-    a.download = m.id + '-' + m.version + '.sfmodule.json';
+    a.download = m.id + '-' + m.version + '.opmodule.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   }
@@ -150,7 +150,7 @@
       selectedFile = null;
       expected = expectedSha;
       paint(`<h3>${esc(name || 'Review a module package')}</h3>
-        <p>Choose a .sfmodule.json file (up to 24 KiB). Only calculator formulas can run. Check the publisher’s SHA-256 if available.</p>
+        <p>Choose a .opmodule.json file (up to 24 KiB). Only calculator formulas can run. Check the publisher’s SHA-256 if available.</p>
         <form class="sm-import">
         <label>Package file<input type="file" required accept=".json,application/json"></label>
         <label>Publisher SHA-256 ${expectedSha ? '(required)' : '(optional)'}
@@ -192,7 +192,7 @@
     }
     let original = '';
     async function template() {
-      const file = await fetch('samples/production-check.sfmodule.json', {cache:'no-cache'});
+      const file = await fetch('samples/production-check.opmodule.json', {cache:'no-cache'});
       if (!file.ok) throw Error('Template unavailable. Reload the page.');
       const data = await file.json();
       data.name = 'My production check';

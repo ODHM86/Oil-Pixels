@@ -1,4 +1,4 @@
-# Production and field models in StrataField 1.3
+# Production and field models in Oil Pixels 1.4
 
 ## Save, undo and delete
 

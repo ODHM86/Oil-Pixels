@@ -1,39 +1,45 @@
-# Guía rápida de StrataField
+# Guía rápida de Oil Pixels
 
 La aplicación se instala desde el navegador y usa PHP, MySQL, CSS y JavaScript. La interfaz y los nombres de los controles están en inglés.
 
 ## Documentación
 
-Selecciona **Documentation** al iniciar sesión o dentro del espacio de trabajo. Puedes abrir los PDF en el navegador y descargar las versiones editables de Word y PowerPoint. Las guías están en inglés. El [archivo de versiones](releases.md) reúne las cinco ediciones.
+Selecciona **Documentation** al iniciar sesión o dentro del espacio de trabajo. Puedes abrir los PDF en el navegador y descargar las versiones editables de Word y PowerPoint. Las guías están en inglés. El [archivo de versiones](releases.md) reúne las ediciones publicadas.
 
-La instalación completa incluye los manuales. Si actualizas desde 1.1.0 o 1.2.0, extrae también `StrataField-1.2.1-documentation.zip` en la raíz de la aplicación. Conserva el archivo firmado de actualización sin descomprimir para subirlo desde Administración.
+La instalación completa incluye los manuales. Si actualizas desde 1.1.0, 1.2.0, 1.2.1 o 1.3.0, extrae también `Oil-Pixels-1.4.0-documentation.zip` en la raíz de la aplicación. Conserva el archivo firmado de actualización sin descomprimir para subirlo desde Administración.
 
 ## Recuperar la conexión
 
-Si ves **Installation already complete**, abre la dirección normal del sitio sin `install.php`. Si el asistente vuelve a aparecer, restaura el archivo privado `config/local.php` de la instalación original. Si perdiste el archivo, haz una copia de seguridad y sigue la [guía de recuperación](administration.md#recover-a-connection). En la versión 1.2.1 puedes probar la conexión con la base existente y elegir **Reconnect workspace** con el correo y la contraseña del administrador original. Conserva las tablas y las cuentas.
+Si ves **Installation already complete**, abre la dirección normal del sitio sin `install.php`. Si el asistente vuelve a aparecer, restaura el archivo privado `config/local.php` de la instalación original. Si perdiste el archivo, haz una copia de seguridad y sigue la [guía de recuperación](administration.md#recover-a-connection). Desde la versión 1.2.1 puedes probar la conexión con la base existente y elegir **Reconnect workspace** con el correo y la contraseña del administrador original. Conserva las tablas y las cuentas.
 
-En la versión 1.2.0, si puedes iniciar sesión, abre **Administration → Package upgrade** y carga `StrataField-1.2.1-upgrade.zip` sin descomprimir. No se requiere una migración adicional.
+Para actualizar desde 1.2.0, 1.2.1 o 1.3.0, realiza una copia de seguridad, detén las escrituras, inicia sesión como instalador original, abre **Administration → Package upgrade** y carga `Oil-Pixels-1.4.0-upgrade.zip` sin descomprimir. Si el esquema es anterior a 1.3.0, selecciona **Upgrade database**. Oil Pixels 1.4.0 conserva el esquema 1.3.0.
 
-## Actualizar de 1.1.0 a 1.2.1
+## Actualizar de 1.1.0 a 1.4.0
 
-Haz una copia de seguridad de MySQL y los archivos. Pausa la escritura y conserva la configuración privada. Solo la cuenta que realizó la instalación original puede administrar el sistema. En un servidor PHP tradicional habilita las extensiones zip y sodium. Extrae el puente `StrataField-1.1.0-admin-bridge.zip` en la raíz de StrataField una sola vez. Inicia sesión como instalador y abre `upgrade.php` en el mismo sitio. Selecciona `StrataField-1.2.1-upgrade.zip` sin descomprimir, comprueba la firma, confirma el respaldo, instala y continúa con **Upgrade database**. En Docker y Kubernetes despliega la imagen nueva y realiza la migración con la cuenta del instalador. Lee la [guía de administración](administration.md).
+Haz una copia de seguridad de MySQL y los archivos. Pausa la escritura y conserva la configuración privada. Solo la cuenta que realizó la instalación original puede administrar el sistema. En un servidor PHP tradicional habilita las extensiones zip y sodium. Extrae el puente `StrataField-1.1.0-admin-bridge.zip` en la raíz de Oil Pixels una sola vez. Inicia sesión como instalador y abre `upgrade.php` en el mismo sitio. Selecciona `Oil-Pixels-1.4.0-upgrade.zip` sin descomprimir, comprueba la firma, confirma el respaldo, instala y continúa con **Upgrade database**. En Docker y Kubernetes conserva los volúmenes y la configuración, despliega solo la imagen web nueva y realiza la migración con la cuenta del instalador. Lee la [guía de administración](administration.md).
 
 En **Modeling**, abre **Digital twin** para simular operaciones de producción y perforación o consultar telemetría de solo lectura. Los controles remotos son simulados. **Surface network** permite construir redes de recolección. **Geomodeling** genera una malla 3D a partir de horizontes sísmicos interpretados y controles petrofísicos para simular presión en una fase. **Field intelligence** compara predicciones de la red neuronal con una referencia sencilla. Consulta los [límites de los modelos](product-review.md).
 
 ## Actualización anterior a 1.1.0
 
-StrataField admite MySQL desde 5.7.8, incluida la cadena de versión 5.7.44-48 de Percona, y MariaDB desde 10.2.7. Si el asistente anterior se detuvo al comprobar la versión y la base de datos está vacía, usa el paquete completo y vuelve a abrir `/install.php`.
+Oil Pixels admite MySQL desde 5.7.8, incluida la cadena de versión 5.7.44-48 de Percona, y MariaDB desde 10.2.7. Si el asistente anterior se detuvo al comprobar la versión y la base de datos está vacía, usa el paquete completo y vuelve a abrir `/install.php`.
 
 Para actualizar una instalación activa de 1.0.1, detén la escritura de datos y guarda una copia de seguridad de MySQL, los archivos y la configuración. Descomprime `StrataField-1.1.0-upgrade.zip` dentro de la carpeta existente que contiene `public/` y `src/`. Fusiona las carpetas, reemplaza los archivos incluidos y conserva `config/local.php`, el catálogo y los secretos. El usuario de MySQL necesita permisos `CREATE` y `REFERENCES` durante la migración. Inicia sesión como administrador en la página habitual y pulsa **Upgrade database**. Comprueba los pozos, las fechas y los totales antes de reabrir el acceso. Consulta la [guía de actualización](upgrade.md).
 
+## Instalación portátil
+
+En un servidor con PHP, mbstring y PDO SQLite, selecciona **Portable · SQLite** en el asistente. La nueva instalación guarda la base en `config/oilpixels.sqlite`. También se reconoce el archivo anterior `config/stratafield.sqlite`. Para trasladar el sitio, detén las escrituras y el servidor, copia la carpeta privada `config/` completa y sirve solo `public/`. Verifica los pozos y totales antes de reanudar la operación.
+
 ## Instalación local con Docker Compose
+
+Si ya usas contenedores, conserva el nombre del proyecto, el volumen y las credenciales. Sigue la [guía para actualizar sin cambiar de base de datos](deployment.md#upgrade-an-existing-deployment) antes de continuar.
 
 Descomprime el ZIP y abre una terminal en la carpeta que contiene `compose.yaml`. Con Docker Compose v2 activo, OpenSSL y una terminal compatible con sh, ejecuta
 
 ```sh
 sh deploy/init-env.sh
 docker compose up --build -d --wait
-sed -n 's/^STRATA_INSTALL_TOKEN=//p' .env
+sed -n 's/^OILPIXELS_INSTALL_TOKEN=//p' .env
 ```
 
 Abre [el asistente de instalación](http://127.0.0.1:8080/install.php). Copia el valor que imprimió el último comando, comprueba la conexión y crea tu cuenta de administrador. La contraseña debe tener entre 12 y 72 bytes. Desmarca **Include Cedar Ridge** para empezar sin datos de ejemplo. El asistente carga la biblioteca y se bloquea al terminar. Guarda el archivo privado `.env` y el volumen MySQL. Para volver a iniciar el servicio usa `docker compose up -d --wait`.

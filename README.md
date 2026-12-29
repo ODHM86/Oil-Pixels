@@ -1,24 +1,35 @@
-# StrataField 1.3.0
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/assets/oil-pixels-dark.svg">
+  <img alt="Oil Pixels" width="340" src="public/assets/oil-pixels-light.svg">
+</picture>
+
+# Oil Pixels 1.4.0
+
+[Logo files and colors](docs/branding.md) · [Download the logo kit](https://github.com/ODHM86/Oil-Pixels/releases/download/v1.4.0/Oil-Pixels-Logo.zip)
 
 A PHP workspace with MySQL, MariaDB and portable SQLite storage for field production, well performance and reservoir screening. The interface is in English. Consulte [Inicio rápido](docs/inicio.md) para leer las instrucciones de instalación en español.
 
-[Release history](CHANGELOG.md) · [Branches, changes and releases](docs/version-control.md)
+[Oil Pixels on GitHub](https://github.com/ODHM86/Oil-Pixels) · [Release history](CHANGELOG.md) · [Branches, changes and releases](docs/version-control.md)
 
 ## Documentation
 
 Use **Documentation** on the sign-in page or in the workspace to read the PDFs online. On a deployed site, open `documentation.php` beside `index.php`. The public manuals contain synthetic and public examples only.
 
-| Guide for 1.3.0 | Read | Edit |
+| Guide for 1.4.0 | Read | Edit |
 | --- | --- | --- |
-| Product overview and pilot proposal | [PDF](public/documentation/1.3.0/Product-Overview.pdf) | [PowerPoint](public/documentation/1.3.0/Product-Overview.pptx) |
-| Workflow tutorials | [PDF](public/documentation/1.3.0/Workflow-Tutorials.pdf) | [PowerPoint](public/documentation/1.3.0/Workflow-Tutorials.pptx) |
-| Engineering equations, units, cases and references | [PDF](public/documentation/1.3.0/Engineering-Reference.pdf) | [Word](public/documentation/1.3.0/Engineering-Reference.docx) |
+| Product overview and pilot proposal | [PDF](public/documentation/1.4.0/Product-Overview.pdf) | [PowerPoint](public/documentation/1.4.0/Product-Overview.pptx) |
+| Workflow tutorials | [PDF](public/documentation/1.4.0/Workflow-Tutorials.pdf) | [PowerPoint](public/documentation/1.4.0/Workflow-Tutorials.pptx) |
+| Engineering equations, units, cases and references | [PDF](public/documentation/1.4.0/Engineering-Reference.pdf) | [Word](public/documentation/1.4.0/Engineering-Reference.docx) |
 
 [All editions](docs/releases.md) / [Code guide](docs/code-guide.md) / [Contribution and release requirements](CONTRIBUTING.md)
 
-The full installation and container include the manuals. **For a signed update from 1.1.0, 1.2.0 or 1.2.1**, also extract `StrataField-1.3.0-documentation.zip` into the application root containing `public/`. Keep the signed runtime ZIP unopened for the updater.
+The full installation and container include the manuals. **For a signed update from 1.1.0, 1.2.0, 1.2.1 or 1.3.0**, also extract `Oil-Pixels-1.4.0-documentation.zip` into the application root containing `public/`. Keep the signed runtime ZIP unopened for the updater.
 
-## New in 1.3.0
+## New in 1.4.0
+
+Oil Pixels is the new name of this field engineering platform. The pixel wordmark and oil drop appear in the application, setup wizard and current manuals. Existing projects, accounts and field data stay in the same database. This release uses schema 1.3.0. The separate Oil Pixels mobile alpha uses a different database and cannot accept this upgrade package.
+
+## Features introduced in 1.3.0
 
 - **Explore as guest** opens an isolated, read-only sample workspace. This option requires PDO SQLite, even when the main installation uses MySQL. Set `SF_GUEST=0` to disable it.
 - **[Production history](docs/production13.md)** supports 1 to 73,049 days within 1900–2099. Group plots by day, week, month or year. Choose line, area, bar or scatter. Use ×1,000 on imported volumes reported in thousands. Review **Undo** before reversing a change. **Delete** protects linked assets.
@@ -31,7 +42,7 @@ The full installation and container include the manuals. **For a signed update f
 
 The setup wizard can reconnect an existing database when a PHP installation has lost its private connection file. If you see **Installation already complete**, open the normal site address first. If setup opens again, follow [Recover a connection](docs/administration.md#recover-a-connection). Keep your existing database and accounts.
 
-For 1.2.0 and 1.2.1, back up the database, configuration and application files, stop other writers and follow [the signed upgrade procedure](docs/administration.md). Use **Administration → Package upgrade** with `StrataField-1.3.0-upgrade.zip`. The original installer must complete **Upgrade database** before reopening the site. Check for schema 1.3.0 and verify production totals. For 1.1.0 use the bridge described below.
+For 1.2.0, 1.2.1 and 1.3.0, back up the database, configuration and application files, stop other writers and follow [the signed upgrade procedure](docs/administration.md). Use **Administration → Package upgrade** with `Oil-Pixels-1.4.0-upgrade.zip`. For versions earlier than 1.3.0 the original installer must also complete **Upgrade database**. A working 1.3.0 database needs no new migration. Check for schema 1.3.0 and verify production totals. For 1.1.0 use the bridge described below.
 
 ## Features introduced in 1.2.0
 
@@ -50,12 +61,12 @@ The version check accepts MySQL 5.7.8+, including the [Percona Server 5.7.44-48]
 
 ## Start locally with Docker Compose
 
-In the extracted StrataField directory, run the following from a terminal with Docker Compose v2, OpenSSL and a POSIX shell. A new installation creates fresh credentials and a persistent MySQL volume.
+For existing installations, first check the [deployment identities and storage](docs/deployment.md#upgrade-an-existing-deployment). For a fresh installation in the extracted `Oil-Pixels` directory, run the following from a terminal with Docker Compose v2, OpenSSL and a POSIX shell. A new installation creates fresh credentials and a persistent MySQL volume.
 
 ```sh
 sh deploy/init-env.sh
 docker compose up --build -d --wait
-sed -n 's/^STRATA_INSTALL_TOKEN=//p' .env
+sed -n 's/^OILPIXELS_INSTALL_TOKEN=//p' .env
 ```
 
 Open [the installation wizard](http://127.0.0.1:8080/install.php). Enter the setup token printed by the last command, test MySQL and choose an administrator email and password. The optional Cedar Ridge field contains 12 synthetic wells with 90 days of production. Clear its checkbox for a clean workspace. The wizard loads 64,074 public citation records and locks after setup. Sign in at [the local application](http://127.0.0.1:8080/). To restart after stopping, reuse the existing directory and run `docker compose up -d --wait`.
@@ -68,7 +79,9 @@ Use PHP 8.2–8.4 with mbstring and PDO SQLite (SQLite 3.38+ with JSON support) 
 
 1. On a development machine, start `php -S 127.0.0.1:8080 -t public` from the extracted application directory. Open the site and read the setup token privately from `config/install.key`.
 2. Select **Portable · SQLite**, enter the token, test the connection and create the original administrator. Choose sample data only for training. Keep the resulting database and connection file outside the web root.
-3. To move the installation, stop all writers and the server first. Copy the entire private `config/` directory, including `stratafield.sqlite` and `local.php`, alongside the corresponding application version. Protect the copy like a backup containing field and account data. Restore private access for PHP, start one instance and verify the installer login and totals. Keep the source copy offline until verification succeeds.
+3. To move the installation, stop all writers and the server first. Copy the entire private `config/` directory, including `oilpixels.sqlite` (or the automatically recognized legacy `stratafield.sqlite`) and `local.php`, alongside the corresponding application version. Protect the copy like a backup containing field and account data. Restore private access for PHP, start one instance and verify the installer login and totals. Keep the source copy offline until verification succeeds.
+
+If both database filenames exist, Oil Pixels stops before opening either file. Keep both copies safe, verify which database belongs to the installation and restore only the correct file in the private configuration directory.
 
 Selecting portable storage on a new site creates a separate database. To retain an existing MySQL workspace, upgrade it in place using the original connection.
 
@@ -78,10 +91,10 @@ Selecting portable storage on a new site creates a separate database. To retain 
 2. Provision an empty UTF-8 database and a dedicated account. Use a generated password in place of the placeholder and restrict the database account host to the actual web server. For a same-machine example an administrator can run
 
 ```sql
-CREATE DATABASE stratafield CHARACTER SET utf8mb4;
-CREATE USER 'stratafield'@'127.0.0.1' IDENTIFIED BY 'REPLACE_WITH_RANDOM_PASSWORD';
+CREATE DATABASE oilpixels CHARACTER SET utf8mb4;
+CREATE USER 'oilpixels'@'127.0.0.1' IDENTIFIED BY 'REPLACE_WITH_RANDOM_PASSWORD';
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES
-    ON stratafield.* TO 'stratafield'@'127.0.0.1';
+    ON oilpixels.* TO 'oilpixels'@'127.0.0.1';
 ```
 
 3. Give the PHP process temporary write access to the private `config/` directory. Keep the installer local or behind HTTPS. For a development preview, run `php -S 127.0.0.1:8080 -t public` from the extracted folder. Open `/install.php` through that server. Opening the PHP file from disk cannot execute it.

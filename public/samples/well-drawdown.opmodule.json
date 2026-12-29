@@ -1,9 +1,9 @@
 {
-  "format": "stratafield.formula/1",
+  "format": "oilpixels.formula/1",
   "id": "well-drawdown",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Test drawdown",
-  "author": "StrataField",
+  "author": "Oil Pixels",
   "description": "Estimate a linear productivity index for stabilized single-phase flow. Enter reservoir pressure above flowing pressure at the same datum.",
   "sections": [
     "overview",

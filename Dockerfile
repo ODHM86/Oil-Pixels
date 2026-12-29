@@ -12,7 +12,7 @@ RUN set -eux; \
     chmod 0755 /var/www/html
 
 COPY deploy/apache.conf /etc/apache2/sites-available/000-default.conf
-COPY deploy/php.ini /usr/local/etc/php/conf.d/99-stratafield.ini
+COPY deploy/php.ini /usr/local/etc/php/conf.d/99-oilpixels.ini
 WORKDIR /var/www/html
 COPY src/ src/
 COPY data/papers.csv data/papers.csv

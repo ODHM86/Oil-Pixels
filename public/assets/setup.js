@@ -54,18 +54,18 @@ if (db) {
       try {
         const res = await fetch('install.php', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-StrataField': '1' },
+          headers: { 'Content-Type': 'application/json', 'X-OilPixels': '1' },
           body: JSON.stringify(payload),
         });
         const data = await res.json();
         if (!res.ok && !data.configured) throw Error(data.error);
         if (form === db && !data.configured) {
           if (data.existing) {
-            get('#found').textContent = connection.driver==='sqlite'?`Found portable workspace (${data.server}).`:`Found StrataField in ${connection.database} on ${connection.host} (${data.server}).`;
+            get('#found').textContent = connection.driver==='sqlite'?`Found portable workspace (${data.server}).`:`Found Oil Pixels in ${connection.database} on ${connection.host} (${data.server}).`;
             show(reconnect);
           } else {
             get('#server').textContent = 'Connected to ' + data.server + '.' +
-              (data.enforcesChecks ? '' : ' This server ignores SQL CHECK constraints. Enter and import field data through StrataField so the application can validate it.');
+              (data.enforcesChecks ? '' : ' This server ignores SQL CHECK constraints. Enter and import field data through Oil Pixels so the application can validate it.');
             show(admin);
           }
         } else {

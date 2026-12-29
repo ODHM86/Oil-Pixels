@@ -1,6 +1,6 @@
-# StrataField code guide
+# Oil Pixels code guide
 
-This guide follows requests through StrataField 1.3.0. It is for maintainers changing a calculation, adding a field workflow or preparing a release. Read [Contributing](../CONTRIBUTING.md) for the documentation expected with changes.
+This guide follows requests through Oil Pixels 1.4.0. It is for maintainers changing a calculation, adding a field workflow or preparing a release. Read [Contributing](../CONTRIBUTING.md) for the documentation expected with changes.
 
 ## Application boundaries
 
@@ -17,7 +17,7 @@ Only `public/` is served by the web server. PHP code in `src/` loads the databas
 
 ## Trace a request
 
-The browser's `api()` helper sends JSON to `api.php`. The action identifies the operation. After `login`, `init` returns the signed-in account, a session-specific CSRF value, the engineering schema, the application version and whether a database migration is required. Later requests use the session cookie and the `X-CSRF` header. An expired session takes the user back to sign-in.
+The browser’s `api()` helper posts JSON to `api.php` with `X-OilPixels: 1`. Earlier clients can keep their `X-StrataField: 1` header during the transition. The action identifies the operation. After `login`, `init` returns the signed-in account, a session-specific CSRF value, the engineering schema, the application version and whether a database migration is required. Later requests use the session cookie and the `X-CSRF` header. An expired session takes the user back to sign-in.
 
 The API permits viewers to run calculations and inspect shared data. It handles personal bookmarks and password changes before restricting engineering writes to engineers and administrators. Administration, user management, audit access, upgrades and migrations require the original installer. The server checks the installer identifier against the enabled account. Hiding a button is only a presentation choice.
 
@@ -70,6 +70,6 @@ The gateway uses a separate credential and a fixed destination field. A browser 
 
 ## Version and migration boundaries
 
-The application version comes from `STRATA_VERSION`. The latest required database migration is `STRATA_SCHEMA_VERSION` in [Platform.php](../src/Platform.php). Version 1.2.1 used the 1.2.0 schema. Version 1.3.0 requires migration 1.3.0 for the module store. A documentation or interface patch can advance the application version without adding a database migration. For schema changes, define the migration, test each supported starting version, and verify that a second invocation preserves the original installer and data.
+The application version comes from `OILPIXELS_VERSION`. The latest required database migration is `OILPIXELS_SCHEMA_VERSION` in [Platform.php](../src/Platform.php). Version 1.2.1 used the 1.2.0 schema. Versions 1.3.0 and 1.4.0 both use migration 1.3.0 for the module store. The Oil Pixels name change keeps existing installation IDs and schema intact. A documentation or interface patch can advance the application version without adding a database migration. For schema changes, define the migration, test each supported starting version, and verify that a second invocation preserves the original installer and data.
 
 Before releasing, follow the [documentation checklist](../CONTRIBUTING.md#prepare-the-documentation-for-each-version) and record the results in [verification](verification.md).

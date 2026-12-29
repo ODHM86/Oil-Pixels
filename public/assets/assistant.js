@@ -3,6 +3,7 @@
 // factors, including offsets and composite dimensions. Files keep source units.
 window.sfUnits = {
   metric:false,
+  // Stable preference keys keep selected units on upgrade.
   key(){return 'strata.display.v1.'+(user.guest?'guest':user.id);},
   selector(){
     if (schema?.[page]) {

@@ -8,28 +8,28 @@ function rejectPackage(string $file,string $from): void {
     catch (InvalidArgumentException) { return; }
     throw new RuntimeException('Expected rejection.');
 }
-$base='public/documentation/'.STRATA_VERSION.'/';
-if (!releasePath($base.'Engineering-Reference.docx',STRATA_VERSION) ||
-    !releasePath($base.'Product-Overview.pdf',STRATA_VERSION) ||
+$base='public/documentation/'.OILPIXELS_VERSION.'/';
+if (!releasePath($base.'Engineering-Reference.docx',OILPIXELS_VERSION) ||
+    !releasePath($base.'Product-Overview.pdf',OILPIXELS_VERSION) ||
     releasePath($base.'Product-Overview.pdf','1.1.0') ||
-    releasePath($base.'unexpected.pdf',STRATA_VERSION) ||
-    releasePath($base.'../Engineering-Reference.pdf',STRATA_VERSION) ||
-    releasePath($base.'Workflow-Tutorials.php',STRATA_VERSION))
+    releasePath($base.'unexpected.pdf',OILPIXELS_VERSION) ||
+    releasePath($base.'../Engineering-Reference.pdf',OILPIXELS_VERSION) ||
+    releasePath($base.'Workflow-Tutorials.php',OILPIXELS_VERSION))
     throw new RuntimeException('Unexpected documentation package path.');
-$supported=['1.1.0','1.2.0','1.2.1'];
+$supported=['1.1.0','1.2.0','1.2.1','1.3.0'];
 $expected=isset($argv[2])?explode(',',$argv[2]):$supported;
 if (array_diff($expected,$supported)) throw new InvalidArgumentException('Unsupported source version.');
 foreach ($expected as $source) $ok=validateRelease($argv[1],$source);
 foreach (array_diff($supported,$expected) as $source) rejectPackage($argv[1],$source);
-if ($ok['target']!==STRATA_VERSION || !$ok['count']) throw new RuntimeException('Unexpected version.');
+if ($ok['target']!==OILPIXELS_VERSION || !$ok['count']) throw new RuntimeException('Unexpected version.');
 foreach ($ok['payload'] as $name=>$body) {
     if (file_get_contents(__DIR__.'/../'.$name)!==$body) throw new RuntimeException('Unmatched contents: '.$name);
 }
-rejectPackage($argv[1],STRATA_VERSION);
+rejectPackage($argv[1],OILPIXELS_VERSION);
 rejectPackage($argv[1],'1.0.0');
 rejectPackage($argv[1],'1.0.1');
 foreach (['manifest.sig','manifest.json','public/index.php','config/local.php'] as $name) {
-    $copy=tempnam(sys_get_temp_dir(),'strata-test-');
+    $copy=tempnam(sys_get_temp_dir(),'oilpixels-test-');
     try {
         copy($argv[1],$copy);
         $zip=new ZipArchive();

@@ -1,9 +1,9 @@
 {
-  "format": "stratafield.formula/1",
+  "format": "oilpixels.formula/1",
   "id": "pore-volume",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Reservoir pore volume",
-  "author": "StrataField",
+  "author": "Oil Pixels",
   "description": "Screen a uniform zone at reservoir conditions. Use effective porosity and net pay. This estimates pore space only.",
   "sections": [
     "assets",

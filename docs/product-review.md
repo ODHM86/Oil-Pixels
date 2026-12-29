@@ -1,8 +1,8 @@
 # Integrated petroleum workflows
 
-This comparison uses published product descriptions. No proprietary files, commercial solvers or commercial test results were available for benchmarking. StrataField 1.2.0 brings the following tasks into one field workspace. Numerical agreement and superiority over the reference products have not been established.
+This comparison uses published product descriptions. No proprietary files, commercial solvers or commercial test results were available for benchmarking. Oil Pixels 1.2.0 brings the following tasks into one field workspace. Numerical agreement and superiority over the reference products have not been established.
 
-| Workflow and reference | Working StrataField path | Important gap |
+| Workflow and reference | Working Oil Pixels path | Important gap |
 | --- | --- | --- |
 | Steady-state production networks in [SLB Pipesim](https://www.slb.com/products-and-services/delivering-digital-at-scale/software/pipesim-steady-state-multiphase-flow-simulator/pipesim-network-simulation-optimization) | Start from measured well snapshots, build a gathering tree, check pressure and velocity constraints, run a rate sweep and compare an interpolated neural estimate. | Fixed source rates and simplified homogeneous hydraulics. No general looped-network, thermal or fully coupled multiphase solver. |
 | Populating geocellular grids in [SLB Petrel](https://www.slb.com/products-and-services/delivering-digital-at-scale/software/petrel-subsurface-software/petrel/petrel-geology-and-modeling/petrel-petrophysical-modeling) | Load interpreted top and base seismic picks in depth or two-way travel time. Condition layers with well controls, inspect a 3D block or slice, export and simulate pressure. | Requires interpreted picks. No raw SEG-Y interpretation, seismic inversion, faults, geostatistical ensembles or multiphase history matching. |

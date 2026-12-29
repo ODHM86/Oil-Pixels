@@ -7,7 +7,7 @@ Use **Production log → Import data** for daily reports or **Well logs → Impo
 1. Choose **Excel template** or **CSV template** for sample headers. Replace the example records with your own. Each import uses one field and, for well logs, one log name.
 2. Drag a file onto the editor or select **Choose file**. If there are several visible Excel sheets, use **Worksheet** to select one. To copy from Excel, select the rectangular range including headers, copy it, then paste into **Paste a spreadsheet** with Ctrl+V or ⌘V. This replaces the current sheet. To paste into an existing grid, select the upper-left destination cell first.
 3. Verify **First row has headers** before adjusting mappings. Changing the setting rebuilds the mappings. Map each column once, choose the source unit or date format and set unused columns to **Ignore**. A column with a green header is included. Check any automatic choices, including names that look like log mnemonics.
-4. Under **Well source**, use **From well column** for several wells, or choose one well for the whole sheet. Choosing one well ignores all well columns. When switching back, map the identifying column again. **Well name** matches the name within the selected field, ignoring case. **Well ID** means the StrataField database ID. If both are supplied they must agree. Keep leading zeros in well names by formatting them as text.
+4. Under **Well source**, use **From well column** for several wells, or choose one well for the whole sheet. Choosing one well ignores all well columns. When switching back, map the identifying column again. **Well name** matches the name within the selected field, ignoring case. **Well ID** means the Oil Pixels database ID. If both are supplied they must agree. Keep leading zeros in well names by formatting them as text.
 5. Edit cells directly. Tab moves across, Enter moves down and Delete clears a cell. Add or remove rows and columns before the first save. Use **Previous** and **Next** to view pages of 50 rows. **Clear** resets the editor and leaves saved data intact.
 
 ## Daily reports
@@ -20,7 +20,7 @@ CR-101H,2026-01-05,800,720,200,900,20,24,345
 CR-101H,2026-01-06,400,,,900,20,12,340
 ```
 
-The second day supplies only oil and ratios. StrataField calculates 360 Mscf of gas and 100 bbl of water. Hours describe time on stream. They default to 24 for a new report and do not rescale the volumes.
+The second day supplies only oil and ratios. Oil Pixels calculates 360 Mscf of gas and 100 bbl of water. Hours describe time on stream. They default to 24 for a new report and do not rescale the volumes.
 
 - A new report needs a date, oil, either gas or GOR, and either water or water cut. With zero oil, supply gas and water directly and leave GOR blank. If both liquids are zero, leave water cut blank. When ratios and corresponding volumes are supplied together, they must agree.
 - Select **%** for water cut entered as `20` or **fraction** for `0.2`. A value written as `20%` always means twenty percent. Select absolute pressure for WHP. Check the gas scale carefully, especially scf/d, Mscf/d and MMscf/d.

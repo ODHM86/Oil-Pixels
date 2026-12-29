@@ -20,7 +20,7 @@ self.onmessage = async ({ data }) => {
       const wb = XLSX.utils.book_new(),
         sheet = XLSX.utils.aoa_to_sheet(data.rows);
       sheet['!cols'] = data.rows[0].map((h) => ({ wch: Math.max(15, String(h).length + 3) }));
-      XLSX.utils.book_append_sheet(wb, sheet, 'StrataField');
+      XLSX.utils.book_append_sheet(wb, sheet, 'Oil Pixels');
       const result = XLSX.write(wb, { type: 'array', bookType: 'xlsx', compression: true });
       self.postMessage({ result }, [result]);
       return;

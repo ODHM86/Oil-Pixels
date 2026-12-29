@@ -1,5 +1,11 @@
 # Verification record
 
+## Oil Pixels 1.4.0
+
+The PHP 8.4.23 checks covered module packages, calculator examples, the SQLite module lifecycle, hierarchy protection, undo, long periods, production imports and log updates. The database version parser passed 18 checks. A separate path test selected `oilpixels.sqlite` for a new site, recognized an existing `stratafield.sqlite` and stopped when both were present without changing either file.
+
+The deployment checks parsed Compose and Kubernetes YAML, matched Service selectors to pod labels, checked the MySQL network policy selector, and checked the ingress backend and secret references. Both setup modes generated private environment files with the expected keys and rejected a second attempt to overwrite them. These checks did not launch containers or deploy to a live cluster.
+
 ## StrataField 1.2.1
 
 The recovery test used PHP 8.4.23 and disposable installations. It checked missing credentials, detection of an existing workspace, rejection of a new installation against populated tables, a wrong installer password, restoration of a private connection, stale setup requests and sign-in access. It passed on MySQL 5.7.24 and 8.4.0. The exact Percona 5.7.44-48 server was unavailable.
