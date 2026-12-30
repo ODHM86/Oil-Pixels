@@ -1,6 +1,10 @@
 # Guía rápida de Oil Pixels
 
-La aplicación se instala desde el navegador y usa PHP, MySQL, CSS y JavaScript. La interfaz y los nombres de los controles están en inglés.
+La aplicación se instala desde el navegador y usa PHP, MySQL, CSS y JavaScript. Elige Español o English al entrar o en la barra superior. Puedes cambiar de idioma sin perder la hoja de importación.
+
+Desde 1.4.0, realiza una copia de seguridad y detén las escrituras. Como administrador original, sube `Oil-Pixels-1.5.0-upgrade.zip` sin descomprimir en Administración. Verifica el paquete, instálalo y ejecuta la actualización de la base de datos a 1.5.0. El paquete incluye los seis manuales. Para versiones anteriores primero actualiza a 1.4.0.
+
+En el registro de producción puedes importar sin Qg ni RGA. El gas queda sin dato en registros nuevos y se conserva en actualizaciones. El cero significa que se midió cero. Revisa las asignaciones automáticas, haz doble clic en la esquina inferior derecha para rellenar hacia abajo y usa Mayús + clic para seleccionar un rango. Ctrl o ⌘ + clic sobre las letras selecciona columnas separadas.
 
 ## Documentación
 

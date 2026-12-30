@@ -176,3 +176,22 @@ assert.throws(
   /at least one row/,
 );
 console.log('Spreadsheet mapping, unit conversion, date formats, sparse updates and batch checks passed.');
+// Automatic mapping does not assign physical quantities based on magnitude.
+const guessed=model.autoMap(['Nombre del pozo','Fecha de producción','Petróleo (BPD)','Qw (m³/d)','No asignado'],
+  [['OP-1','15/03/2027','3','0','456']]);
+assert.equal(guessed.map(c=>c.key).join(','),'well,day,oil,water,');
+assert.equal(guessed[1].unit,'DD/MM/YYYY');
+assert.equal(guessed[3].unit,'m³/d');
+const conflicts=model.autoMap(['Gas','Qg','Oil'],[]);
+assert.ok(conflicts[0].conflict && conflicts[1].conflict);
+const inferred=model.autoMap(['','',''],[['W','2026-01-01',1],['W','2026-01-02',2]],new Map([['w',1]]));
+assert.equal(inferred.map(c=>c.key).join(','),'well,day,');
+const noGas=compile(production,['Pozo','Fecha','Aceite','Agua'],[['OP-2','2026-01-01','12','3']]);
+assert.ok(!('gas' in noGas.payload.rows[0]));
+const many=Array.from({length:5099},()=>[]);
+many[2][1]='001';
+model.fillColumn(many,1,2,5098);
+assert.equal(many[0][1],undefined);
+assert.equal(many[5098][1],'001');
+assert.throws(()=>model.fillColumn(many,1,5,5099));
+console.log('Optional gas, Spanish headers, ambiguity checks and multi-page literal fill passed.');

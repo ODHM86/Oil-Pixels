@@ -34,7 +34,7 @@ if (db) {
     form.onsubmit = async (e) => {
       e.preventDefault();
       const btn = form.querySelector('.primary'),
-        original = btn.textContent;
+        original = opSource(btn);
       btn.disabled = true;
       back.forEach((button) => (button.disabled = true));
       const values = Object.fromEntries(new FormData(form));

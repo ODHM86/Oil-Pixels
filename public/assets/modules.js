@@ -39,12 +39,12 @@
     let current, preview, selectedFile, expected = '', draft = '', dirty = false, results, request = 0;
     const host = document.createElement('div');
     host.className = 'sf-modules';
-    panel.setAttribute('aria-label', label + ' modules');
+    panel.setAttribute('aria-label', (window.opText || String)('Modules') + ' · ' + (window.opText || String)(label));
     panel.replaceChildren(host);
     panel.showModal();
     const find = (selector) => $(selector, host);
     function closeGuard(e) {
-      if (dirty && !confirm('Discard your module draft? Export a copy first to keep it.')) e.preventDefault();
+      if (dirty && !confirm((window.opText || String)('Discard your module draft? Export a copy first to keep it.'))) e.preventDefault();
     }
     panel.addEventListener('cancel', closeGuard);
     panel.addEventListener('close', () => {
@@ -77,8 +77,8 @@
         allSections || m.sections.includes('*') || m.sections.includes(context));
       const rows = visible.map(({m, i}) => {
         const installed = catalog.installed.find((other) => m.id === other.id);
-        return `<section class="sm-item"><div><h3>${esc(m.name)} <small>v${esc(m.version)}</small></h3>
-          <small>${esc(m.author)} / ${esc(m.sections.map(sectionName).join(', '))}</small>
+        return `<section class="sm-item"><div><h3${m.author === 'Oil Pixels' ? '' : ' translate="no"'}>${esc(m.name)} <small>v${esc(m.version)}</small></h3>
+          <small><span translate="no">${esc(m.author)}</span> / ${m.sections.map(key=>`<span>${esc(sectionName(key))}</span>`).join(', ')}</small>
           <p>${esc(m.description)}</p></div>
           <div class="sm-actions">
             ${action(isCatalog ? 'demo' : 'run',isCatalog ? 'Try example' : 'Run',i,'primary')}
@@ -88,7 +88,7 @@
           </div></section>`;
       }).join('');
       const vendors = isCatalog && canInstall ? catalog.offers.map((v,i) =>
-        `<section class="sm-item"><div><h3>${esc(v.name)}</h3><p>${esc(new URL(v.url).hostname)}</p></div><div class="sm-actions">
+        `<section class="sm-item"><div><h3 translate="no">${esc(v.name)}</h3><p>${esc(new URL(v.url).hostname)}</p></div><div class="sm-actions">
           <a class="button" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">Visit publisher</a>
           ${action('vendor','Check downloaded file',i)}</div></section>`).join('') : '';
       paint(`<div class="sm-filter"><h3>${isCatalog ? 'Example calculators' : 'Installed calculators'}</h3>
@@ -111,7 +111,7 @@
       current = {m, sample};
       results = null;
       const convert = converter(metric);
-      paint(`<div class="sm-filter"><h3>${esc(m.name)} <small>v${esc(m.version)}</small></h3>${units()}</div>
+      paint(`<div class="sm-filter"><h3${m.author === 'Oil Pixels' ? '' : ' translate="no"'}>${esc(m.name)} <small>v${esc(m.version)}</small></h3>${units()}</div>
         <p>${esc(m.description)}</p><form class="sm-run">
         <div class="sm-fields">${m.inputs.map((f) => {
           const c = convert(f.unit);
@@ -179,7 +179,7 @@
       if (updating && updating !== m.id) throw Error('This package has a different ID. Choose an update for ' + updating + '.');
       preview = {...info,raw,expected:checksum,fromEditor};
       const submit = info.current ? 'Save update' : 'Install module';
-      paint(`<div class="sm-filter"><h3>${esc(m.name)} <small>v${esc(m.version)}</small></h3>${units()}</div>
+      paint(`<div class="sm-filter"><h3${m.author === 'Oil Pixels' ? '' : ' translate="no"'}>${esc(m.name)} <small>v${esc(m.version)}</small></h3>${units()}</div>
         <p>${esc(m.description)}</p><p>${esc(m.id)} / ${esc(m.author)} / ${esc(m.sections.map(sectionName).join(', '))}</p>
         <h3>Default test results</h3><div class="sm-results">${renderResults(info.results,metric)}</div>
         <p>${checksum ? 'Publisher checksum matched.' : 'Publisher identity unverified. Only import a package you trust.'}</p>
@@ -207,7 +207,7 @@
       const id = button.dataset.sm, i = +button.dataset.index;
       const item = catalog?.installed[i], sample = catalog?.samples[i];
       if (dirty && ['catalog','library','import','template','close','undo'].includes(id) &&
-          !confirm('Discard your module edits? Export a copy first to keep them.')) return;
+          !confirm((window.opText || String)('Discard your module edits? Export a copy first to keep them.'))) return;
       if (['catalog','library','import','template','close','undo'].includes(id)) dirty = false;
       switch (id) {
         case 'close': return panel.close();
@@ -245,14 +245,14 @@
         }
         case 'remove': {
           const data = await call('source',{id:item.id});
-          if (!confirm(`Remove ${item?.name} v${item?.version} from every section? Export a copy first to keep the script.`)) return;
+          if (!confirm((window.opText || String)(`Remove ${item?.name} v${item?.version} from every section? Export a copy first to keep the script.`))) return;
           await call('remove',{id:item.id,version:item.version,digest:data.digest});
           toast('Module removed');
           return refresh();
         }
         case 'install': {
           const m = preview.module;
-          if (!confirm(`Apply ${m.name} v${m.version} to this workspace? Check its formulas and default results first.`)) return;
+          if (!confirm((window.opText || String)(`Apply ${m.name} v${m.version} to this workspace? Check its formulas and default results first.`))) return;
           const {raw, expected, digest, previous} = preview;
           await call('install',{source: raw, expected, digest, previous, confirm:true});
           dirty = false;

@@ -134,7 +134,6 @@
   align-items: flex-end;
 }
 .logFilters label,
-.track label,
 .logFilters input,
 .logFilters select {
   margin-bottom: 0;
@@ -148,26 +147,8 @@
 }
 .logLayout {
   display: grid;
-  grid-template-columns: minmax(265px, 31%) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-}
-.track select,
-.track label {
-  width: 100%;
-  min-width: 0;
-}
-.track svg {
-  width: 100%;
-  display: block;
-}
-.track text {
-  font-size: 11px;
-  fill: #5c6f82;
-}
-.track small {
-  display: block;
-  margin: 0 18px 14px;
-  text-align: center;
 }
 .blankLog {
   padding: 55px 20px;
@@ -186,9 +167,6 @@
 @media (max-width: 830px) {
   .logLayout {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .track svg {
-    max-height: 390px;
   }
   .assetPath {
     display: grid;
@@ -252,4 +230,42 @@ button.link.assetDelete:hover {
   .prodScale small {
     margin: 0;
   }
+}
+
+/* Each strip has a frozen measured-depth column and one shared vertical
+   scale. Header heights can vary without shifting the plotted interval. */
+.log-controls { align-items: end; }
+.log-controls label, .log-editor label { margin: 0; max-width: 100%; min-width: 0; }
+.log-controls select { max-width: min(275px, 100%); }
+.log-plots > small, #logWarnings small { display: block; margin: 10px 20px; }
+.log-editor { padding: 14px 20px; border-block: 1px solid var(--border); background: #f4f8fa; }
+.log-editor p { font-size: 13px; margin: 0 0 12px; }
+.log-editor p.warning { color: #ad3b26; margin: 10px 0 0; }
+.log-editor p:empty { display:none; }
+.log-editor .line { align-items: end; }
+.log-maps, .log-options { max-height: 44vh; overflow: auto; padding: 4px 3px 12px; margin-bottom: 10px; }
+.log-maps { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(225px,100%),1fr)); gap: 12px; }
+.log-maps b, .log-option b { overflow-wrap:anywhere; }
+.log-option { display:grid; align-items: end; grid-template-columns:minmax(160px,2fr) 80px 1fr 1fr 1fr; gap: 12px; border-bottom: 1px solid var(--border); padding: 6px 0; }
+.log-option .check { margin: 0; align-self:center; }
+.log-option small { display:block; }
+.log-option .check input { flex-shrink:0; }
+.log-strip { display:flex; overflow:auto; background:#f6f9fc; border-block:1px solid #d4dfe8; }
+.log-strip section { flex: 1 0 235px; min-width:0; display:flex; justify-content:flex-end; flex-direction:column; border-left:1px solid #d2dce6; }
+.log-strip .log-md { flex:0 0 90px; position:sticky; left:0; z-index:1; text-align:right; border-left:0; border-right:1px solid #d2dce6; background:#f6f9fc; }
+.log-md b { font-size:12px; padding:10px; }
+.log-md span { position:absolute; right:10px; transform:translateY(-50%); background:#f6f9fc; padding-left:4px; }
+.log-caption { padding:8px 4px; text-align:center; }
+.log-key { display:grid; grid-template-columns:auto 1fr auto; gap:1px 6px; margin-top:5px; padding:5px 7px; align-items:center; font-size:12px; border-top:2px solid; background:white; }
+.log-key b { overflow-wrap:anywhere; }
+.log-key small { grid-column:1/-1; color:inherit; font-size:11px; }
+.log-grid { width:100%; height:400px; position:relative; font-size:11px; font-variant-numeric: tabular-nums; margin-bottom:15px; background:repeating-linear-gradient(to bottom,#cfdde6 0 1px,transparent 1px 40px) white; box-shadow:0 1px #cfdde6; }
+.log-md .log-grid { background-color:#f6f9fc; }
+.log-paging { justify-content:center; padding:8px; flex-wrap:wrap; }
+@media(max-width:860px) {
+  .log-option { grid-template-columns: repeat(2,minmax(0,1fr)); gap:6px; }
+  .log-option .check { grid-column:span 2; }
+  .log-controls, .log-editor { padding:12px; }
+  .log-strip .log-md { flex-basis:75px; }
+  .log-strip section { flex-basis:215px; }
 }

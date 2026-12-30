@@ -89,7 +89,7 @@ final class FieldModule {
         '°F','cP','kg/m³','kW','acres','rb/STB','rb/Mscf','%/yr','ft/s','h','d','mD','°API'];
     public const SECTIONS=['*','overview','assets','wells','production','logs','importProduction','importLogs','assistant',
         'twin','network','geomodel','intelligence','pvt','nodal','vlp','horizontal','lift','decline','volumetrics',
-        'cases','papers','administration','audit','users'];
+        'cases','papers','administration','audit','users','enterprise','economics','pta','course','opm','lab','store','exchange'];
     private static function keys(mixed $obj,array $keys): void {
         if (!is_array($obj) || array_diff(array_keys($obj),$keys) || array_diff($keys,array_keys($obj)))
             throw new InvalidArgumentException('Required properties are '.implode(', ',$keys).'.');
@@ -108,7 +108,21 @@ final class FieldModule {
         if (!is_string($raw) || strlen($raw)>24576) throw new InvalidArgumentException('Select a JSON module of up to 24 KiB.');
         try { $m=json_decode($raw,true,10,JSON_THROW_ON_ERROR); }
         catch (JsonException $e) { throw new InvalidArgumentException('Invalid JSON. Check commas, quotes and brackets.'); }
-        self::keys($m,['format','id','version','name','author','description','sections','inputs','outputs']);
+        // Version 2 adds a typed contract around the same bounded calculator.
+        // A declared engine is metadata, never a command or dynamic class.
+        $keys=['format','id','version','name','author','description','sections','inputs','outputs'];
+        if (is_array($m) && ($m['schema_version']??null)==='2.0.0') {
+            array_push($keys,'schema_version','domains','unit_systems','determinism');
+            self::keys($m['determinism']??null,['engine','tolerance']);
+            $t=$m['determinism']['tolerance'];
+            if ($m['determinism']['engine']!=='oilpixels.formula/1'||(!is_int($t)&&!is_float($t))||!is_finite($t)||$t<=0||$t>1)
+                throw new InvalidArgumentException('Check the formula engine and tolerance.');
+            if (($m['unit_systems']??null)!==['FIELD','METRIC']) throw new InvalidArgumentException('Declare FIELD and METRIC units.');
+            $domains=$m['domains']??[];
+            if (!is_array($domains)||!array_is_list($domains)||!$domains||count($domains)>12) throw new InvalidArgumentException('Declare 1–12 domains.');
+            foreach ($domains as $domain) self::text($domain,'domain',64);
+        }
+        self::keys($m,$keys);
         // Original third-party files and saved formulas keep their original bytes and digests.
         if (!in_array($m['format'],['oilpixels.formula/1','stratafield.formula/1'],true)) throw new InvalidArgumentException('Use the oilpixels.formula/1 format.');
         self::slug($m['id']);

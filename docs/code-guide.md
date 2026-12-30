@@ -1,6 +1,14 @@
 # Oil Pixels code guide
 
-This guide follows requests through Oil Pixels 1.4.0. It is for maintainers changing a calculation, adding a field workflow or preparing a release. Read [Contributing](../CONTRIBUTING.md) for the documentation expected with changes.
+This guide follows requests through Oil Pixels 1.5.0. It is for maintainers changing a calculation, adding a field workflow or preparing a release. Read [Contributing](../CONTRIBUTING.md) for the documentation expected with changes.
+
+## Release 1.5.0
+
+- `importer.js` holds source rows, mappings, bounded undo and page-spanning selection in memory. `Bulk.php` resolves optional gas before write. `operations.php` uses the same rule for single reports. `Platform.php` and `Portable.php` migrate existing data. [Import semantics](import.md) and [OSDU mapping](osdu.md) document null handling.
+- `language.js` translates known UI text, preserving the underlying values and English source nodes. Use `translate="no"` on user content. `Study.t` selects bilingual labels in generated study views. Respond to `op-language` and unregister handlers when the view closes.
+- `studies.js` provides display conversions, controls and exports for `course-*.js`. [PTA](pta.md) separates the kernel from presentation. [OPM](opm.md) runs outside the web request. [Python](python.md) uses a separate command line.
+- `Links.php` stores append-only completion routing. `hub.js` builds the catalog and downloadable run records. [Blueprint](blueprint.md) describes interfaces and limits.
+- [Queries](queries.md) and [alerts](alerts.md) read existing API actions. [Operations](enterprise.md) uses the authenticated project store with revision checks. [Economics](economics.md) keeps cases in the tab and exports a replayable file.
 
 ## Application boundaries
 

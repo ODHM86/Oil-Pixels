@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict');
+const evaluate=require('../public/assets/alerts');
+const limits={target:200,wor:1,gor:500,flow:10,pressure:10};
+const days=[1,29,30,31].map(d=>({day:'2025-01-'+String(d).padStart(2,'0'),oil:100,water:d===1?100:150,gas:d===31?null:0}));
+const ids=(a,b={})=>evaluate(a,b,limits).map(r=>r.id);
+assert.deepEqual(ids(days),['missing-gas','oil','wor','wor-rise']);
+days.at(-1).gas=100;
+assert.deepEqual(ids(days.slice(2)),['wor','gor']);
+days.at(-1).gas=0;
+assert.deepEqual(ids(days.slice(2)),['wor']);
+const rows=Array.from({length:7},(_,i)=>({t:1000+i*10,quality:'good',values:{flow_out_gpm:500,flow_in_gpm:400,
+  pit_bbl:i===0?130:100,h2s_ppm:15,standpipe_psia:i===6?1500:1000}}));
+const drilling={rows,enabled:true,now:1061};
+assert.deepEqual(ids([],{drilling}),['h2s','pit','flow','standpipe_psia']);
+rows[2].quality='bad';
+assert.deepEqual(ids([],{drilling}),['h2s']);
+drilling.now+=200;
+assert.deepEqual(ids([],{drilling}),['offline-drilling']);
+assert.deepEqual(ids([],{production:{enabled:true,now:1000,rows:[{quality:'good',t:1000,values:{oil_stbd:0,choke_pct:1}}]}}),['zero']);
+console.log('Alert windows, staleness, target, pressure, quality breaks and missing gas passed.');

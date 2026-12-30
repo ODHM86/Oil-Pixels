@@ -17,4 +17,6 @@
 
 !tools/
 !tools/import.php
+!tools/documentation.php
+!LICENSE
 !tools/osdu.php

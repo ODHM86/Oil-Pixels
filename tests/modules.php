@@ -48,6 +48,12 @@ foreach ($cases as $id=>$answers) {
 }
 $raw=file_get_contents(__DIR__.'/../public/samples/production-check.opmodule.json');
 $m=FieldModule::read($raw);
+// The 2.0 envelope declares provenance while the calculator remains formula/1.
+$envelope=$m+['schema_version'=>'2.0.0','domains'=>['surveillance'],'unit_systems'=>['FIELD','METRIC'],
+    'determinism'=>['engine'=>'oilpixels.formula/1','tolerance'=>1e-6]];
+checkModule(FieldModule::read(json_encode($envelope))['domains']===['surveillance'],'Typed envelope.');
+foreach (['domains'=>[],'unit_systems'=>['FIELD'],'determinism'=>['engine'=>'other','tolerance'=>1e-6]] as $key=>$value)
+    rejectsModule(fn()=>FieldModule::read(json_encode([$key=>$value]+$envelope)));
 $inputs=['qo'=>200,'qw'=>200,'gor'=>1200];
 checkModule(array_column(FieldModule::calculate($m,$inputs),'value')===[240.0,400.0,50.0],'Manual calculation failed.');
 rejectsModule(fn()=>FieldModule::calculate($m,[]));

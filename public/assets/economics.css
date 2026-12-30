@@ -1,0 +1,48 @@
+/* Keep the seven-step case navigable on small displays, including the
+ * verification hash. The print view contains the signed report only. */
+.eco .eco-nav {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.eco .eco-nav button {height:auto;min-height:66px;display:block;text-align:left;padding:9px 10px;white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.3}
+.eco .eco-nav small {display:block;color:inherit;font-size:11px;opacity:.85}
+.eco .eco-nav button[aria-pressed=true] {background:#086c60;color:#fff;border-color:#086c60}
+.eco .eco-head {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.eco .eco-head small {color:#007360;letter-spacing:.12em;font-weight:bold}
+.eco .eco-head h2 {margin:2px 0;font-size:21px;overflow-wrap:anywhere}
+.eco :is(h3,label,input,small,button) {max-width:100%;overflow-wrap:anywhere}
+.eco button {white-space:normal;height:auto;min-height:34px}
+.eco .line {gap:7px;margin-bottom:12px}
+.eco .study-grid {grid-template-columns:minmax(310px,.86fr) minmax(0,1.14fr)}
+.eco #eco-form {min-width:0}
+.eco #eco-form input[type=file] {font-size:12px;padding:5px;min-height:35px}
+.eco .eco-imports {margin:12px 0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.eco .eco-imports label {min-width:0;font-size:13px;line-height:1.4;margin:0;display:flex;flex-direction:column;justify-content:end}
+.eco .study-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;font-size:13px;overflow-wrap:anywhere}
+.eco .study-row b {text-align:right}
+.eco .eco-kpis {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px;margin-bottom:14px}
+.eco .eco-kpis div {border-radius:8px;background:#e6f6f2;padding:12px;display:grid;align-content:space-between;gap:3px;overflow-wrap:anywhere}
+.eco .eco-kpis b {font-variant-numeric:tabular-nums;color:#06584e;font-size:clamp(16px,1.4vw,22px)}
+.eco .eco-audit {margin-top:16px;overflow-wrap:anywhere}
+.eco .eco-audit small {display:block;font:11px/1.45 ui-monospace,monospace;margin:6px 0}
+.eco .eco-audit .line {margin:16px 0}
+.eco .eco-tornado {display:grid;grid-template-columns:minmax(58px,1fr) minmax(72px,auto) minmax(70px,1.3fr) minmax(72px,auto);font-variant-numeric:tabular-nums;gap:5px;align-items:center;font-size:12px;line-height:2}
+.eco .eco-tornado span {text-align:right;overflow-wrap:anywhere}
+.eco .eco-note,.eco .eco-flags p,.eco [role=alert] {color:#8b440c;background:#fff3db;border-radius:7px;padding:9px;margin:9px 0;font-size:13px;overflow-wrap:anywhere}
+.eco .eco-flags {max-height:180px;overflow:auto}
+@media(max-width:1040px) {
+ .eco .eco-nav {grid-template-columns:repeat(4,minmax(0,1fr))}
+ .eco .study-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:550px) {
+ .eco .eco-nav {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .eco .eco-nav button {min-height:39px;font-size:12px;padding:6px}
+ .eco .eco-nav small {display:inline;margin-right:5px}
+ .eco .study-box {padding:14px}
+ .eco .study-row {grid-template-columns:1fr 1fr}
+ .eco .eco-tornado {grid-template-columns:1fr 1fr 1fr}
+ .eco .eco-tornado strong {grid-column:1/-1}
+}
+@media print {
+ body:has(.eco #eco-audit) :is(#root,main,#content,.eco,.eco .study-grid) {display:block!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}
+ body:has(.eco #eco-audit) :is(aside,header,nav,button,.heading,.eco-nav,.eco-head,#eco-form,#notice) {display:none!important}
+ .eco #eco-result .study-box {border:none;box-shadow:none;padding:5mm}
+ .eco #eco-result .study-row {padding:7px 0}
+}

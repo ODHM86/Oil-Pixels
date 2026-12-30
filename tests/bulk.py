@@ -79,12 +79,41 @@ def production(client, fid, a, b):
     print('Passed production batch validation, derivation, policies and stale previews')
 
 
+def optional_gas(client, fid, a, b):
+    day = '2024-03-01'
+    row = dict(well_id=a['id'], day=day, oil=100, water=25, hours=24)
+    interval = dict(field=fid, start=day, end=day)
+    client.api('record', **row)
+    data = dict(kind='production', field=fid, policy='upsert',
+                rows=[dict(row, well_id=b['id'], qg=12.5)])
+    submit(client, data, (1, 0, 0))
+    result = client.api('production', **interval)
+    original, measured = result['rows']
+    check(original['gas'] is None and float(measured['gas']) == 12.5 and
+          result['series'][0]['gas'] is None and result['total']['gas'] is None and
+          float(result['total']['oil']) == 200, 'Partial gas totals must remain unknown')
+    check(client.api('production', export=True, **interval)['rows'] == result['rows'],
+          'Export keeps missing gas')
+    check(client.api('dashboard', field=fid, end=day, days=1)['series'][0]['gas'] is None,
+          'Dashboard does not hide missing gas')
+    submit(client, dict(data, rows=[dict(row, gas=0), dict(row, well_id=b['id'], gas='')]), (0, 2, 0))
+    result = client.api('production', **interval)
+    updated, prior = result['rows']
+    check(float(updated['gas']) == 0 and float(prior['gas']) == 12.5 and
+          float(result['total']['gas']) == 12.5, 'Measured zero and blank upsert')
+    client.api('record', **dict(row, id=updated['id'], version=updated['version'], gor=500))
+    client.api('record', **dict(row, id=updated['id'], version=updated['version']+1, gas=None))
+    check(float(client.api('production', **interval)['total']['gas']) == 62.5,
+          'Editor derives gas then preserves it on blank correction')
+    print('Passed unknown, measured zero, derived and preserved gas across API and export')
+
+
 def logs(client, fid, a, b):
     first = dict(well_id=a['id'], depth=1000, values={'GR': 80.125, 'SP': -10})
     second = dict(well_id=a['id'], depth=999.1234, values={'GR': 0})
     third = dict(well=b['name'], depth=1000, values={'SP': -90})
     data = dict(kind='logs', field=fid, policy='insert', log_name='Open hole',
-                units={'GR': 'API', 'SP': 'mV'}, rows=[first, second, third])
+                units={'GR': 'API', 'SP': 'mV'}, types={'GR':'gr','SP':'sp'}, rows=[first, second, third])
     scope = dict(field=fid, well_id=a['id'])
     name = dict(scope, log_name=data['log_name'])
     duplicate = dict(first, depth=1000.0001)
@@ -93,7 +122,7 @@ def logs(client, fid, a, b):
     submit(client, data, (3, 0, 0))
     info, = client.api('wellLogs', **scope)['logs']
     check(info == dict(log_name='Open hole', min_depth=999.123, max_depth=1000,
-                       count=2, units=data['units']), 'Log ranges and units')
+                       count=2, units=data['units'], types=data['types'], version=1), 'Log ranges and units')
     check(client.api('wellLogs', field=fid, well_id=b['id'])['logs'][0]['units'] == {'SP': 'mV'},
           'Independent curve headers per well')
     page = client.api('logSamples', **name, offset=1, limit=1)
@@ -105,7 +134,7 @@ def logs(client, fid, a, b):
     client.api('logSamples', 422, **name, from_depth=100, to_depth=50)
     client.api('logSamples', 422, **name, limit=5001)
     client.api('wellLogs', 422, field=fid + 1, well_id=a['id'])
-    upsert = dict(data, policy='upsert', rows=[dict(first, values={'GR': 43})])
+    upsert = dict(data, policy='upsert', types={}, rows=[dict(first, values={'GR': 43})])
     rejected = client.api('bulkPreview', **dict(upsert, units={'GR': 'wrong'}))
     check(rejected['error_count'] == 1 and not rejected['token'], 'Unit change rejected')
     stale = client.api('bulkPreview', **upsert)['token']
@@ -120,6 +149,17 @@ def logs(client, fid, a, b):
     snapshots = [json.loads(row['changes']) for row in audit if row['action'] == 'Updated log sample']
     check(any(e['before']['readings']['GR'] == 80.125 and e['after']['readings']['GR'] == 43
               for e in snapshots), 'Corrections retain before and after in audit')
+    header, = client.api('wellLogs', **scope)['logs']
+    check(header['types'] == data['types'], 'Auto correction retains explicit main log assignments')
+    args = dict(name, version=header['version'], types={'GR':'gr','RHOB':'density'})
+    client.api('mapLogTypes', 403, csrf=False, **args)
+    client.api('mapLogTypes', 422, **dict(args, types={'RHOB':'unknown'}))
+    stale = client.api('bulkPreview', **upsert)['token']
+    client.api('mapLogTypes', **args)
+    client.api('mapLogTypes', 422, **args)
+    client.api('bulkCommit', 409, token=stale, **upsert)
+    check(client.api('wellLogs', **scope)['logs'][0]['types'] == args['types'] and
+          client.api('logSamples', **name) == samples, 'Remapping preserves the original measurements')
     print('Passed well log storage, sparse updates, unit checks, paging and audit history')
 
 
@@ -163,6 +203,7 @@ def main():
     try:
         fid, a, b = fixture(client)
         production(client, fid, a, b)
+        optional_gas(client, fid, a, b)
         logs(client, fid, a, b)
         if args.large:
             large(client, fid, a)

@@ -30,6 +30,37 @@ function installPortableSchema(): void {
     global $db;
     $db->exec(file_get_contents(__DIR__.'/portable.sql'));
 }
+/**
+ * SQLite cannot relax NOT NULL in place on all supported versions. Rebuild
+ * only the stock production table, using the same schema as a new install.
+ * No application table references a report by foreign key. Refuse custom
+ * dependencies rather than renaming or deleting them during the rebuild.
+ * The caller holds the installer lock and commits after recording the version.
+ */
+function makePortableGasOptional(): void {
+    global $db;
+    if (!$db->inTransaction()) throw new LogicException('Missing migration transaction.');
+    $columns=array_column(allRows('PRAGMA table_info(sf_production)'),null,'name');
+    if (isset($columns['gas']) && !$columns['gas']['notnull']) return;
+    $names='id,well_id,day,oil,gas,water,hours,whp,notes,updated_by,updated_at,version';
+    if (implode(',',array_keys($columns))!==$names || one("SELECT name FROM sqlite_master
+        WHERE (tbl_name='sf_production' AND type IN ('index','trigger') AND sql IS NOT NULL
+            AND name NOT IN ('ix_production_day','sf_production_stamp'))
+        OR (tbl_name<>'sf_production' AND lower(sql) LIKE '%sf_production%') LIMIT 1"))
+        throw new RuntimeException('Unexpected sf_production schema or dependencies.');
+    // Undo may have removed the last report. Retain even the unused high ID
+    // so an old journal entry can never refer to a newly inserted report.
+    $sequence=one("SELECT seq FROM sqlite_sequence WHERE name='sf_production'")['seq']??0;
+    $db->exec('DROP TRIGGER IF EXISTS sf_production_stamp;
+        DROP INDEX IF EXISTS ix_production_day;
+        ALTER TABLE sf_production RENAME TO sf_production_before_150');
+    installPortableSchema();
+    $db->exec("INSERT INTO sf_production ($names) SELECT $names FROM sf_production_before_150");
+    $db->exec('DROP TABLE sf_production_before_150');
+    query("UPDATE sqlite_sequence SET seq=CAST(? AS INTEGER) WHERE name='sf_production' AND seq<CAST(? AS INTEGER)",[$sequence,$sequence]);
+    if (one('PRAGMA foreign_key_check(sf_production)'))
+        throw new RuntimeException('Production migration failed a foreign key check.');
+}
 /** Translate fixed internal statements only. User values remain bound parameters. */
 function portableSQL(string $sql): string {
     $sql=preg_replace_callback('/(?:UTC_TIMESTAMP|NOW)\(\)\s*([+-])\s*INTERVAL\s+(\d+)\s+(MINUTE|HOUR|DAY)/i',

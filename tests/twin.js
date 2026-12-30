@@ -216,3 +216,36 @@ for (const view of ['home', 'floor', 'plant', 'deck']) {
   }
 }
 console.log('Twin checks passed for modeling, units, scenario stops, telemetry quality, decision replay, 3D geometry and cameras.');
+
+// Gas missing from a daily report is different from a reported zero.
+const gasRows=M.replay([{...w,gas:null},{...w,gas:0}]);
+assert.equal(gasRows[0].values.gas_mscfd,0);
+assert.equal(gasRows[0].values.gor,0);
+assert.equal(gasRows[1].values.gas_mscfd,null);
+assert.equal(gasRows[1].values.gor,null);
+assert.equal(M.defaults('production',{...w,gas:null}).gor,800);
+const sites=vm.runInContext('TwinSites',context);
+for(const env of ['pad','shelf','deep']){
+  for(const mode of ['production','drilling']){
+    for(const source of ['gateway','model']){
+      const parts=sites.parts(env,mode,source);
+      assert.equal(parts.length,6);
+      const svg=sites.draw(env,parts);
+      assert.equal((svg.match(/data-part=/g)||[]).length,6);
+      assert.doesNotMatch(svg,/NaN|undefined/);
+      for(const p of parts){
+        assert.ok(M.channels(mode,source).includes(p.key));
+        for(const level of ['overview','facility','component']){
+          const [x,y,w,h]=sites.bounds(p,level).split(' ').map(Number);
+          assert.ok(x>=0&&y>=0&&x+w<=800&&y+h<=380);
+          assert.ok(x<=p.x&&x+w>=p.x&&y<=p.y-p.h&&y+h>=p.y-p.h);
+        }
+      }
+    }
+  }
+}
+assert.equal(sites.state('gas_mscfd',gasRows[1],true,{}),'missing');
+assert.equal(sites.state('gas_mscfd',gasRows[0],true,{}),'present');
+assert.equal(sites.state('gas_mscfd',gasRows[0],true,{gas_mscfd:{low:1}}),'warn');
+assert.equal(sites.state('gas_mscfd',{quality:'bad'},false,{}),'bad');
+console.log('Passed twin site maps, channel binding, focus, quality and missing-gas checks.');

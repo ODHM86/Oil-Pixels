@@ -9,8 +9,11 @@ if ($argc!==4 || !class_exists('ZipArchive') || !function_exists('sodium_crypto_
     exit("Usage with PHP zip and sodium: php tools/package.php <from-version[,from-version]> <private-key-file> <new.zip>\n");
 [, $from, $keyfile, $out]=$argv;
 $sources=explode(',',$from);
-if (count(array_unique($sources))!==count($sources) || array_diff($sources,['1.1.0','1.2.0','1.2.1','1.3.0']))
-    throw new InvalidArgumentException('Use 1.1.0, 1.2.0, 1.2.1 or 1.3.0, optionally separated by a comma.');
+if (count(array_unique($sources))!==count($sources) || array_diff($sources,['1.1.0','1.2.0','1.2.1','1.3.0','1.4.0']))
+    throw new InvalidArgumentException('Use 1.1.0, 1.2.0, 1.2.1, 1.3.0 or 1.4.0, optionally separated by a comma.');
+// The product identifier changed in 1.4. Keep verifiers from different generations separate.
+if (in_array('1.4.0',$sources,true) && count($sources)>1)
+    throw new InvalidArgumentException('Build the 1.4.0 upgrade separately.');
 foreach ($sources as $source) {
     if (!version_compare($source,OILPIXELS_VERSION,'<')) throw new InvalidArgumentException('Choose an earlier release.');
 }

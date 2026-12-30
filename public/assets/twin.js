@@ -53,7 +53,7 @@ const TwinModel = (() => {
         ...r,
         liquid: q,
         wcut: q > 0 ? (100 * r.water_bbld) / q : null,
-        gor: r.oil_stbd > 0 ? (1000 * r.gas_mscfd) / r.oil_stbd : null,
+        gor: r.oil_stbd > 0 && Number.isFinite(r.gas_mscfd) ? (1000 * r.gas_mscfd) / r.oil_stbd : null,
       };
     }
     const area = (Math.PI * r.bit_in ** 2) / 4;
@@ -70,7 +70,7 @@ const TwinModel = (() => {
       return { wob_klbf: 18, rpm: 95, torque_lbft: 6000, bit_in: 8.5, rop_ft_h: 42, ropTarget: 54 };
     const q = +w.oil + +w.water;
     const cut = q > 0 ? (100 * w.water) / q : 20;
-    const gor = +w.oil > 0 ? Math.min(100000, (1000 * w.gas) / w.oil) : 800;
+    const gor = +w.oil > 0 && w.gas != null ? Math.min(100000, (1000 * w.gas) / w.oil) : 800;
     return { step: 30, wcut: cut, gor, tau: 6 };
   }
   function validate(mode, inputs) {
@@ -144,7 +144,7 @@ const TwinModel = (() => {
         values: properties('production', {
           oil_stbd: +r.oil,
           water_bbld: +r.water,
-          gas_mscfd: +r.gas,
+          gas_mscfd: r.gas == null ? null : +r.gas,
           whp_psia: r.whp == null ? null : +r.whp,
         }),
       }));
@@ -445,17 +445,155 @@ const TwinScene = (() => {
 })();
 
 
+// Schematic cross sections. Part IDs are local to this drawing, never plant
+// asset IDs. Every trend is the chosen well's existing channel at the cursor.
+const TwinSites = (() => {
+  const names = {rig:'Offshore rig · 3D',pad:'Onshore pad',shelf:'Shallow water',deep:'Deepwater'};
+  const repeat = (n,f) => Array.from({length:n},(_,i)=>f(i)).join('');
+  const line = (d,c,w=2) => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none"/>`;
+  const rect = (x,y,w,h,c,r=0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`;
+  const metal='url(#twSteel)',red='#e36e3b',gold='#ffc459',steel='#9cb6c3',ink='#143245',cream='#d7e7e7',teal='#13a697';
+  const translate=(x,y,body,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})">${body}</g>`;
+  function pipe(d,phase='feed'){
+    const c={oil:'#53efbc',gas:'#ffb453',water:'#4cb4ff',feed:'#b3ede6',spin:gold}[phase];
+    return line(d,'#163043',9)+line(d,steel,5)+`<path class="twFlow twF-${phase}" d="${d}" fill="none" stroke="${c}" stroke-width="4"/>`;
+  }
+  const rail=(x,y,n)=>translate(x,y,line(`M0 0h${12*n}M0 -6h${12*n}`,gold,1.5)+repeat(n+1,i=>line(`M${12*i} 5v-12`,gold,1.6)));
+  function tower(){
+    return line('M-32 0L-14 -114H14L32 0M-18 -90H18M-24 -60H24M-28 -30H28',cream,4)+
+      line('M-32 0L28 -30L-24 -60L18 -90L-14 -114M32 0L-28 -30L24 -60L-18 -90L14 -114',red,3)+
+      rect(-19,-120,38,7,red)+rail(-18,-124,3)+rect(-38,-8,76,8,teal)+
+      line('M0 -112V-65',gold,3)+rect(-8,-65,16,18,gold,2)+pipe('M0 -47V4','spin');
+  }
+  function tank(){
+    return rect(-29,-61,58,61,metal,4)+`<ellipse cy="-60" rx="29" ry="6" fill="${cream}"/>`+
+      rect(-29,-48,58,5,teal)+rect(-29,-11,58,5,teal)+rect(-6,-71,12,6,steel)+
+      line('M-19 0v-64M-11 0v-64',ink,1.3)+repeat(9,i=>line(`M-19 ${-4-i*7}h8`,ink,1.5));
+  }
+  function separator(){
+    return rect(-31,-22,7,22,steel)+rect(22,-22,7,22,steel)+rect(-55,-48,110,40,metal,20)+
+      rect(-36,-48,5,40,teal)+rect(31,-48,5,40,teal)+line('M-9 -49v-10h23v11',gold,4)+
+      rect(-16,-34,32,11,ink,3)+rect(-12,-31,24,2,teal);
+  }
+  function tree(){
+    return rect(-24,-5,48,5,steel)+rect(-8,-58,16,54,metal)+
+      repeat(4,i=>rect(-13,-52+13*i,26,4,gold,1))+rect(-30,-31,60,11,teal,2)+
+      rect(-35,-34,6,17,red)+rect(29,-34,6,17,red)+rect(-12,-64,24,9,red,1);
+  }
+  function pump(){
+    return rect(-38,-6,76,6,ink)+rect(-34,-29,44,23,teal,4)+repeat(6,i=>rect(-31+6*i,-28,2,19,steel))+
+      rect(8,-35,23,29,metal,5)+rect(7,-38,25,5,red)+rect(13,-43,13,5,steel);
+  }
+  function bop(){
+    return rect(-34,-4,68,4,gold)+line('M-26 -4V-64H26V-4',gold,3)+rect(-10,-80,20,80,metal)+
+      repeat(3,i=>rect(-19,-58+i*18,38,14,red,2)+rect(-8,-58+i*18,16,14,ink));
+  }
+  const rig = () => rect(-71,-18,142,18,ink)+rect(-74,-22,148,7,red)+rail(-72,-27,12)+translate(0,-22,tower());
+  const topsides=()=>rect(-65,-30,130,30,cream)+rect(-70,-34,140,6,teal)+rect(-46,-54,70,20,cream)+
+    repeat(5,i=>rect(-37+12*i,-48,8,7,ink))+repeat(8,i=>rect(-54+14*i,-21,10,9,ink))+line('M0 -54v-32',gold,2);
+  const ship=()=>`<path d="M-123 -31H120L93 0H-106Z" fill="#bc4a33"/>`+
+    rect(-119,-30,235,12,ink)+rail(-114,-36,19)+translate(56,-37,topsides(),.72)+
+    translate(-59,-38,tank(),.62)+translate(-17,-38,tank(),.62);
+  const flare=()=>line('M0 0L84 -74L25 0Z M19 -16l12 2 -1 -12 13 1 1 -13 10 1',gold,4)+line('M84 -74l5 -10',steel,6);
+  const manifold=()=>line('M-40 -28H40M-40 -8H40',steel,8)+repeat(4,i=>translate(-32+i*21,-18,
+    rect(-4,-21,8,39,metal)+rect(-7,-26,14,7,gold)+rect(-6,-5,12,9,teal)));
+  const mud=()=>rect(-47,-31,94,31,teal,2)+rail(-48,-36,8)+repeat(4,i=>rect(-42+23*i,-25,16,18,ink,1));
+  // x,y is the equipment base. Tags remain attached when zooming the viewBox.
+  function parts(site,mode,source){
+    const pressure=source==='model'?'pwf_psia':'whp_psia';
+    const drill=mode==='drilling';
+    const part=(title,x,y,art,p,d,h=40,size=1)=>({title,x,y,art,key:drill?d:p,h,size});
+    if(site==='pad')return [
+      part('Land rig',117,213,tower,pressure,'rpm',110,1.18),
+      part('Mud tanks',125,309,mud,'water_bbld','torque_lbft',28),
+      part('Wellhead tree',265,211,tree,'liquid','wob_klbf',48),
+      part('Three-phase separator',432,205,separator,'gas_mscfd','mse',42),
+      part('Tank battery',653,201,()=>tank()+translate(64,0,tank()),'oil_stbd','md_ft',57),
+      part('Injection pump',547,307,pump,'water_bbld','rop_ft_h',33)
+    ];
+    if(site==='shelf')return [
+      part('Jack-up rig',155,191,rig,pressure,'rpm',125),
+      part('Conductor pipes',190,322,()=>repeat(3,i=>rect(-20+i*16,-130,7,130,metal)),'liquid','md_ft',69),
+      part('Riser clamps',420,326,()=>rect(-6,-128,12,128,metal)+repeat(4,i=>rect(-10,-115+i*29,20,7,red)),pressure,'wob_klbf',57),
+      part('Three-phase separator',478,171,separator,'wcut','mse',38),
+      part('Export pump',586,171,pump,'oil_stbd','torque_lbft',32),
+      part('Flare boom',699,173,()=>translate(-51,0,flare()),'gas_mscfd','rop_ft_h',43)
+    ];
+    return [
+      part('Drillship',137,140,()=>ship()+translate(-38,-63,tower(),.53),pressure,'rpm',72,.88),
+      part('Marine riser',150,260,()=>rect(-4,-123,8,123,metal)+repeat(4,i=>rect(-6,-115+i*29,12,9,gold)),pressure,'md_ft',51),
+      part('Subsea BOP',150,335,bop,'liquid','wob_klbf',44),
+      part('Subsea tree',345,335,tree,'wcut','mse',49),
+      part('Export manifold',541,331,manifold,'gas_mscfd','torque_lbft',39),
+      part('Production vessel',645,138,ship,'oil_stbd','rop_ft_h',68)
+    ];
+  }
+  function background(site){
+    const ground=site==='pad',sea=site==='deep'?129:218;
+    return `<defs><linearGradient id="twSteel"><stop stop-color="#688395"/><stop offset=".34" stop-color="#eff8fa"/>
+      <stop offset=".8" stop-color="#a1b7bf"/><stop offset="1" stop-color="#526474"/></linearGradient>
+      <linearGradient id="twSea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#19798b"/><stop offset="1" stop-color="#09233b"/></linearGradient>
+      <linearGradient id="twSky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#436986"/><stop offset="1" stop-color="#add9e7"/></linearGradient>
+      </defs>`+rect(0,0,800,380,'url(#twSky)')+
+      (ground?`<path d="M0 123L90 103L128 113L222 103L264 65L324 65L375 111L446 119L524 82L594 74L665 107L728 88L800 113V380H0Z" fill="#a37757"/>
+        <path d="M0 148L82 132L161 156L261 120L390 132L481 109L608 147L800 108V380H0Z" fill="#cc9967"/>
+        <path d="M0 206L147 142H689L800 216V380H0Z" fill="#8d7f70"/>
+        <path d="M0 244H800M313 244L207 380" stroke="#ac9981" stroke-width="39" fill="none"/>`+
+        pipe('M117 196H265V182H384')+pipe('M475 179H653V155','oil')+pipe('M432 189V281H540','water')+
+        rect(48,212,268,7,ink)+rect(362,204,141,7,ink)+rect(601,201,160,7,ink):
+        rect(0,sea,800,380-sea,'url(#twSea)')+
+        repeat(24,i=>line(`M${i*35-10} ${sea+3+(i%4)*4}l17 0 4 -1`,'#89dbdf',1.5))+
+        `<path d="M0 313Q80 305 160 322T380 325T595 319T800 317V380H0Z" fill="#4c6976"/>`+
+        (site==='shelf'?repeat(2,i=>translate(99+i*96,325,rect(-5,-249,10,249,metal)+repeat(7,j=>rect(-7,-25-j*34,14,5,gold))))+
+          rect(344,172,342,26,ink)+rect(340,170,350,8,red)+rail(346,164,28)+
+          repeat(3,i=>translate(357+i*142,324,line('M0 0V-127',steel,11)))+
+          line('M357 195L499 324L641 195M357 324L499 195L641 324',steel,5)+
+          pipe('M190 185H421V151H430')+pipe('M515 153H562','oil')+pipe('M598 156H648','gas'):
+          pipe('M150 320H345V304H541V290Q651 288 653 129','feed')+
+          line('M345 299Q489 179 593 139',gold,3)+line('M539 305Q719 286 724 135',steel,3)));
+  }
+  function draw(site,items){
+    return `<svg class="twFieldMap" viewBox="0 0 800 380" role="group" aria-label="${names[site]}">
+      <g aria-hidden="true">${background(site)}</g>${items.map(({title,x,y,h,art,size},i)=>
+        `<g data-part="${i}" role="button" tabindex="0" aria-label="${title}">
+          <title>${title}</title>${translate(x,y,art(),size)}
+          <circle cx="${x}" cy="${y-h}" r="18" fill="none" stroke="white" stroke-width="2" class="twRing"/>
+          <circle cx="${x}" cy="${y-h}" r="14" class="twMarker" stroke="#0b2031" stroke-width="2"/>
+          <text x="${x}" y="${y-h+5}" fill="#071d30" text-anchor="middle" font-size="15" font-weight="700">${i+1}</text>
+        </g>`).join('')}</svg>`;
+  }
+  function bounds(item,focus){
+    if(focus==='overview')return '0 0 800 380';
+    const width=focus==='facility'?520:320,height=width*.475;
+    const x=Math.max(0,Math.min(800-width,item.x-width/2));
+    const y=Math.max(0,Math.min(380-height,item.y-item.h*.75-height/2));
+    return [x,y,width,height].join(' ');
+  }
+  function state(key,r,current,limits){
+    if(r?.quality==='bad')return 'bad';
+    const v=r?.values[key],range=limits[key]||{};
+    if(!current || !Number.isFinite(v))return 'missing';
+    if((Number.isFinite(range.low)&&v<range.low)||(Number.isFinite(range.high)&&v>range.high))return 'warn';
+    return 'present';
+  }
+  return {names,parts,draw,bounds,state};
+})();
+
+
 if (typeof window !== 'undefined')
   window.openTwin = async function (turn) {
     const M = TwinModel,
       fid = +db.field,
       content = $('#content');
+    // A jump from Alerts is single use and is limited to this field.
+    const initialWell = well(window.opTwinWell);
+    delete window.opTwinWell;
     if (!db.wells.length) {
       content.innerHTML = heading(addBtn()) + empty('Add a well to view its drilling and production twin.');
       return;
     }
     const alive = () => turn === requestId && content.isConnected && !!user;
-    let w = db.wells[0],
+    let w = initialWell || db.wells[0],
       mode = 'production',
       source = w.day ? 'history' : 'model',
       metric = !!window.sfUnits?.metric,
@@ -468,7 +606,7 @@ if (typeof window !== 'undefined')
       configured = false,
       clock = 0,
       clockRead = 0;
-    let offshore = null;
+    let offshore = null, environment='rig', focused=0, mapLevel='overview';
     const answers = [];
     let generation = 0,
       playTimer,
@@ -515,6 +653,117 @@ if (typeof window !== 'undefined')
       clearInterval(timeoutTimer);
       generation++;
     }
+    // Only the view changes. The active well, playback position, scenario
+    // draft, review bands and gateway subscription survive preset changes.
+    function displaySite() {
+      const site=get('#twEquipment');
+      offshore?.dispose();
+      offshore=null;
+      site.classList.toggle('twMapMode',environment!=='rig');
+      if(environment==='rig'){
+        site.innerHTML=TwinScene.draw(mode,source);
+        if(typeof TwinOffshore!=='undefined'){
+          try{offshore=TwinOffshore.mount(site,mode);}catch{offshore=null;}
+        }
+        for(const b of $$('[data-tw-tag]',site)){
+          b.onclick=()=>selectSignal(b.dataset.twTag);
+          b.onkeydown=e=>{
+            if(e.key!=='Enter' && e.key!==' ')return;
+            e.preventDefault();selectSignal(b.dataset.twTag);
+          };
+        }
+        return;
+      }
+      const items=TwinSites.parts(environment,mode,source);
+      focused=Math.max(0,items.findIndex(item=>item.key===signal));
+      site.innerHTML=`<div class="twMapToolbar">
+          <b>${TwinSites.names[environment]}</b>
+          <div class="twMapControls">
+          <button type="button" data-level="overview">Overview</button>
+          <button type="button" data-level="facility">Facility</button>
+          <button type="button" data-level="component">Component</button>
+          ${document.fullscreenEnabled?'<button type="button" id="twMapFull" aria-label="Toggle fullscreen">⛶</button>':''}
+          </div></div>
+          <div class="twMapViewport">${TwinSites.draw(environment,items)}</div>
+          <div class="twParts">${items.map((part,i)=>`<button type="button" data-map-item="${i}">
+            <b>${i+1}</b><span>${part.title}</span></button>`).join('')}</div>
+          <div class="twMapDetail">
+            <div class="twMapValues"><b id="twPart"></b><span id="twGauge"></span><b id="twMeasurement"></b>
+              <span id="twMapState"></span><small id="twAt"></small></div>
+            <small>${practice()?'Illustrative equipment · Select a signal to plot':'Illustration only. Values describe the selected well, not individual equipment.'}</small>
+            <details id="twMapChecks"><summary>Signal review</summary><div></div></details>
+            ${practice()?'':`<details id="twJobs"><summary>Completed work for this well</summary><div></div></details>`}
+          </div>`;
+      for(const b of $$('[data-part],[data-map-item]',site)){
+        const n=+(b.dataset.part??b.dataset.mapItem);
+        b.onclick=()=>{focused=n;selectSignal(items[n].key);};
+        if(b.matches('g'))b.onkeydown=e=>{
+          if(e.key!=='Enter' && e.key!==' ')return;
+          e.preventDefault();focused=n;selectSignal(items[n].key);
+        };
+      }
+      for(const b of $$('[data-level]',site))b.onclick=()=>{
+        mapLevel=b.dataset.level;equipment(active());
+      };
+      if(get('#twMapFull'))get('#twMapFull').onclick=guard(async()=>{
+        const stage=get('.twStage');
+        if(document.fullscreenElement===stage)await document.exitFullscreen();
+        else await stage.requestFullscreen();
+      });
+      const jobs=get('#twJobs');
+      if(jobs)jobs.ontoggle=guard(async()=>{
+        if(!jobs.open)return;
+        const body=$('div',jobs),n=generation;
+        body.textContent='Loading…';
+        const boards=await ProjectStore.list('enterprise');
+        if(!validTurn(n)||!body.isConnected)return;
+        if(!boards.length){body.textContent='No saved operations dashboards.';return;}
+        const latest=await ProjectStore.load(boards[0].id);
+        if(!validTurn(n)||!body.isConnected)return;
+        const {payload,run_id}=latest.data;
+        if(latest.kind!=='enterprise'||(await Enterprise.identity(payload,fid))!==run_id)
+          throw Error('Dashboard identity mismatch.');
+        if(!validTurn(n)||!body.isConnected)return;
+        const snapshot=Enterprise.validate(JSON.parse(payload),fid);
+        const orders=snapshot.orders.filter(o=>o.well_id===+w.id && o.status==='done')
+          .sort((a,b)=>b.closed.localeCompare(a.closed)).slice(0,5);
+        body.innerHTML=`<small>Latest dashboard</small> <b translate="no">${esc(latest.name)} · v${latest.version}</b>`+
+          (orders.length?orders.map(o=>`<div translate="no">${o.closed} · WO-${o.id} · ${esc(o.title)}</div>`).join(''):
+            '<small>No completed work for this well on that dashboard.</small>');
+      });
+    }
+    function mapReadout(r,current){
+      const items=TwinSites.parts(environment,mode,source);
+      if(items[focused].key!==signal){
+        const match=items.findIndex(item=>item.key===signal);
+        if(match>=0)focused=match;
+      }
+      const part=items[focused],selected=part.key===signal;
+      const states={bad:'Bad quality',missing:'Unavailable',warn:'Outside review range',present:'Reading available'};
+      const site=get('#twEquipment');
+      for(const item of $$('[data-part],[data-map-item]',site)){
+        const n=+(item.dataset.part??item.dataset.mapItem);
+        item.setAttribute('aria-pressed',String(selected && n===focused));
+        item.dataset.state=TwinSites.state(items[n].key,r,current,limits);
+      }
+      for(const b of $$('[data-level]',site))b.setAttribute('aria-pressed',String(mapLevel===b.dataset.level));
+      $('.twFieldMap',site).setAttribute('viewBox',TwinSites.bounds(part,mapLevel));
+      get('#twPart').textContent=selected?part.title:'Well signal';
+      get('#twGauge').textContent=label(signal);
+      get('#twMeasurement').textContent=value(signal,r?.values[signal])+' '+unit(signal);
+      const quality=TwinSites.state(signal,r,current,limits);
+      get('#twMapState').dataset.state=quality;
+      get('#twMapState').textContent=states[quality];
+      get('#twAt').textContent=r?stamp(r):'No current sample';
+      // Signal review is restricted to samples revealed at this cursor.
+      const checks=get('#twMapChecks > div');
+      const flags=get('#twEvents');
+      if(checks.dataset.signal!==signal||checks.dataset.sample!==String(r?.t)||checks.textContent!==flags.textContent){
+        checks.dataset.signal=signal;checks.dataset.sample=r?.t;
+        checks.replaceChildren(...Array.from(flags.childNodes,node=>node.cloneNode(true)));
+      }
+    }
+
     function setPage() {
       if (!keys().includes(signal)) signal = keys()[0];
       content.innerHTML =
@@ -546,15 +795,16 @@ if (typeof window !== 'undefined')
           ],
           metric ? 'metric' : 'field',
         )}
+        ${select('twSite','Site map',Object.entries(TwinSites.names),environment)}
         <div id="twStatus" role="status"></div>
       </section>
       <div id="twMessage"></div>
       <section class="card twStage" aria-label="Wellsite viewer">
         <div class="twOverview">
-          <div id="twEquipment">${TwinScene.draw(mode, source)}</div>
+          <div id="twEquipment"></div>
           <div class="twReadings">
             <div><small>${sourceNames[source]} · ${opNames[mode]}</small>
-              <h2>${practice() ? 'Training rig' : esc(w.name)}</h2><p id="twMotion"></p></div>
+              <h2${practice()?'':' translate="no"'}>${practice() ? 'Training rig' : esc(w.name)}</h2><p id="twMotion"></p></div>
             <div>${keys().map((k) => `<button type="button" data-tw-tag="${k}">
               <span>${label(k)}</span><strong data-tw-read="${k}">—</strong></button>`).join('')}</div>
             <small>Illustrative equipment · Select a signal to plot</small>
@@ -592,15 +842,11 @@ if (typeof window !== 'undefined')
       </div>
       <details class="card twNotes"><summary>Equations, units and limitations</summary>${explain()}</details>
     </div>`;
-      // Keep the cutaway and the complete signal workflow available on
-      // devices that cannot create a WebGL context.
-      if (typeof TwinOffshore !== 'undefined') {
-        try {
-          offshore = TwinOffshore.mount(get('#twEquipment'), mode);
-        } catch {
-          offshore = null;
-        }
-      }
+      displaySite();
+      get('[name=twSite]').onchange=e=>{
+        environment=e.target.value;mapLevel='overview';
+        displaySite();equipment(active());
+      };
       get('[name=twWell]').disabled = practice();
       get('[name=twWell]').onchange = guard(async (e) => {
         w = well(e.target.value);
@@ -623,14 +869,8 @@ if (typeof window !== 'undefined')
             await refreshSource();
           })),
       );
-      for (const b of $$('[data-tw-tag]', content)) {
+      for (const b of $$('.twReadings [data-tw-tag]', content))
         b.onclick = () => selectSignal(b.dataset.twTag);
-        if (b.matches('g')) b.onkeydown = (e) => {
-          if (e.key !== 'Enter' && e.key !== ' ') return;
-          e.preventDefault();
-          selectSignal(b.dataset.twTag);
-        };
-      }
       get('#twPlot').onchange = (e) => {
         plot = e.target.value;
         drawTrend(rows.slice(0, cursor + 1));
@@ -741,7 +981,7 @@ if (typeof window !== 'undefined')
       get('#twProjects').innerHTML = opts([
         ['', saved.length ? 'Load a scenario…' : 'No scenarios saved'],
         ...saved.map((r) => [r.id, r.name]),
-      ]);
+      ], undefined, true);
     }
     async function loadScenario(id) {
       const n = generation;
@@ -760,6 +1000,8 @@ if (typeof window !== 'undefined')
       const clean = M.validate(d.mode, d.inputs);
       w = well(d.well_id);
       mode = d.mode;
+      environment=Object.hasOwn(TwinSites.names,d.environment)?d.environment:'rig';
+      mapLevel='overview';
       source = 'model';
       reset();
       controls = clean;
@@ -782,7 +1024,7 @@ if (typeof window !== 'undefined')
     function saveScenario() {
       if (!canWrite() || !model()) return;
       if (!applyInputs(false, true)) return;
-      const d = { type: 'twin-v1', mode, well_id: +w.id, inputs: controls, signal, metric, limits, plot };
+      const d = { type: 'twin-v1', mode, environment, well_id: +w.id, inputs: controls, signal, metric, limits, plot };
       const n = generation;
       modal(
         'Save simulation',
@@ -884,6 +1126,7 @@ if (typeof window !== 'undefined')
       ${canWrite() ? '<button type="button" id="twSave">Save</button>' : ''}</div>
       <button type="button" class="wide" id="twHalt" aria-pressed="${!!controls.halt}">
         ${controls.halt ? 'Remove' : 'Simulate'} ${action} at 15 min</button></form>
+      ${mode==='production' && w.gas==null?'<small>No reported gas. Simulator GOR is an assumption.</small>':''}
       <small>Illustrative local model · No controller writes</small>`;
       get('#twHalt').onclick = guard(() => applyInputs(true));
       get('#twUndo').onclick = undoEdit;
@@ -943,6 +1186,7 @@ if (typeof window !== 'undefined')
       const current = !!r && !loading && !disconnected &&
         (!gateway() || M.status(r, clock + elapsed(), configured)[0] === 'online');
       const flow = TwinScene.flows(r?.values, current);
+      if(environment!=='rig')mapReadout(r,current);
       offshore?.update(flow, label(signal), value(signal, r?.values[signal]) + ' ' + unit(signal),
         current ? stamp(r) : 'No current sample');
       const site = get('#twEquipment');

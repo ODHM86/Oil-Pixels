@@ -8,6 +8,8 @@ require __DIR__.'/../src/Bulk.php';
 require_once __DIR__.'/../src/Platform.php';
 require_once __DIR__.'/../src/Telemetry.php';
 require_once __DIR__.'/../src/Modules.php';
+require_once __DIR__.'/../src/OPM.php';
+require_once __DIR__.'/../src/Links.php';
 secureHeaders();
 protect(function() {
     global $db,$user;
@@ -38,7 +40,7 @@ protect(function() {
     }
     if (preg_match('/^guest-[a-f0-9]{64}$/D',$cookie)) {
         if (getenv('SF_GUEST')==='0' || !installed() || !in_array('sqlite',PDO::getAvailableDrivers(),true)) fail('Sign in to continue.',401);
-        if (!in_array($action,['init','dashboard','production','compute','papers','telemetry','wellLogs','logSamples','projects','modules','logout'],true))
+        if (!in_array($action,['init','dashboard','production','compute','papers','telemetry','wellLogs','logSamples','projects','modules','opm','assetLinks','logout'],true))
             fail('Guest demo is read-only.',403);
         $user=guestWorkspace($sid,$action==='papers');
     } else $user=one('SELECT u.id,u.email,u.name,u.role,s.csrf FROM sf_sessions s JOIN sf_users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>NOW() AND u.enabled=1',[$sid]);
@@ -55,6 +57,8 @@ protect(function() {
     if ($action!=='logout' && !platformReady()) fail('Sign in as the original installer to upgrade the database for Oil Pixels '.OILPIXELS_VERSION.'.',409);
     switch ($action) {
         case 'modules': reply(moduleRequest($d));
+        case 'opm': reply(opmRequest($d));
+        case 'assetLinks': reply(assetLinks($d));
         case 'telemetry': reply(!empty($user['guest'])?['enabled'=>false,'now'=>time(),'rows'=>[]]:telemetryHistory($d));
         case 'projects':
         case 'project': reply(readProjects($d));
@@ -102,6 +106,7 @@ protect(function() {
     $db->beginTransaction();
     switch ($action) {
         case 'deleteAsset': deleteAsset($d);break;
+        case 'mapLogTypes': mapLogTypes($d);break;
         case 'undo': undoLatest($d);break;
         case 'addUser':
         case 'toggleUser':

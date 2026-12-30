@@ -1,0 +1,8 @@
+{
+  "operation": "wax",
+  "inputs": {
+    "length_m": 5000, "diameter_m": 0.15, "roughness_m": 0.000045,
+    "mass_kg_s": 8, "pressure_bara": 50, "temperature_K": 325, "ambient_K": 278,
+    "U_W_m2_K": 8, "measured_WAT_K": 303
+  }
+}

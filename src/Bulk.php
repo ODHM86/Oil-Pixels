@@ -16,20 +16,44 @@ function bulkPresent(mixed $v): bool {
     return $v!==null && (!is_string($v) || trim($v)!=='');
 }
 
+/**
+ * Resolve daily gas in Mscf for both the editor and sheet imports.
+ * Blanks preserve the locked report or stay unknown on insert. Explicit
+ * zero is a measurement. A GOR in scf/STB can replace a prior measurement.
+ */
+function productionGas(array $row,float $oil,?array $old): ?float {
+    $gas=$row['gas']??null;
+    if (bulkPresent($row['qg']??null)) {
+        if (bulkPresent($gas)) throw new InvalidArgumentException('Map gas only once, as gas or qg.');
+        $gas=$row['qg'];
+    }
+    $measured=bulkPresent($gas);
+    if (bulkPresent($row['gor']??null)) {
+        $gor=num($row['gor'],'GOR (scf/STB)',0,1e15);
+        if (!$oil) throw new InvalidArgumentException('GOR requires positive oil. For zero oil, report gas directly and leave GOR blank.');
+        if (!$measured) $gas=$gor*$oil/1000;
+    } elseif (!$measured) {
+        $gas=$old['gas']??null;
+        if ($gas===null) return null;
+    }
+    $gas=round(num($gas,'Gas (Mscf)',0,1e9),3);
+    if ($measured && isset($gor)) {
+        $actual=1000*$gas/$oil;
+        if (abs($actual-$gor)>max(1,.005*$actual))
+            throw new InvalidArgumentException('GOR disagrees with oil and gas. Check the gas units or leave GOR blank.');
+    }
+    return $gas;
+}
+
 /** Canonical storage units are STB, Mscf and bbl for one calendar day. */
 function bulkProduction(array $row,?array $old): array {
     $data=array_filter($row,'bulkPresent');
     unset($data['well'],$data['well_id'],$data['day']);
-    if (!$data || array_diff(array_keys($data),['oil','gas','water','gor','wcut','hours','whp','notes']))
+    if (!$data || array_diff(array_keys($data),['oil','gas','qg','water','gor','wcut','hours','whp','notes']))
         throw new InvalidArgumentException('Map at least one measurement and check the production columns.');
     $oil=round(num($data['oil']??$old['oil']??null,'Oil (STB)',0,1e9),3);
-    $gas=$data['gas']??$old['gas']??null;
+    $gas=productionGas($data,$oil,$old);
     $water=$data['water']??$old['water']??null;
-    if (isset($data['gor'])) {
-        $gor=num($data['gor'],'GOR (scf/STB)',0,1e15);
-        if (!$oil) throw new InvalidArgumentException('GOR requires positive oil. For zero oil, report gas directly and leave GOR blank.');
-        if (!isset($data['gas'])) $gas=$gor*$oil/1000;
-    }
     if (isset($data['wcut'])) {
         $cut=num($data['wcut'],'Water cut (%)',0,100);
         if (!isset($data['water'])) {
@@ -37,20 +61,14 @@ function bulkProduction(array $row,?array $old): array {
             $water=$oil*$cut/(100-$cut);
         }
     }
-    $gas=round(num($gas,'Gas (Mscf)',0,1e9),3);
     $water=round(num($water,'Water (bbl)',0,1e9),3);
-    if (isset($gor,$data['gas'])) {
-        $actual=1000*$gas/$oil;
-        if (abs($actual-$gor)>max(1,.005*$actual))
-            throw new InvalidArgumentException('GOR disagrees with oil and gas. Check the gas units or leave GOR blank.');
-    }
     if (isset($cut)) {
         if ($water+$oil<=0) throw new InvalidArgumentException('Water cut requires positive liquids.');
         if (isset($data['water']) && (abs(100*$water/($oil+$water)-$cut)>.10000001 || ($cut==100 && $oil>0)))
             throw new InvalidArgumentException('Water cut disagrees with oil and water. Use percent, or leave water cut blank.');
     }
     $hours=round(num($data['hours']??$old['hours']??24,'Hours',0,24),3);
-    if (!$hours && $oil+$gas+$water>0) throw new InvalidArgumentException('Nonzero volumes require positive producing hours.');
+    if (!$hours && ($oil>0 || $gas>0 || $water>0)) throw new InvalidArgumentException('Nonzero volumes require positive producing hours.');
     $whp=$data['whp']??$old['whp']??null;
     if ($whp!==null) $whp=round(num($whp,'Wellhead pressure (psia)',.001,50000),3);
     $notes=isset($data['notes'])?bulkText($data['notes'],'notes',500):($old['notes']??'');
@@ -74,6 +92,42 @@ function bulkUnits(mixed $columns): array {
         $units[$k]=bulkText($unit,"unit for $k",32);
     }
     return $units;
+}
+
+// Stable identifiers shared by the plot library and the mapping API. These
+// describe a measurement, never a conversion, rename or extra channel.
+const LOG_TYPES=[
+    'gr','k','u','th','sp','caliper','bit','deep','medium','shallow','flushed',
+    'conductivity','density','correction','pef','neutron','dphi','phit','phie',
+    'sonic','shear','sw','vsh','perm','temperature','pressure','other'
+];
+
+/** Only a known, measured mnemonic may have an explicit main log assignment. */
+function logTypes(mixed $input,array $units): array {
+    if (!is_array($input) || count($input)>100) throw new InvalidArgumentException('Check the main log mapping.');
+    $types=[];
+    foreach ($input as $name=>$type) {
+        $code=bulkCurve($name);
+        if (!isset($units[$code]) || isset($types[$code])) throw new InvalidArgumentException('Check the mapped curve codes.');
+        $types[$code]=choice($type,LOG_TYPES,'main log type');
+    }
+    return $types;
+}
+
+/**
+ * Keep 1.4 unit-only headers readable. @ is forbidden by bulkCurve, so this
+ * reserved key cannot collide with a channel or leak into sample exports.
+ */
+function logHeader(string $json): array {
+    $units=json_decode($json,true,32,JSON_THROW_ON_ERROR);
+    $types=$units['@types']??[];
+    unset($units['@types']);
+    return compact('units','types');
+}
+
+function logHeaderJSON(array $units,array $types): string {
+    if ($types) $units['@types']=$types;
+    return json_encode($units,JSON_THROW_ON_ERROR);
 }
 
 /** Sparse log rows merge by mnemonic. A missing measurement never clears a curve. */
@@ -132,7 +186,7 @@ function bulkLogHeaders(array $ids,string $log,bool $lock): array {
         $marks=implode(',',array_fill(0,count($group),'?'));
         $sql="SELECT well_id,curve_units,version FROM sf_well_logs WHERE log_name=? AND well_id IN ($marks)";
         foreach (allRows($sql.($lock?' FOR UPDATE':''),[$log,...$group]) as $l) {
-            $headers[$l['well_id']]=['version'=>$l['version'],'units'=>json_decode($l['curve_units'],true,32,JSON_THROW_ON_ERROR)];
+            $headers[$l['well_id']]=['version'=>(int)$l['version']]+logHeader($l['curve_units']);
         }
     }
     return $headers;
@@ -159,6 +213,7 @@ function bulkImport(array $d,bool $commit): array {
         throw new InvalidArgumentException('Preview this batch before saving.');
     $log=$kind==='logs'?bulkText($d['log_name']??null,'log name',90):null;
     $units=$log===null?[]:bulkUnits($d['units']??null);
+    $types=$log===null?[]:logTypes($d['types']??[],$units);
 
     $db->beginTransaction();
     try {
@@ -191,11 +246,11 @@ function bulkImport(array $d,bool $commit): array {
 
         $headers=$log===null?[]:bulkLogHeaders(array_keys($seen),$log,$commit);
         $existing=bulkExisting($keys,$log,$commit);
-        $newUnits=$changes=[];
+        $newUnits=$newTypes=$changes=[];
         $inserts=$updates=$skipped=0;
         // A preview token is tied to this session, payload, destinations and their versions.
         $hash=hash_init('sha256');
-        hash_update($hash,serialize([$user['id'],$user['csrf'],$field,$kind,$policy,$log,$units]));
+        hash_update($hash,serialize([$user['id'],$user['csrf'],$field,$kind,$policy,$log,$units,$types]));
         foreach ($keys as $i=>[$id,$index]) {
             $row=$input[$i];
             $old=$existing[$id][$index]??null;
@@ -214,6 +269,9 @@ function bulkImport(array $d,bool $commit): array {
                     $known+=array_intersect_key($units,$values);
                     if (count($known)>100) throw new InvalidArgumentException('This log would exceed 100 curves. Use a separate log.');
                     $newUnits[$id]=$known;
+                    // Ignored, skipped or all-null columns must never reclassify
+                    // an existing log. Several curve codes may share one type.
+                    $newTypes[$id]=array_intersect_key($types,$values)+($newTypes[$id]??$headers[$id]['types']??[]);
                     $previous=$old?json_decode($old['readings'],true,32,JSON_THROW_ON_ERROR):[];
                     $data=['readings'=>json_encode($values+$previous,JSON_THROW_ON_ERROR)];
                 }
@@ -234,7 +292,7 @@ function bulkImport(array $d,bool $commit): array {
                 $db->rollBack();
                 fail('The sheet or saved records changed. Preview again before saving. No rows were imported.',409);
             }
-            bulkWrite($changes,$wells,$log,$headers,$newUnits,$token);
+            bulkWrite($changes,$wells,$log,$headers,$newUnits,$newTypes,$token);
             $summary=($log===null?'Production':$log)." · Field $field · $inserts added, $updates updated, $skipped skipped";
             if ($log===null && $changes) {
                 // Capture generated primary keys after the inserts. Never infer
@@ -248,7 +306,7 @@ function bulkImport(array $d,bool $commit): array {
                 rememberProduction($summary,$journal);
             }
             $batch=substr($token,0,16);
-            audit('Spreadsheet import',$summary,compact('batch','field','kind','log','policy','units','rows','inserts','updates','skipped'));
+            audit('Spreadsheet import',$summary,compact('batch','field','kind','log','policy','units','types','rows','inserts','updates','skipped'));
         }
         $db->commit();
         return $result;
@@ -286,7 +344,7 @@ function bulkInsert(string $table,array $columns,array $rows,array $update=[],bo
     if ($rows) query(bulkInsertSql($table,$columns,count($rows),$update,$alias,isPortable()),array_merge(...$rows));
 }
 
-function bulkWrite(array $changes,array $wells,?string $log,array $headers,array $newUnits,string $token): void {
+function bulkWrite(array $changes,array $wells,?string $log,array $headers,array $newUnits,array $newTypes,string $token): void {
     global $user;
     if (!$changes) return;
     require_once __DIR__.'/setup.php';
@@ -294,8 +352,14 @@ function bulkWrite(array $changes,array $wells,?string $log,array $headers,array
     foreach (array_chunk($newUnits,50,true) as $group) {
         $create=$update=[];
         foreach ($group as $id=>$units) {
-            if (($headers[$id]['units']??null)===$units) continue;
-            $values=[$id,$log,json_encode($units,JSON_THROW_ON_ERROR)];
+            $before=$headers[$id]['types']??[];
+            $after=$newTypes[$id];
+            if (($headers[$id]['units']??null)===$units && $before==$after) continue;
+            if ($before!=$after) {
+                audit('Mapped log curves',$wells[$id]['name'].' · '.$log,
+                    ['batch'=>substr($token,0,16),'well_id'=>$id,'log_name'=>$log,'before'=>$before,'after'=>$after]);
+            }
+            $values=[$id,$log,logHeaderJSON($units,$after)];
             if (isset($headers[$id])) $update[]=$values;
             else $create[]=$values;
         }
@@ -337,9 +401,31 @@ function logWell(array $d): int {
     return $id;
 }
 
+/**
+ * Replace just the explicit display mappings for a single log set. Called in
+ * the API's authenticated writer transaction. The expected header revision
+ * prevents an older dialog from discarding a concurrent import or remapping.
+ */
+function mapLogTypes(array $d): void {
+    global $user;
+    if (!in_array($user['role']??null,['admin','engineer'],true)) fail('Read-only account.',403);
+    $id=logWell($d);
+    $log=bulkText($d['log_name']??null,'log name',90);
+    $version=bulkInteger($d['version']??null,'log version');
+    $header=bulkLogHeaders([$id],$log,true)[$id]??null;
+    if (!$header || $header['version']!==$version)
+        throw new InvalidArgumentException('The log changed. Reopen it before mapping curves.');
+    $types=logTypes($d['types']??null,$header['units']);
+    if ($types==$header['types']) return;
+    query('UPDATE sf_well_logs SET curve_units=?,version=version+1 WHERE well_id=? AND log_name=?',
+        [logHeaderJSON($header['units'],$types),$id,$log]);
+    audit('Mapped log curves',"#$id · $log",
+        ['well_id'=>$id,'log_name'=>$log,'before'=>$header['types'],'after'=>$types]);
+}
+
 function wellLogs(array $d): array {
     $id=logWell($d);
-    $logs=allRows('SELECT l.log_name,l.curve_units,s.min_depth,s.max_depth,s.n
+    $logs=allRows('SELECT l.log_name,l.curve_units,l.version,s.min_depth,s.max_depth,s.n
         FROM sf_well_logs l JOIN (
             SELECT log_name,MIN(depth) min_depth,MAX(depth) max_depth,COUNT(*) n
             FROM sf_log_samples WHERE well_id=? GROUP BY log_name
@@ -347,8 +433,8 @@ function wellLogs(array $d): array {
     return ['logs'=>array_map(static fn($l)=>[
         'log_name'=>$l['log_name'],'count'=>(int)$l['n'],
         'min_depth'=>(float)$l['min_depth'],'max_depth'=>(float)$l['max_depth'],
-        'units'=>json_decode($l['curve_units'],true,32,JSON_THROW_ON_ERROR)
-    ],$logs)];
+        'version'=>(int)$l['version']
+    ]+logHeader($l['curve_units']),$logs)];
 }
 
 function logSamples(array $d): array {
@@ -359,7 +445,7 @@ function logSamples(array $d): array {
     $args=[$id,$log];
     $header=one('SELECT curve_units FROM sf_well_logs WHERE well_id=? AND log_name=?',$args);
     if (!$header) throw new InvalidArgumentException('Select a log for this well.');
-    $units=json_decode($header['curve_units'],true,32,JSON_THROW_ON_ERROR);
+    $units=logHeader($header['curve_units'])['units'];
     $where=' FROM sf_log_samples WHERE well_id=? AND log_name=?';
     $min=num($d['from_depth']??0,'Top depth',0,1e6);
     $max=num($d['to_depth']??1e6,'Base depth',$min,1e6);

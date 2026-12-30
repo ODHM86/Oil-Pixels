@@ -517,8 +517,11 @@
   cursor: grab;
   touch-action: none;
   width: 100%;
-  height: clamp(290px, 31vw, 460px);
-  flex-grow: 1;
+  /* Size from the camera pane in both layouts. The backing buffer follows
+     these dimensions in twin3d.js and must never drive the pane's layout. */
+  position: absolute;
+  inset: 0;
+  height: 100%;
 }
 .twOcean canvas:active {
   cursor: grabbing;
@@ -573,7 +576,66 @@
   overflow: auto;
 }
 .twStage:fullscreen .twOverview {
-  flex: 1;
+  flex: 1 0 auto;
+  grid-template-rows: minmax(0, 1fr);
+}
+.twStage:fullscreen .twCanvasWrap {
+  min-height: min(210px, 28vh);
+}
+.twStage:fullscreen .twReadings {
+  overflow: auto;
+  align-content: safe center;
+}
+.twStage:fullscreen #twTime,
+.twStage:fullscreen #twDecision {
+  flex-shrink: 0;
+}
+/* Keep the scene and timeline together on tablets and small screens.
+   Landscape uses a scrollable side panel. Portrait uses a strip below. */
+@media (min-width: 1131px), (min-width: 640px) and (orientation: landscape) {
+  .twStage:fullscreen .twReadings {
+    contain: size;
+  }
+}
+@media (min-width: 640px) and (max-width: 1130px) and (orientation: landscape) {
+  .twStage:fullscreen .twOverview {
+    grid-template-columns: minmax(0, 1fr) clamp(190px, 29vw, 285px);
+  }
+  .twStage:fullscreen .twReadings {
+    border-top: 0;
+  }
+  .twStage:fullscreen .twReadings > div {
+    display: block;
+  }
+}
+@media (max-width: 639px), (max-width: 1130px) and (orientation: portrait) {
+  .twStage:fullscreen .twOverview {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .twStage:fullscreen .twReadings {
+    padding: 8px;
+    gap: 6px;
+  }
+  .twStage:fullscreen .twReadings h2 {
+    font-size: 14px;
+    margin: 0;
+  }
+  .twStage:fullscreen .twReadings > div:nth-child(2) {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .twStage:fullscreen .twReadings button {
+    display: grid;
+    justify-items: start;
+    flex: none;
+    width: auto;
+    background: #163448;
+    white-space: nowrap;
+  }
+  .twStage:fullscreen .twReadings button[aria-pressed='true'] {
+    border-color: #37bc9b;
+  }
 }
 .twStage:fullscreen #twEquipment svg {
   max-height: 78vh;
@@ -594,26 +656,31 @@
   margin-top: 3px;
 }
 @media (max-width: 580px) {
-  .twCamera { padding: 8px; }
+  .twCamera {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 8px;
+  }
+  .twCamera button {
+    padding: 5px 2px;
+    white-space: normal;
+  }
+  .twCamera button:last-child { margin-left: 0; }
   .twOcean button { font-size: 11px; }
   .twFlight button { font-size: 18px; }
 }
 
 .twCanvasWrap {
-  display: flex;
-  flex: 1;
-  align-items: stretch;
   position: relative;
-  min-height: 0;
-}
-.twCanvasWrap canvas {
-  min-width: 0;
+  flex: 1;
+  min-height: clamp(290px, 31vw, 460px);
 }
 .twSlice .twCanvasWrap {
   display: none;
 }
 .twHUD {
   position: absolute;
+  z-index: 1;
   top: 12px;
   left: 12px;
   max-width: calc(100% - 24px);
@@ -633,4 +700,45 @@
   .twHUD { left: 6px; top: 6px; font-size: 11px; padding: 5px 7px; }
   .twHUD strong { font-size: 13px; }
   .twHUD small { font-size: 10px; }
+}
+
+/* Site maps use the same timeline and seven well channels as the 3D rig. */
+#twEquipment.twMapMode {display:flex;flex-direction:column;align-items:stretch;min-height:0;}
+.twMapToolbar,.twMapControls,.twMapValues {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.twMapToolbar {justify-content:space-between;padding:9px 12px;font-size:13px;}
+.twMapMode button {min-height:30px;padding:5px 10px;font-size:12px;background:#17384d;border-color:#38586c;color:#d7eafa;}
+.twMapMode button:hover,.twMapMode button[aria-pressed=true] {background:#14635c;border-color:#7eecda;color:white;}
+.twMapViewport {flex:1;position:relative;min-height:0;background:#0d2739;}
+#twEquipment .twFieldMap {display:block;width:100%;height:100%;max-height:520px;}
+.twFieldMap [data-part] {cursor:pointer;}
+.twMapMode [data-state=missing] {--state:#a9bbc9;}
+.twMapMode [data-state=bad] {--state:#ff7167;}
+.twMapMode [data-state=warn] {--state:#ffc459;}
+.twMapMode [data-state=present] {--state:#5de3b4;}
+.twFieldMap .twMarker {fill:var(--state,#a9bbc9);}
+.twFieldMap .twRing {opacity:0;}
+.twFieldMap :is([aria-pressed=true],:focus-visible,:hover) > .twRing {opacity:1;}
+.twFieldMap [data-part]:focus-visible {outline:2px solid white;}
+.twParts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:11px 12px 0;}
+.twParts button {justify-content:flex-start;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.25;gap:7px;}
+.twParts button b {display:inline-grid;place-content:center;flex:0 0 20px;height:20px;border-radius:50%;font-size:12px;background:var(--state);color:#0e2331;}
+.twMapDetail {padding:10px 14px 13px;font-size:12px;color:#e1edf7;}
+.twMapDetail small {color:#b2cddd;display:block;margin:3px 0;}
+.twMapValues {column-gap:12px;font-size:13px;}
+#twMeasurement {color:white;font-size:15px;}
+#twMapState {color:var(--state);}
+.twMapDetail details {margin-top:7px;min-width:0;}
+.twMapDetail summary {cursor:pointer;color:#95ecda;padding:4px 0;font-size:12px;}
+#twMapChecks > div {max-height:180px;overflow:auto;}
+#twMapChecks table {background:white;color:var(--ink);}
+#twJobs > div {overflow-wrap:anywhere;}
+.twStage:fullscreen .twMapViewport {min-height:clamp(130px,29vh,260px);}
+.twStage:fullscreen #twEquipment .twFieldMap {max-height:none;position:absolute;inset:0;}
+@media(max-width:720px){
+  .twMapToolbar {padding:8px;gap:5px;}
+  .twParts {grid-template-columns:repeat(2,minmax(0,1fr));margin:7px 8px 0;}
+  .twMapMode button {padding:5px 6px;min-height:34px;}
+  .twMapControls {gap:4px;}
+  .twMapValues {gap:5px 9px;}
+  .twMapDetail {padding:8px;}
 }

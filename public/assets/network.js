@@ -541,7 +541,7 @@ if (typeof window !== 'undefined')
       <title>${esc(n.name)} · ${N.kinds[n.type]} · ${esc(val)}</title>
       <circle r="30" fill="white" stroke="${selected ? '#19b49b' : '#d9e6eb'}" stroke-width="${selected ? 3 : 1.5}"/>
       <circle r="24" fill="${color}"/><path d="${glyph[n.type]}" stroke="#fff" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
-      <text y="-40" class="net-name">${esc(short(n.name))}</text><text class="net-reading" fill="${color}" y="50">${esc(val)}</text></g>`;
+      <text y="-40" class="net-name" translate="no">${esc(short(n.name))}</text><text class="net-reading" fill="${color}" y="50">${esc(val)}</text></g>`;
         })
         .join('');
       return `<defs><pattern id="netDots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#d7e3eb"/></pattern>
@@ -683,10 +683,10 @@ if (typeof window !== 'undefined')
           (
             row,
             i,
-          ) => `<tr><td><button type="button" class="link" data-pick="${items[i].id}">${esc(row[0])}</button></td>
+          ) => `<tr><td><button type="button" class="link" translate="no" data-pick="${items[i].id}">${esc(row[0])}</button></td>
       ${row
         .slice(1)
-        .map((v) => `<td>${typeof v === 'string' ? esc(v) : fmt(v, 3)}</td>`)
+        .map((v) => `<td${tab === 'pipes' && typeof v === 'string' ? ' translate="no"' : ''}>${typeof v === 'string' ? esc(v) : fmt(v, 3)}</td>`)
         .join('')}</tr>`,
         )
         .join('');
@@ -779,10 +779,10 @@ if (typeof window !== 'undefined')
         connecting = null;
         paint();
       };
-      const discard = () => !state.dirty || confirm('Discard unsaved changes to this network?');
+      const discard = () => !state.dirty || confirm((window.opText || String)('Discard unsaved changes to this network?'));
       const ready = () => {
         if (!editing) return true;
-        if (confirm('Discard the unapplied element edits?')) {
+        if (confirm((window.opText || String)('Discard the unapplied element edits?'))) {
           editing = false;
           paint();
           return true;
@@ -845,6 +845,8 @@ if (typeof window !== 'undefined')
         const notices = [...alerts, ...notes.filter((v) => !gasNotes.includes(v))];
         const sources = g.nodes.filter((n) => n.type === 'well' && n.wellId);
         const reports = new Set(sources.filter((n) => n.day).map((n) => n.day));
+        if (sources.some(n=>well(n.wellId)?.gas == null && n.gas===0))
+          notices.push('Source gas was not reported. The model assumes zero free gas until you edit the well node.');
         if (reports.size > 1)
           notices.push(
             'Sources use different report dates. Review the source snapshots before comparing rates.',
@@ -886,7 +888,7 @@ if (typeof window !== 'undefined')
           ) +
           `<div id="net-work">
         <section class="card net-top"><div class="net-title">
-          <div><strong>${esc(modelName)}</strong><small>${state.dirty ? 'Unsaved changes' : state.project ? 'Saved snapshot' : 'Illustrative geometry and limits'}</small></div>
+          <div><strong${state.project ? ' translate="no"' : ''}>${esc(modelName)}</strong><small>${state.dirty ? 'Unsaved changes' : state.project ? 'Saved snapshot' : 'Illustrative geometry and limits'}</small></div>
           <div class="line wrap">
           <form id="net-scale" class="line"><label>Rate scale · %<input type="number" name="scale" min="1" max="300" required step="any" value="${g.scale}"></label>
           <button>Set</button></form>
@@ -1260,7 +1262,7 @@ if (typeof window !== 'undefined')
             return change(arrange, state.active, true);
           case 'delete': {
             const id = state.active;
-            if (!confirm('Remove this element and its attached pipes?')) return;
+            if (!confirm((window.opText || String)('Remove this element and its attached pipes?'))) return;
             const next = g.nodes.find((n) => n.id !== id)?.id || '';
             return change((data) => {
               data.nodes = data.nodes.filter((n) => n.id !== id);

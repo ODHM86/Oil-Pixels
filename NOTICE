@@ -1,0 +1,19 @@
+Oil Pixels
+Copyright 2026 Oscar Daniel Hernández Mendoza
+
+The Oil Pixels core and original foundational modules are distributed under
+the Apache License, Version 2.0. See LICENSE. This notice covers the original
+core PHP, JavaScript, CSS, database definitions and associated tests and tools.
+The license does not grant rights to branding or trademarks.
+
+The economics, operations dashboard, advanced fluid and machine learning
+prototypes are separate evaluation features in this private distribution.
+They are outside the core license. No commercial license is issued here.
+Obtain permission from their respective owners before redistributing them.
+
+Third-party code retains its own notices and licenses, including SheetJS
+Community Edition in public/assets/vendor. External simulation engines and
+optional Python dependencies are licensed separately by their maintainers.
+The citation catalog contains metadata. Source publications, course materials,
+datasets, third-party content, manuals and user records retain their respective
+rights and are outside the license for the core code.

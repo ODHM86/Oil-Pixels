@@ -1,0 +1,45 @@
+.opm, .opmPair, #opmForm, .opmStats {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0,1fr);
+}
+.opmPair { grid-template-columns: 1.2fr 1fr; }
+#opmForm { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 15px; margin: 14px 0; }
+.opmStats { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+.opmStats > div { background: #edf6f6; border-radius: 10px; padding: 12px; }
+.opmStats strong, .opmGeo strong { display: block; overflow-wrap: anywhere; font-size: 17px; }
+.opmBar { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; padding: 15px 18px; }
+.opmBar label { min-width: 110px; }
+.opmBar label:first-child { flex: 1; min-width: 170px; }
+.opm input, .opm select, .opm label { margin-bottom: 0; min-width: 0; }
+.opmBody { padding: 19px; }
+.opmBody summary { cursor: pointer; font-weight: 600; }
+.opmBody code { overflow-wrap: anywhere; }
+.opmGeo { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; margin: 16px 0; gap: 18px; }
+.opmGeo svg { display: block; width: 100%; max-height: 260px; }
+.opmGeo strong { margin-bottom: 10px; }
+.opmGeo span { display: block; font-size: 13px; margin-top: 4px; font-weight: 550; }
+.opmIn { color: #1e49b4; }
+.opmOut { color: #a03f09; }
+#opmHealth { font-size: 12px; padding: 0 0 10px; color: var(--muted); }
+#opmResults .opmBar { padding: 18px 0; }
+#opmResults .scroll { max-height: 320px; }
+#opmResults .chart { margin: 0 0 16px; }
+@media (max-width: 1100px) {
+  .opmPair { grid-template-columns: minmax(0,1fr); }
+  .opmStats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 540px) {
+  .opmBar > * { flex: 1; }
+  #opmHealth { flex-basis: 100%; padding-bottom: 0; }
+  .opmBody { padding: 14px; }
+  .opmGeo { gap: 12px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .opmGeo strong, .opmStats strong { font-size: 14px; }
+  #opmForm { align-items: end; }
+}
+.opmMatch { margin: 16px 0; }
+.opmMatch textarea { display: block; margin: 6px 0 10px; width: 100%; }
+.opmMatch output { color: #00665b; }
+.opm .opmKey { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+.opm .opmKey::before { content: ''; width: 15px; height: 3px; background: #027d71; }
+.opm .opmKey:last-child::before { background: #c55210; }

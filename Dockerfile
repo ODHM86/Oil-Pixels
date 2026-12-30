@@ -1,5 +1,8 @@
 FROM php:8.4-apache-bookworm
 
+LABEL org.opencontainers.image.title="Oil Pixels" \
+      org.opencontainers.image.version="1.5.0"
+
 # The official PHP image already provides mbstring and mysqlnd.
 RUN set -eux; \
     apt-get update; apt-get install -y --no-install-recommends libzip-dev; rm -rf /var/lib/apt/lists/*; \
@@ -16,13 +19,16 @@ COPY deploy/php.ini /usr/local/etc/php/conf.d/99-oilpixels.ini
 WORKDIR /var/www/html
 COPY src/ src/
 COPY data/papers.csv data/papers.csv
-COPY tools/import.php tools/osdu.php tools/
+COPY LICENSE ./
+COPY tools/import.php tools/osdu.php tools/documentation.php tools/
 COPY public/ public/
 RUN set -eux; \
     chmod -R u=rwX,go=rX public src data; \
     test -s data/papers.csv; \
     test -s public/install.php; \
     test -s public/health.php; \
+    php -r 'require "src/version.php"; if (OILPIXELS_VERSION !== "1.5.0") exit(1);'; \
+    php tools/documentation.php; \
     find public src -name '*.php' -exec php -l '{}' +; \
     apache2ctl -t
 

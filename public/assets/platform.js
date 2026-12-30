@@ -27,7 +27,7 @@ async function openAdministration(turn) {
       <div class="line wrap">${button('nav', 'Team access', 'users', '', 'users')}${button('nav', 'Activity log', 'audit', '', 'audit')}</div></section>
     <section class="card sf-info"><h2>System checks</h2>
       <div class="line between"><span>Package verification</span><strong>${status.signedPackages ? 'Ready' : 'Needs PHP zip and sodium'}</strong></div>
-      <div class="line between"><span>Telemetry gateway</span><strong>${status.gatewayField ? esc(source?.name || 'Review field ID') : 'Disabled'}</strong></div>
+      <div class="line between"><span>Telemetry gateway</span><strong${source?.name?' translate="no"':''}>${status.gatewayField ? esc(source?.name || 'Review field ID') : 'Disabled'}</strong></div>
       <div class="line between"><span>Remote controls</span><strong>Simulation only</strong></div></section></div>
     <section class="card"><div class="cap"><h2>Database migrations</h2></div>
     ${table(['Schema version', 'Applied · UTC'], status.migrations.map((m) => `<tr><td>${esc(m.version)}</td><td>${esc(m.applied_at)}</td></tr>`).join(''))}</section>`;
@@ -95,6 +95,10 @@ async function openIntelligence(turn) {
     reproject?.();
   });
   const current = (n) => requestId === turn && seq === n;
+  // Well, log and curve identifiers are user data and may coincide with
+  // ordinary English names. The parent label still follows the UI language.
+  const namedSelect=(key,title,items,selected)=>
+    `<label>${esc(title)}<select name="${key}">${opts(items, selected, true)}</select></label>`;
   function alertBox(err) {
     out.innerHTML = empty(err.message);
   }
@@ -108,7 +112,7 @@ async function openIntelligence(turn) {
         const pairs = wellOpts().filter(([id]) => !ctx.reservoir || well(id)?.reservoir_id == ctx.reservoir);
         options.innerHTML =
           s === 'field'
-            ? select(
+            ? namedSelect(
                 'mlWell',
                 'Well',
                 [
@@ -130,7 +134,7 @@ async function openIntelligence(turn) {
               ) +
               dateBtn()
             : s === 'logs'
-              ? select('mlWell', 'Well', wellOpts(), ctx.well) + '<span id="ml-log-options"></span>'
+              ? namedSelect('mlWell', 'Well', wellOpts(), ctx.well) + '<span id="ml-log-options"></span>'
               : `<a class="button" download href="samples/${s === 'eia' ? 'eia-oil' : 'seg-logs'}.csv">${icon('download')} Download example</a>`;
       }
       const wellId = options.querySelector('[name=mlWell]')?.value;
@@ -148,7 +152,9 @@ async function openIntelligence(turn) {
         const labels = Array.from({ length: db.days }, (_, i) => addDay(db.start, i));
         const values = labels.map((day) => {
           const v = map.get(day);
-          return !v
+          // A missing gas report interrupts the time series and cannot be
+          // used to calculate GOR. Measured zero remains a valid value.
+          return !v || (['gas','gor'].includes(signal.value) && (v.gas == null || v.gas === ''))
             ? null
             : signal.value === 'wcut'
               ? cut(v)
@@ -159,8 +165,8 @@ async function openIntelligence(turn) {
         return show(
           labels,
           FieldML.series(values),
-          signal.selectedOptions[0].textContent,
-          'Daily totals · ' + db.start + ' to ' + db.end,
+          opSource(signal.selectedOptions[0]),
+          'Daily totals · ' + db.start + ' – ' + db.end,
           'Next day', signal.value,
         );
       }
@@ -171,7 +177,7 @@ async function openIntelligence(turn) {
           if (!current(n)) return;
           if (!logs.length) throw Error('No log sets on this well. Select another well or import a log.');
           $('#ml-log-options').innerHTML =
-            select(
+            namedSelect(
               'mlLog',
               'Log set',
               logs.map((x) => x.log_name),
@@ -182,7 +188,7 @@ async function openIntelligence(turn) {
         if (!current(n)) return;
         const keys = Object.keys(info.units);
         if (!$('#ml-curves select')) {
-          $('#ml-curves').innerHTML = select(
+          $('#ml-curves').innerHTML = namedSelect(
             'mlCurve',
             'Predict',
             keys.map((k) => [k, k + ' · ' + info.units[k]]),
@@ -272,11 +278,11 @@ async function openIntelligence(turn) {
       .slice(0, 5);
     const better = error < baseline;
     const score = (k, v) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`;
-    out.innerHTML = `<div class="cap wrap"><div><h2>${esc(target)}</h2><small>${esc(subtitle)}</small></div><button id="ml-download">${icon('download')} Evaluation CSV</button></div>
+    out.innerHTML = `<div class="cap wrap"><div><h2${source.value === 'logs' ? ' translate="no"' : ''}>${esc(target)}</h2><small>${esc(subtitle)}</small></div><button id="ml-download">${icon('download')} Evaluation CSV</button></div>
       <div class="sf-scores">${score('Training pairs', fmt(split))}${score('Test pairs', fmt(rows.length))}${score('Neural MAE', sig(error))}${score('Reference MAE', sig(baseline))}
       ${horizon ? score(horizon + ' · model', sig(next)) : ''}</div>
       <div class="sf-verdict ${better ? 'good' : ''}">${better ? 'Lower test error than the previous-value reference.' : 'The previous-value reference was at least as accurate. Treat model estimates with caution.'}</div>
-      <div class="legendBar line wrap"><span><i class="dot" style="background:#007d6a"></i> Observed</span><span><i class="dot" style="background:#6172c3"></i> Neural estimate</span><small>Held-out observations in order · ${esc(rows[0].position)} to ${esc(rows.at(-1).position)}</small></div>
+      <div class="legendBar line wrap"><span><i class="dot" style="background:#007d6a"></i> Observed</span><span><i class="dot" style="background:#6172c3"></i> Neural estimate</span><small>Held-out observations in order · ${esc(rows[0].position)} – ${esc(rows.at(-1).position)}</small></div>
       <div class="chart" id="ml-chart"></div>
       <div class="cap"><h2>Largest discrepancies</h2><small>Observed minus estimated</small></div>
       ${table(['Date or depth', 'Observed', 'Neural estimate', 'Residual'], report.map((r) => `<tr><td>${esc(r.position)}</td><td>${sig(r.observed)}</td><td>${sig(r.predicted)}</td><td>${sig(r.residual)}</td></tr>`).join(''))}`;
@@ -401,7 +407,7 @@ function attachSensitivity() {
         panel.innerHTML = `<p>Withheld MAE <b>${sig((errors[0] + errors[1]) / 2)} ${esc(unit)}</b> · ${warn} cases with solver warnings</p>
           <div class="legendBar line wrap"><span><i style="background:#007d6a" class="dot"></i> Solver</span><span><i style="background:#6172c3" class="dot"></i> Neural fit</span></div>
           <div id="sf-chart" class="chart"></div><div class="line wrap">${number('sf-goal', 'Target ' + unit, Number(y(cases[4]).toPrecision(7)), 'required')}<button id="sf-find">Find and verify</button></div>
-          <p id="sf-check" role="status"></p><details><summary>Solver values and warnings</summary>${table([esc(f.label) + ' · ' + esc(display.unit), 'Response', 'Use', 'Warnings'], cases.map((c) => `<tr><td>${sig(display.show(c.x))}</td><td>${sig(y(c))}</td><td>${withheld.includes(c) ? 'Test' : 'Fit'}</td><td class="notes">${esc(c.warnings.join(' · '))}</td></tr>`).join(''))}</details>`;
+          <p id="sf-check" role="status"></p><details><summary>Solver values and warnings</summary>${table([esc(f.label) + ' · ' + esc(display.unit), 'Response', 'Use', 'Warnings'], cases.map((c) => `<tr><td>${sig(display.show(c.x))}</td><td>${sig(y(c))}</td><td>${withheld.includes(c) ? 'Test' : 'Fit'}</td><td>${c.warnings.map(w=>`<div>${esc(w)}</div>`).join('')}</td></tr>`).join(''))}</details>`;
         const plot = $('#sf-chart');
         plot.redraw = () =>
           chart(
@@ -450,22 +456,12 @@ function attachSensitivity() {
               goal < Math.min(...predicted) || goal > Math.max(...predicted)
                 ? 'Target outside model range. '
                 : '';
-            check.textContent =
-              prefix +
-              'Closest sampled input ' +
-              sig(display.show(x)) +
-              ' ' +
-              display.unit +
-              ' · Solver ' +
-              sig(actual) +
-              ' ' +
-              unit +
-              ' · Neural ' +
-              sig(predicted[closest]) +
-              ' ' +
-              unit +
-              '. ' +
-              (r.warnings || []).join(' ');
+            // Keep solver warnings as independent text nodes so changing
+            // language also updates the result of the last verification.
+            check.replaceChildren(prefix,
+              'Closest sampled input ' + sig(display.show(x)) + ' ' + display.unit,
+              ' · Solver ' + sig(actual) + ' ' + unit + ' · Neural ' + sig(predicted[closest]) + ' ' + unit + '. ',
+              ...(r.warnings || []).map(w => w + ' '));
             if (Number.isFinite(actual)) {
               const apply = document.createElement('button');
               apply.textContent = 'Copy to case inputs';
@@ -487,7 +483,7 @@ function attachSensitivity() {
       property.onchange = analyze;
       analyze();
     } catch (e) {
-      if (valid()) response.textContent = 'Sensitivity stopped. ' + e.message;
+      if (valid()) response.replaceChildren('Sensitivity stopped. ', e.message);
     } finally {
       if (valid()) {
         fit.disabled = false;

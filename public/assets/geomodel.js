@@ -802,7 +802,7 @@ window.openGeomodel = async function openGeomodel(turn) {
         'From interpreted seismic picks to a single-phase reservoir model.',
       ) +
       `<div class="geo"><div class="geo-stepbar">${steps.map((name, i) => `<button type="button" data-geo="step${i}" aria-current="${i === stage ? 'step' : 'false'}"><span>${i + 1}</span>${name}</button>`).join('')}</div>
-      <div class="geo-title line wrap"><strong>${esc(projectName)}</strong><small id="geoState">${dirty ? 'Unsaved changes' : projectId ? 'Saved project' : 'Synthetic inputs'}</small><small>Screening model · verify with calibrated field data</small></div>
+      <div class="geo-title line wrap"><strong${projectId ? ' translate="no"' : ''}>${esc(projectName)}</strong><small id="geoState">${dirty ? 'Unsaved changes' : projectId ? 'Saved project' : 'Synthetic inputs'}</small><small>Screening model · verify with calibrated field data</small></div>
       <div class="geo-layout">
       <section class="card geo-options"><h2>${steps[stage]}</h2>
         <div id="geoInputs">${controlsPane()}</div><p id="geoIssue" role="alert" hidden></p>
@@ -1084,7 +1084,7 @@ window.openGeomodel = async function openGeomodel(turn) {
     );
   }
   function mayReplace() {
-    return !dirty || confirm('Replace your unsaved geomodel inputs?');
+    return !dirty || confirm((window.opText || String)('Replace your unsaved geomodel inputs?'));
   }
   async function loadProject() {
     if (!store()) return;

@@ -28,6 +28,16 @@ const addDay = (s, n) => new Date(Date.parse(s) + 864e5 * n).toISOString().slice
 const cut = (r) => (+r.oil + +r.water > 0 ? (100 * r.water) / (+r.oil + +r.water) : null);
 const obj = (f) => Object.fromEntries(new FormData(f));
 const paths = {
+  economics: 'M3 20V4m0 16h18M6 16l4-5 4 2 6-8m-5 1 5-1 0 5',
+  enterprise: 'M3 4h7v9H3zM14 4h7v4h-7zM3 17h7v3H3zM14 12h7v8h-7z',
+  lab: 'M4 4h16v16H4zM6 11h12M8 8h3M8 15h7',
+  store: 'M3 4h18l1 5H2zM4 9v11h16V9M9 20v-6h6v6',
+  exchange: 'M3 7h17l-4-4M21 17H4l4 4',
+  opm: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  queries: 'M16 16l6 6M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M6 12v-2m4 2V6m4 6V9',
+  alerts: 'M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4',
+  pta: 'M3 3v18h18M6 5c0 16 8 8 15 11M6 18L20 5',
+  course: 'M2 7l10-4 10 4-10 5zM5 9v7q7 6 14 0V9M22 7v11',
   twin: 'M3 4h18v16H3zM3 12h4l2-5 4 10 2-5h6',
   network: 'M4 4h5v5H4zM15 15h5v5h-5zM15 4h5v5h-5zM9 6h6M7 9v8h8',
   geomodel: 'M2 7l10-5 10 5-10 5zM2 7v10l10 5 10-5V7M12 12v10M2 12l10 5 10-5',
@@ -77,7 +87,7 @@ function icon(k) {
   return `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k] || ''}"/></svg>`;
 }
 // Light artwork sits on the white installer and login cards, dark on the sidebar.
-const wordmark = surface => `<div class="brand"><img src="assets/oil-pixels-${surface}.svg?v=1.4.0" width="206" height="34" alt="Oil Pixels"></div>`;
+const wordmark = surface => `<div class="brand"><img src="assets/oil-pixels-${surface}.svg?v=1.5.0" width="206" height="34" alt="Oil Pixels"></div>`;
 const brand = wordmark('light');
 // Keep the working tab open so reading a manual never discards an import or an unsaved case.
 const documentationLink = `<a class="button docs-link" href="documentation.php" target="_blank" rel="noopener" aria-label="Documentation (opens in a new tab)">${icon('documentation')}Documentation${icon('external')}</a>`;
@@ -85,15 +95,15 @@ const button = (action, label, ic = '', cls = '', id = '') =>
   `<button type="button" class="${cls}" data-act="${action}" data-id="${esc(id)}">${ic ? icon(ic) : ''}${esc(label)}</button>`;
 const tool = (a, label, ic, id = '') =>
   `<button type="button" data-act="${a}" data-id="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}" class="tool">${icon(ic)}</button>`;
-const opts = (pairs, selected) =>
+const opts = (pairs, selected, names = false) =>
   pairs
     .map((v) => {
       const [key, name] = Array.isArray(v) ? v : [v, v];
-      return `<option value="${esc(key)}" ${String(key) === String(selected) ? 'selected' : ''}>${esc(name)}</option>`;
+      return `<option ${names && key !== 'new' && key !== '' ? 'translate="no" ' : ''}value="${esc(key)}" ${String(key) === String(selected) ? 'selected' : ''}>${esc(name)}</option>`;
     })
     .join('');
 const select = (k, title, pairs, val) =>
-  `<label>${title}<select name="${k}">${opts(pairs, val)}</select></label>`;
+  `<label>${title}<select name="${k}">${opts(pairs, val, ['well','well_id','reservoir'].includes(k))}</select></label>`;
 const input = (k, title, v = '', type = 'text', attrs = 'required') =>
   `<label>${esc(title)}<input name="${k}" type="${type}" value="${esc(v)}" ${attrs}></label>`;
 const number = (k, title, v = '', attrs = 'required min="0"') =>
@@ -172,7 +182,7 @@ function login() {
   document.body.className = 'auth';
   db = null;
   ++requestId;
-  root.innerHTML = `<main class="authbox">${brand}<h1>Sign in</h1><p>Open your field operations workspace.</p>
+  root.innerHTML = `<main class="authbox">${brand}${opLanguage()}<h1>Sign in</h1><p>Open your field operations workspace.</p>
     <form>${input('email', 'Email', '', 'email', 'required autocomplete="email"')}${input('password', 'Password', '', 'password', 'required autocomplete="current-password"')}
     <p id="issue" role="alert" hidden></p><button class="primary wide">Sign in</button></form>${document.body.dataset.guest==='1'?'<button id="guest-access" class="wide">Explore as guest</button><small>Read-only demo with synthetic data</small>':''}${documentationLink}</main>`;
   if ($('#guest-access')) $('#guest-access').onclick=guard(async () => {
@@ -200,8 +210,8 @@ async function start() {
 panel.onclose = () => {
   if (!panel.open) panel.replaceChildren();
 };
-function modal(title, body, submit, fn) {
-  panel.innerHTML = `<div class="line between"><h2>${esc(title)}</h2>${tool('close', 'Close', 'close')}</div>
+function modal(title, body, submit, fn, literal=false) {
+  panel.innerHTML = `<div class="line between"><h2${literal?' translate="no"':''}>${esc(title)}</h2>${tool('close', 'Close', 'close')}</div>
   <form>${body}<p role="alert" id="issue" hidden></p>${submit ? `<div class="actions">${button('close', 'Cancel')}<button class="primary">${esc(submit)}</button></div>` : ''}</form>`;
   panel.showModal();
   $('form', panel).onsubmit = guard(async (e) => {
@@ -238,15 +248,26 @@ const titles = {
   assistant: 'Engineering assistant',
   intelligence: 'Field intelligence',
   twin: 'Digital twin',
+  enterprise: 'Operations dashboard',
+  economics: 'Acquisition economics',
+  lab: 'Field lab',
+  store: 'App Store',
+  exchange: 'Data exchange',
+  opm: 'OPM Flow',
+  queries: 'Ask your data',
+  alerts: 'Alert center',
+  pta: 'Pressure transients',
+  course: 'Production workflows',
   network: 'Surface network',
   geomodel: 'Geomodeling',
 };
 const title = (p) => schema[p]?.label || titles[p];
 const navGroups = () => [
-  ['Operations', ['overview', 'assets', 'wells', 'production', 'logs']],
-  ['Modeling', ['assistant', 'twin', 'network', 'geomodel', 'intelligence']],
-  ['Engineering', ['pvt', 'nodal', 'vlp', 'horizontal', 'lift', 'decline', 'volumetrics', 'cases']],
-  ['Workspace', ['papers', ...(user.installer ? ['administration'] : [])]],
+  ['Operations', ['overview', 'lab', 'assets', 'wells', 'production', 'logs', 'queries', 'alerts']],
+  ['Modeling', ['assistant', 'twin', 'network', 'geomodel', 'opm', 'intelligence']],
+  ['Engineering', ['pta', 'course', 'pvt', 'nodal', 'vlp', 'horizontal', 'lift', 'decline', 'volumetrics', 'cases']],
+  ['Planning', ['economics', 'enterprise']],
+  ['Workspace', ['store', 'exchange', 'papers', ...(user.installer ? ['administration'] : [])]],
 ];
 function navigate(k) {
   if (!discardImport()) return;
@@ -282,13 +303,13 @@ function shell() {
         .slice(0, 2)
         .toUpperCase(),
     )}</span>
-    <span><b>${esc(user.name)}</b><small>${esc(user.role)}</small></span></button>${tool('logout', 'Sign out', 'logout')}</div></aside>
+    <span><b translate="no">${esc(user.name)}</b><small>${esc(user.role)}</small></span></button>${tool('logout', 'Sign out', 'logout')}</div></aside>
     <div class="veil" data-act="menu"></div><div class="workspace">
     <header>${tool('menu', 'Open navigation', 'menu')}<div class="fieldSelect">${icon('pin')}<select id="field" aria-label="Select field">
-    ${opts([...db.fields.map((f) => [f.id, f.name]), ...(canWrite() ? [['new', '+ Add field']] : [])], db.field)} </select>${icon('down')}</div>
+    ${opts([...db.fields.map((f) => [f.id, f.name]), ...(canWrite() ? [['new', '+ Add field']] : [])], db.field, true)} </select>${icon('down')}</div>
     ${field()?.demo ? '<span class="demo">Sample data</span>' : ''}
     <div class="grow"></div>
-    <select id="unit-system" aria-label="Display units"><option value="field">Field</option><option value="metric">Metric</option><option value="custom" disabled>Custom</option></select>
+    ${opLanguage()}<select id="unit-system" aria-label="Display units"><option value="field">Field</option><option value="metric">Metric</option><option value="custom" disabled>Custom</option></select>
     ${button('modules','Modules','plus','global-modules')}
     <button data-act="search" class="finder">${icon('search')}<span>Find a well or tool</span><kbd>⌘ K</kbd></button>
     ${user.installer ? tool('nav', 'Administration', 'administration', 'administration') : ''}${tool('guide', 'Help and units', 'help')}</header><main id="content" data-group="${group}"></main></div>`;
@@ -335,7 +356,7 @@ async function render() {
   const content = $('#content');
   if (
     !field() &&
-    ['overview', 'assets', 'wells', 'production', 'logs', 'twin', 'network', 'geomodel'].includes(page)
+    ['overview', 'assets', 'wells', 'production', 'logs', 'queries', 'alerts', 'enterprise', 'exchange', 'twin', 'network', 'geomodel'].includes(page)
   ) {
     content.innerHTML =
       heading(undoControl() + addBtn()) + (page === 'assets' ? emptyAssets() : '') +
@@ -357,6 +378,16 @@ async function render() {
   else if (schema[page]) await engineering(turn);
   else if (page === 'cases') cases();
   else if (page === 'papers') await library(turn);
+  else if (page === 'economics') await openEconomics();
+  else if (page === 'enterprise') await openEnterprise(turn);
+  else if (page === 'lab') await openLab(turn);
+  else if (page === 'store') await openStore(turn);
+  else if (page === 'exchange') await openExchange(turn);
+  else if (page === 'opm') await openOPM(turn);
+  else if (page === 'queries') await openQueries(turn);
+  else if (page === 'alerts') await openAlerts(turn);
+  else if (page === 'pta') openPTA();
+  else if (page === 'course') openCourse();
   else if (page === 'twin') await openTwin(turn);
   else if (page === 'geomodel') await openGeomodel(turn);
   else if (page === 'network') await openNetwork(turn);
@@ -498,7 +529,7 @@ function chart(
   });
   if (marker && marker.every(Number.isFinite)) {
     const [mx, my] = [x(marker[0]), y(marker[1], false)];
-    svg += `<path d="M${left} ${my}H${mx}V${top + h}" stroke="#986429" stroke-dasharray="4 3" fill="none"/><circle cx="${mx}" cy="${my}" r="5.5" fill="#de942f" stroke="white" stroke-width="2"><title>Operating point · ${sig(marker[0])} ${esc(markerUnits[0])} · ${sig(marker[1])} ${esc(markerUnits[1])}</title></circle>`;
+    svg += `<path d="M${left} ${my}H${mx}V${top + h}" stroke="#986429" stroke-dasharray="4 3" fill="none"/><circle cx="${mx}" cy="${my}" r="5.5" fill="#008664" stroke="white" stroke-width="2"><title>Operating point · ${sig(marker[0])} ${esc(markerUnits[0])} · ${sig(marker[1])} ${esc(markerUnits[1])}</title></circle>`;
   }
   el.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${width} ${height}">${svg}<path class="cross" stroke="#8696ab" stroke-dasharray="3 3"/></svg><div class="tip" hidden></div>`;
   const tip = $('.tip', el),
@@ -559,6 +590,7 @@ function overview() {
   ];
   $('#content').innerHTML =
     heading(undoControl() + dateBtn() + addBtn()) +
+    '<div id="overviewLab"></div>' +
     (!db.wells.length
       ? empty('Add a well to begin recording production.')
       : `
@@ -575,6 +607,7 @@ function overview() {
         .join('')}</div>
       ${productionControls()}<div class="chart" id="history"></div></section>${statusCard()}</div>
     <section class="card"><div class="cap"><h2>Well performance</h2>${button('nav', 'View all wells', 'arrow', 'link reverse', 'wells')}</div>${wellTable([...db.wells].sort((a, b) => +b.oil - +a.oil).slice(0, 6), false)}</section>`);
+  if(window.mountOverviewLab) mountOverviewLab();
   if (!db.wells.length) return;
   const el = $('#history');
   function draw() {
@@ -587,7 +620,7 @@ function overview() {
         unit: u.unit(key,totals),
         color: colors[key],
         right: key === 'gas',
-        points: bins.map(({values},i) => values ? [i, u.show(key,values[key])] : null),
+        points: bins.map(({values},i) => values?.[key] != null ? [i, u.show(key,values[key])] : null),
       }));
     if (series.length === 1) series[0].right = false;
     if (!series.length) {
@@ -630,7 +663,7 @@ function wellTable(rows, editing = true) {
     rows
       .map(
         (w) => `<tr>
-    <td>${button('detail', w.name, '', 'link wellname', w.id)}</td><td>${esc(w.reservoir)}</td><td>${badges(w.status)}</td><td>${esc(w.lift)}</td><td>${date(w.day, true)}</td>
+    <td>${button('detail', w.name, '', 'link wellname', w.id)}</td><td translate="no">${esc(w.reservoir)}</td><td>${badges(w.status)}</td><td>${esc(w.lift)}</td><td>${date(w.day, true)}</td>
     <td>${fmt(u.show('oil', w.oil), 1)}</td><td>${fmt(u.show('gas', w.gas), 1)}</td><td>${fmt(u.show('water', w.water), 1)}</td><td>${cut(w) === null ? '—' : fmt(cut(w), 1) + '%'}</td><td>${editing && canWrite() ? tool('well', 'Edit well', 'edit', w.id) : tool('detail', 'Well details', 'arrow', w.id)}</td></tr>`,
       )
       .join(''),
@@ -648,7 +681,7 @@ function directory() {
   $('#filter').oninput = (e) =>
     ($('#list').innerHTML = wellTable(
       db.wells.filter((w) =>
-        (w.name + ' ' + w.status + ' ' + w.reservoir + ' ' + w.lift)
+        (w.name + ' ' + w.status + ' ' + w.reservoir + ' ' + w.lift + ' ' + opText(w.status) + ' ' + opText(w.lift))
           .toLowerCase()
           .includes(e.target.value.toLowerCase()),
       ),
@@ -697,14 +730,15 @@ function detail(id) {
       .map(([k, v]) => `<div>${k}<b>${v}</b></div>`)
       .join('')}</div>
   <div class="line wrap">${button('wellLog', 'Production log', 'production', '', id)}${button('openLogs', 'Well logs', 'logs', '', id)}${button('analyze', 'Nodal analysis', 'nodal', 'primary', id)}${canWrite() ? button('well', 'Edit well', 'edit', '', id) : ''}</div>`,
+    undefined, undefined, true,
   );
 }
 function record(id) {
   const r = currentRows.find((r) => r.id == id) || {};
-  const draft = operationForm([['oil','Oil'],['gas','Gas'],['water','Water'],['whp','Wellhead pressure']], r, true);
+  const draft = operationForm([['oil','Oil'],['gas','Gas (optional)'],['water','Water'],['whp','Wellhead pressure']], r, true);
   modal(
     r.id ? 'Correct production' : 'Add production',
-    `<p>Daily stock-tank volumes for ${esc(field().name)}. Enter standard gas volumes and absolute pressure.</p>${draft.pick}
+    `<p>Daily stock-tank volumes for ${esc(field().name)}. Gas is optional. Leave it blank to keep an existing reading. Enter zero only for measured zero gas. Pressure is absolute.</p>${draft.pick}
   <div class="pair">${select('well_id', 'Well', wellOpts(), r.well_id || wellFilter)}${input('day', 'Report date', r.day || today(), 'date')}
   ${draft.html}
   ${number('hours', 'Producing hours', r.hours ?? 24, 'min="0" max="24" required')}</div>
@@ -770,7 +804,7 @@ function datesForm() {
 function cases() {
   $('#content').innerHTML =
     heading('', 'Saved inputs and results across all fields. Open a snapshot to compare or rerun it.') +
-    `<section class="card">${db.cases.length ? table(['Case', 'Calculation', 'Field', 'Well', 'Saved by', 'UTC', ''], db.cases.map((c) => `<tr><td>${button('case', c.name, '', 'link', c.id)}</td><td>${esc(title(c.mode))}</td><td>${esc(c.field || '—')}</td><td>${esc(c.well || '—')}</td><td>${esc(c.author)}</td><td>${esc(c.created_at)}</td><td>${tool('case', 'Open case', 'arrow', c.id)}</td></tr>`).join('')) : empty('Run an engineering calculation and save a case to see it here.')}</section>`;
+    `<section class="card">${db.cases.length ? table(['Case', 'Calculation', 'Field', 'Well', 'Saved by', 'UTC', ''], db.cases.map((c) => `<tr><td>${button('case', c.name, '', 'link', c.id)}</td><td>${esc(title(c.mode))}</td><td translate="no">${esc(c.field || '—')}</td><td translate="no">${esc(c.well || '—')}</td><td translate="no">${esc(c.author)}</td><td>${esc(c.created_at)}</td><td>${tool('case', 'Open case', 'arrow', c.id)}</td></tr>`).join('')) : empty('Run an engineering calculation and save a case to see it here.')}</section>`;
 }
 async function library(turn) {
   const data = await api('papers', { q: search, topic, saved, offset });
@@ -837,7 +871,7 @@ async function users(turn) {
         button('newUser', 'Add user', 'plus', 'primary'),
       'Everyone in this workspace can see all fields and cases.',
     ) +
-    `<section class="card">${table(['Name', 'Email', 'Role', 'Access', ''], data.rows.map((u) => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.role)}</td><td>${u.enabled ? 'Enabled' : 'Disabled'}</td><td>${u.id === user.id ? 'You' : button(u.enabled ? 'disable' : 'enable', u.enabled ? 'Disable' : 'Enable', '', '', u.id)}</td></tr>`).join(''))}</section>`;
+    `<section class="card">${table(['Name', 'Email', 'Role', 'Access', ''], data.rows.map((u) => `<tr><td translate="no">${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.role)}</td><td>${u.enabled ? 'Enabled' : 'Disabled'}</td><td>${u.id === user.id ? 'You' : button(u.enabled ? 'disable' : 'enable', u.enabled ? 'Disable' : 'Enable', '', '', u.id)}</td></tr>`).join(''))}</section>`;
 }
 async function audit(turn) {
   const data = await api('audit', { offset });
@@ -848,7 +882,7 @@ async function audit(turn) {
       button('nav', 'Administration', 'administration', '', 'administration'),
       'Changes to records and workspace access, newest first.',
     ) +
-    `<section class="card">${table(['Action', 'Description', 'User', 'UTC', ''], data.rows.map((a) => `<tr><td>${esc(a.action)}</td><td class="notes">${esc(a.summary)}</td><td>${esc(a.name)}</td><td>${esc(a.created_at)}</td><td>${a.changes ? button('change', 'Details', '', 'link', a.id) : ''}</td></tr>`).join(''))}${pager(data.count)}</section>`;
+    `<section class="card">${table(['Action', 'Description', 'User', 'UTC', ''], data.rows.map((a) => `<tr><td>${esc(a.action)}</td><td class="notes">${esc(a.summary)}</td><td translate="no">${esc(a.name)}</td><td>${esc(a.created_at)}</td><td>${a.changes ? button('change', 'Details', '', 'link', a.id) : ''}</td></tr>`).join(''))}${pager(data.count)}</section>`;
 }
 
 function quickFind() {
@@ -865,7 +899,7 @@ function quickFind() {
         .map((k) => [title(k), 'nav', k, k]),
       ['Documentation', 'documentation'],
     ]
-      .filter((a) => a[0].toLowerCase().includes(s))
+      .filter((a) => (a[0]+' '+(a[1]==='detail'?'':opText(a[0]))).toLowerCase().includes(s))
       .slice(0, 15);
     $('#matches').innerHTML =
       hits

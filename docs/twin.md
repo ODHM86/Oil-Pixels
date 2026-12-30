@@ -22,6 +22,27 @@ Engineers and the installation administrator can save simulation inputs, simulat
 
 The offshore model and the wellbore are schematic. Their coordinates, depths, fluid colors, tank levels, pipe sizes, valve positions and ocean waves do not represent measured site geometry or operating conditions. Green indicates positive oil rate, amber indicates positive gas rate, and blue indicates positive water rate. The shared production path highlights if any phase is positive. The drillstring highlights for positive RPM. These effects indicate presence, not magnitude. During a gateway outage or stale or poor-quality sample, indicators stop while readings retain their source and time. Reduced-motion preferences disable animation. The model renders locally without external assets.
 
+## Switch operating environments
+
+**Site map** opens on **Offshore rig · 3D** where WebGL is available. The other three choices are interactive 2D sections. Switching the map preserves the selected well, source, timestamp, playback, inputs and review limits. The maps run in a browser without a 3D context.
+
+| Site map | Equipment in the illustration |
+| --- | --- |
+| Onshore pad | Land rig, mud tanks, wellhead tree, three-phase separator, tank battery and injection pump |
+| Shallow water | Jack-up, conductors, riser clamps, three-phase separator, export pump and flare boom |
+| Deepwater | Drillship, marine riser, subsea BOP, subsea tree, export manifold and production vessel |
+
+1. Choose a field, a well and **Daily reports**. Pick **Deepwater**. Select the subsea tree in the diagram or the numbered list. The reading and history display the selected well’s water cut at the playback cursor. Use the keyboard with Tab and Enter or Space. Open **Facility** or **Component** to zoom around the selection. **Overview** restores the complete section.
+2. In **Signal review** below the trend, enter a review range and choose **Apply range**. Open **Signal review** in the diagram for the most recent checks on the selected channel. Green means a reading is available, amber means it falls outside an applied range, red identifies a bad-quality sample and slate means missing or unavailable. A stale sample may remain visible with its previous time. These colors indicate availability and review status only. Equipment condition and site alarms require independent verification.
+3. Expand **Completed work for this well** to read the five most recent completed, well-specific orders from the field’s most recently saved Operations dashboard. The displayed board and version identify the source. This view excludes field-level orders, does not merge boards and is independent of the playback date. Reopen to refresh.
+4. Switch to **Drilling → Simulator** to see drilling channels in the same geography. In **Decision replay**, the training stream is independent of the chosen well and the work history is hidden. Saving a simulation includes its site map. Older scenarios open with the offshore rig.
+
+Each numbered marker links an illustrative component to one existing **well-level** channel. The field and well are real database references for ordinary sources. Marker numbers are local to the drawing. The maps provide no surveyed coordinates, per-device instrument bindings, tank volumes, subsea sensor data, equipment history or actuator access. A selected channel with no assigned marker appears as **Well signal**. The scene does not infer asset locations or determine whether a well actually operates in that environment.
+
+Missing gas on a daily report leaves both gas rate and GOR blank in the twin. A measured zero remains zero if oil is positive. With zero oil, GOR is undefined. The independent production simulator uses an initial GOR assumption of 800 scf/STB when gas or a usable oil rate is missing. Review or replace that input before interpreting the model.
+
+Run `node tests/twin.js` for the channel, quality, focus and missing-value checks. The optional Playwright check `node tests/twin-fullscreen.cjs` verifies that both the viewport and WebGL buffer resize.
+
 ## Practice a drilling decision
 
 Choose **Drilling → Data source → Decision replay**. The training rig is independent of your selected well. This six-minute exercise uses generated samples at three-second intervals, starting at 8,460 ft (2,578.608 m) measured depth. Torque and penetration rate vary while rotary speed, weight on bit and diameter are fixed. The exercise does not load a field archive, WITSML stream, drilling program or directional survey.
@@ -123,3 +144,9 @@ Use **Review below** and **Review above** to apply optional advisory bands to th
 The neural estimator uses the preceding three values. Training excludes the final point and the preceding eight comparison targets. On those eight one-step predictions the application compares mean absolute error against persistence, which repeats the prior value. The neural estimate is used only if its error is lower. Constant histories use a constant baseline. The latest reading is flagged when its absolute residual exceeds the largest of four times the selected model's comparison error, 2% of the expected magnitude, or a floor of 0.000001 native units. This heuristic can miss faults or flag normal changes. It provides no independent safety assurance.
 
 Run `node tests/twin.js` for deterministic model checks. The optional `tests/twin.py` loopback integration test writes synthetic readings and requires a disposable sample installation. Run `python3 -B tests/twin.py --help` for the test options.
+
+### Fullscreen checks
+
+The WebGL view fills the available space between the camera controls and the zoom controls, including when you enter or leave fullscreen. In portrait fullscreen, swipe the row beneath the scene to reach other readings. On short landscape screens, scroll the readings independently. The WebGL buffer tracks the displayed size at up to 1.5 device pixels per CSS pixel. Fullscreen does not reset the camera, units or report selection.
+
+With Playwright and its Chromium headless browser installed, run `node tests/twin-fullscreen.cjs` to compare the camera area and actual WebGL buffer before, during and after fullscreen at eight viewport sizes. The test uses a local synthetic scene and no field data.

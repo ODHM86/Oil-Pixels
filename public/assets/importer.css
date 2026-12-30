@@ -301,3 +301,27 @@ label.sheet-paste {
   color: var(--muted);
   cursor: default;
 }
+.sheet-scroll.log-sheet {
+  scroll-padding: 150px 0 0 94px;
+}
+.sheet-scroll.log-sheet th:first-child {
+  width: 94px;
+}
+.sheet-scroll.log-sheet [data-main] {
+  color: #005f50;
+  font-weight: 600;
+}
+
+/* Keep the fill target inside the cell so it is usable at a scroll edge. */
+.sheet-scroll td {position:relative}
+.sheet-scroll td.selected, .sheet-scroll th.selected {background:#d5f4ea}
+.sheet-scroll td.anchor {box-shadow:inset 0 0 0 2px #07816a}
+.sheet-scroll td.anchor input {padding-right:15px}
+.sheet-scroll th button.column-key {padding:0;border:none;border-radius:4px;background:#d3e5e4;color:#135e56;font-weight:700;font-size:11px;min-width:22px}
+.sheet-scroll th button.column-key:hover,.sheet-scroll th.selected button.column-key {background:#067a65;color:white}
+.sheet-scroll .fill-handle {display:none;position:absolute;right:0;bottom:0;width:15px;height:15px;touch-action:none;cursor:crosshair;user-select:none}
+.sheet-scroll td.anchor .fill-handle {display:block}
+.sheet-scroll .fill-handle::after {content:"";position:absolute;bottom:0;right:0;width:9px;height:9px;background:#007c68;border:1px solid white}
+#sheetSelection {white-space:nowrap}
+#mapWarning {color:#825118;background:#fff6e0;padding:8px 12px;border-radius:6px}
+.sheet-tools+.sheet-help {margin-top:3px}

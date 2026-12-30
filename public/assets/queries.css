@@ -1,0 +1,26 @@
+.oq .oq-prompt,.oq .oq-plan {display:grid;grid-template-columns:minmax(0,1.75fr) minmax(225px,.75fr);gap:20px}
+.oq .oq-plan {grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+.oq .oq-prompt textarea {font:inherit;font-weight:400;line-height:1.6;font-size:16px;min-height:120px}
+.oq .oq-select label {margin:0 0 12px;min-width:0}
+.oq details {margin-top:16px}
+.oq summary {cursor:pointer;color:var(--green);font-weight:650}
+.oq pre {overflow-wrap:anywhere;white-space:pre-wrap;font:13px/1.45 ui-monospace,monospace;padding:10px;background:var(--bg);margin-top:6px;border-radius:7px}
+.oq .oq-summary {display:flex;flex-wrap:wrap;gap:4px 15px;color:var(--muted);margin-top:14px;font-size:13px}
+.oq .oq-summary span:first-child {color:var(--green);font-weight:650}
+.oq .oq-examples {margin:4px 0 16px}
+.oq .oq-examples button,.oq .oq-legend button {font-size:12px;min-height:30px;padding:5px 10px}
+.oq .oq-legend i {width:9px;height:9px;flex:0 0 9px;border-radius:50%;margin-right:6px}
+.oq .oq-legend [aria-pressed=false] {opacity:.45;text-decoration:line-through}
+.oq .oq-legend button {white-space:normal;overflow-wrap:anywhere}
+.oq canvas {margin:18px 0 4px;width:100%;height:325px;display:block;cursor:crosshair}
+.oq canvas.oq-track {height:470px}
+.oq .oq-tip {min-height:38px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.oq .oq-table {margin-top:14px;max-height:440px;overflow:auto}
+.oq input[type=file] {max-width:100%}
+.oq #oq-downloads {float:right;margin-left:10px}
+.oq .study-box label {min-width:0}
+@media(max-width:740px) {
+ .oq .oq-prompt,.oq .oq-plan {grid-template-columns:minmax(0,1fr);gap:4px}
+ .oq #oq-downloads {float:none;margin:0 0 12px}
+ .oq canvas {height:270px}
+}

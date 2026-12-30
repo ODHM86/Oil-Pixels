@@ -35,7 +35,14 @@ function telemetrySample(array $d,int $now): array {
         ? ['oil_stbd'=>[0,1e9],'water_bbld'=>[0,1e9],'gas_mscfd'=>[0,1e9],'whp_psia'=>[0,50000]]
         : ['md_ft'=>[0,1000000],'wob_klbf'=>[0,1000],'rpm'=>[0,5000],
            'torque_lbft'=>[0,1e7],'rop_ft_h'=>[0,10000],'bit_in'=>[.1,100]];
+    // Optional channels extend older gateway payloads without requiring
+    // fabricated sensor values. The alert viewer ignores absent measurements.
+    $optional=$mode==='production'?['choke_pct'=>[0,100]]:[
+        'pit_bbl'=>[0,1e7],'standpipe_psia'=>[0,1e5],'h2s_ppm'=>[0,1e6],
+        'flow_in_gpm'=>[0,1e6],'flow_out_gpm'=>[0,1e6]
+    ];
     $readings=$d['readings']??null;
+    if (is_array($readings)) $channels+=array_intersect_key($optional,$readings);
     if (!is_array($readings) || array_diff_key($readings,$channels))
         throw new InvalidArgumentException('Unexpected or missing channel. Use the documented field units.');
     $values=[];

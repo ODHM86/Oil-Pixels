@@ -34,17 +34,17 @@ const ImportModel = (() => {
     logs: ['Well', 'Depth (ft)', 'GR (API)', 'RHOB (g/cm3)', 'NPHI (v/v)', 'RT (ohm.m)'],
   };
   const aliases = {
-    well: ['well', 'wellname', 'pozo', 'nombredepozo'],
+    well: ['well', 'wellname','nombrepozo','nombredelpozo','wellnumber','wellno','wellidentifier', 'pozo', 'nombredepozo'],
     well_id: ['wellid'],
-    day: ['day', 'date', 'productiondate', 'reportdate', 'proddate', 'fecha'],
-    oil: ['oil', 'qo', 'oilrate', 'oilvolume', 'netoil', 'oilproduction', 'bopd', 'petroleo', 'aceite'],
-    gas: ['gas', 'qg', 'gasrate', 'gasvolume', 'gasproduction', 'mscfd', 'mcfd'],
-    water: ['water', 'qw', 'waterrate', 'watervolume', 'waterproduction', 'bwpd', 'agua'],
-    gor: ['gor', 'gasoilratio', 'producinggor', 'rga'],
-    wcut: ['wcut', 'wc', 'watercut', 'wcpercent', 'cortedeagua'],
-    whp: ['whp', 'wellheadpressure', 'pwh', 'thp'],
-    hours: ['hours', 'hrs', 'hoursproduced', 'producinghours', 'hourson', 'horas'],
-    notes: ['notes', 'note', 'comment', 'comments', 'remarks', 'notas'],
+    day: ['day', 'date', 'productiondate', 'reportdate','fechadeproduccion','fechaproduccion','fechadereporte','fechareporte','fechaoperativa','fechaoperacion','productionday','recorddate', 'proddate', 'fecha'],
+    oil: ['oil', 'qo', 'oilrate','crudeoil','crudeoilproduction','dailyoil','producciondepetroleo','producciondeaceite','produccionpetroleo','produccionaceite','gastoaceite','caudaldepetroleo','volumenaceite','oilprod','qaceite','qpetroleo', 'oilvolume', 'netoil', 'oilproduction', 'bopd', 'petroleo', 'aceite'],
+    gas: ['gas', 'qg', 'gasrate','dailygas','producciondegas','producciongas','gastogas','caudaldegas','volumengas','gasprod','qgas', 'gasvolume', 'gasproduction', 'mscfd', 'mcfd'],
+    water: ['water', 'qw', 'waterrate','dailywater','producciondeagua','produccionagua','gastoagua','caudaldeagua','volumenagua','waterprod','qagua', 'watervolume', 'waterproduction', 'bwpd', 'agua'],
+    gor: ['gor', 'gasoilratio','relaciongasaceite','relaciongaspetroleo','rgp', 'producinggor', 'rga'],
+    wcut: ['wcut', 'wc', 'watercut', 'wcpercent','corteagua','porcentajedeagua','porcentajeagua', 'cortedeagua'],
+    whp: ['whp', 'wellheadpressure', 'pwh','pth','presionencabeza','presiondecabeza', 'thp'],
+    hours: ['hours', 'hrs', 'hoursproduced', 'producinghours', 'hourson','horasoperadas','horasdeproduccion','horasproduccion', 'horas'],
+    notes: ['notes', 'note', 'comment', 'comments', 'remarks','observaciones','comentarios', 'notas'],
     depth: ['md', 'depth', 'measureddepth', 'dept', 'profundidad'],
   };
   // Same conversion constants as Engineering.php. Each factor maps source values
@@ -63,13 +63,13 @@ const ImportModel = (() => {
     depth: { ft: 1, m: 1 / ft },
   };
   const forms = {
-    'STB/d': ['stb', 'bbl', 'bopd', 'bbld', 'stbday', 'bblday'],
-    'bbl/d': ['stb', 'bbl', 'bwpd', 'stbd', 'stbday', 'bblday'],
-    'm³/d': ['m3', 'm3day', 'sm3', 'sm3d'],
+    'STB/d': ['stb', 'bbl', 'bopd','bpd','bd','bblsd','bbls','barriles','bbld', 'stbday', 'bblday'],
+    'bbl/d': ['stb', 'bbl', 'bwpd','bpd','bd','bblsd','bbls','barriles','stbd', 'stbday', 'bblday'],
+    'm³/d': ['m3', 'm3day','m3dia', 'sm3', 'sm3d'],
     'Mscf/d': ['mscf', 'mcf', 'mcfd', 'mscfday'],
     'MMscf/d': ['mmscf', 'mmcf', 'mmcfd', 'mmscfday'],
     'scf/d': ['scf', 'scfday'],
-    'Sm³/d': ['sm3', 'm3', 'm3d', 'sm3day'],
+    'Sm³/d': ['sm3', 'm3', 'm3d', 'sm3day','m3dia','sm3dia'],
     'scf/STB': ['scfbbl'],
     'Mscf/STB': ['mscfbbl'],
     'Sm³/m³': ['m3m3'],
@@ -111,6 +111,49 @@ const ImportModel = (() => {
     return { source, key: curve ? 'curve' : '', mnemonic, unit: curve ? parts?.[2].trim() || '' : '' };
   }
   const populated = (row) => row.some((v) => String(v ?? '').trim() !== '');
+  // Only infer quantities from known headings. A numeric column alone could
+  // be any phase, pressure or ratio. Use samples for identity and dates only.
+  function autoMap(headers, rows, wellNames = new Map()) {
+    const cols = headers.map(h => column('production', h));
+    const sample = [];
+    for (const row of rows) {
+      if (populated(row)) sample.push(row);
+      if (sample.length === 100) break;
+    }
+    const values = j => sample.map(row => String(row[j] ?? '').trim()).filter(Boolean);
+    for (const [j,c] of cols.entries()) {
+      const vals = values(j);
+      if (!c.key && !c.source && vals.length >= 2) {
+        if (vals.every(x => wellNames.has(x.toLowerCase()))) c.key = 'well';
+        else if (vals.every(x => /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(x))) {
+          c.key = 'day';
+          c.unit = 'YYYY-MM-DD';
+        }
+      }
+      if (c.key === 'day' && c.unit === 'YYYY-MM-DD') {
+        const dates = vals.filter(x=>/^\d{1,2}[-/.]\d{1,2}[-/.]\d{4}$/.test(x)).map(x=>x.split(/[-/.]/));
+        const first = dates.some(([a])=>+a > 12);
+        const second = dates.some(([,b])=>+b > 12);
+        if (first !== second) c.unit = first ? 'DD/MM/YYYY' : 'MM/DD/YYYY';
+      }
+    }
+    // Competing columns must be reviewed. Never silently discard one stream.
+    const id = k => k === 'well_id' ? 'well' : k;
+    const seen = new Set(), duplicate = new Set();
+    for (const c of cols) {
+      if (c.key && seen.has(id(c.key))) duplicate.add(id(c.key));
+      seen.add(id(c.key));
+    }
+    for (const c of cols) if (duplicate.has(id(c.key))) c.conflict = true;
+    return cols;
+  }
+  // Clipboard values are literal strings. Never increment names or run formulas.
+  function fillColumn(rows, j, from, through) {
+    if (from < 0 || through < 0 || from >= rows.length || through >= rows.length)
+      throw Error('Select a valid cell range.');
+    const value = rows[from][j] ?? '';
+    for (let i=Math.min(from,through); i<=Math.max(from,through); ++i) rows[i][j] = value;
+  }
   function headerLikely(kind, row) {
     return row.some((v) => {
       const k = column(kind, v).key;
@@ -174,6 +217,7 @@ const ImportModel = (() => {
       payload.log_name = logName.trim();
       if (!payload.log_name) throw Error('Enter a log name.');
       payload.units = Object.create(null);
+      payload.types = Object.create(null);
     }
     for (const [index, c] of columns.entries()) {
       if (!c.key) continue;
@@ -187,6 +231,9 @@ const ImportModel = (() => {
         if (curves.has(code)) throw Error(`Map curve ${code} only once.`);
         curves.add(code);
         payload.units[code] = c.unit.trim();
+        // Auto is intentionally omitted so a sparse correction preserves the
+        // well's prior assignment. Never collapse two curves of the same type.
+        if (c.main) payload.types[code] = c.main;
       } else if (mapped.has(c.key)) throw Error(`Map ${labels[c.key]} only once.`);
       mapped.add(c.key);
     }
@@ -262,6 +309,7 @@ const ImportModel = (() => {
     units,
     keys,
     column,
+    autoMap, fillColumn,
     populated,
     headerLikely,
     address,
@@ -303,9 +351,9 @@ async function openImport(kind) {
     `<section id="importer" class="card">
     <div class="sheet-source">
       <div id="sheetDrop" class="line">
-        <input type="file" id="sheetFile" accept=".xlsx,.xls,.csv,.tsv,.txt" hidden>
+        <input type="file" id="sheetFile" accept=".xlsx,.xls,.csv,.tsv,.txt${logs?',.las':''}" hidden>
         ${action('upload', 'Choose file', 'upload')}
-        <span><b id="sheetName">Drop Excel or CSV here</b><small>XLSX, XLS, CSV or TSV</small></span>
+        <span><b id="sheetName">${logs?'Drop Excel, CSV or LAS here':'Drop Excel or CSV here'}</b><small>XLSX, XLS, CSV or TSV</small></span>
       </div>
       <label class="sheet-paste">Paste a spreadsheet
         <textarea id="sheetPaste" rows="2" placeholder="Copy cells from Excel, then paste here with Ctrl+V or ⌘V"></textarea>
@@ -313,7 +361,7 @@ async function openImport(kind) {
     </div>
     <div class="sheet-settings">
       <label hidden id="sheetTabLabel">Worksheet<select id="sheetTab"></select></label>
-      <label>Well source<select id="sheetWell">${opts([['', 'From well column'], ...wellOpts()], '')}</select></label>
+      <label>Well source<select id="sheetWell">${opts([['', 'From well column'], ...wellOpts()], '', true)}</select></label>
       ${
         logs
           ? `<label>Log name<input id="sheetLog" maxlength="90" value="Open hole"></label>
@@ -335,11 +383,16 @@ async function openImport(kind) {
       <small>Preview and save one batch at a time. The mapping locks after the first save. Earlier batches stay saved.</small>
     </div>
     <p class="sheet-help" id="sheetHint"></p>
+    ${logs ? '<p class="sheet-help">Choose a main log for each curve. Auto keeps saved mappings or uses the code. Curves can share a type if their codes differ.</p>' : ''}
     <div class="sheet-tools line wrap">
-      <b id="sheetCount"></b><span id="sheetRange"></span><div class="grow"></div>
+      <b id="sheetCount"></b><span id="sheetRange"></span><span id="sheetSelection" aria-live="polite"></span><div class="grow"></div>
+      ${logs?'':action('autoMap','Auto-map')}
+      ${action('fill','Fill down') + action('clearCells','Clear cells') + action('deleteCols','Delete columns') + action('undoSheet','Undo edit')}
       ${action('addRow', 'Row', 'plus') + action('addColumn', 'Column', 'plus') + action('clear', 'Clear')}
     </div>
-    <div class="sheet-scroll"><table aria-label="Editable ${logs ? 'well log' : 'production'} data"><thead></thead><tbody></tbody></table></div>
+    <p id="mapWarning" class="sheet-help" role="status" hidden></p>
+    <p class="sheet-help">Double-click the corner to fill down or drag it to a row. Shift-click for a range. Ctrl/⌘-click column letters for separate columns.</p>
+    <div class="sheet-scroll ${logs ? 'log-sheet' : ''}"><table aria-label="Editable ${logs ? 'well log' : 'production'} data"><thead></thead><tbody></tbody></table></div>
     <div class="sheet-tools line wrap">
       <small>Tab moves across · Enter moves down · Delete clears a cell</small>
       <div class="grow"></div>${action('prev', 'Previous')}<span id="sheetPage"></span>${action('next', 'Next')}
@@ -375,7 +428,148 @@ async function openImport(kind) {
   const wellIDs = new Map(db.wells.map((w) => [w.name.toLowerCase(), w.id]));
   const batch = () => model.batchPlan(kind, columns, rows.length, start);
   const batchSelect = el('#sheetBatch');
+  // Selection uses source indices and survives page changes. A saved batch
+  // remains immutable. After any save, limit edits to the active open batch.
+  let anchor = null, selection = null, drag = null, undoSheet = null;
+  const edges = () => completed.size ? batch() : {first:0, end:rows.length};
+  function resetSelection() {
+    selection = anchor = drag = null;
+  }
+  function paintSelection() {
+    for (const node of $$('td.selected,th.selected,td.anchor',grid)) node.classList.remove('selected','anchor');
+    const s = selection;
+    const done = completed.has(batch().index);
+    const n = s ? s.cols.size * (s.end-s.first) : 0;
+    btn('clearCells').disabled = !n || done;
+    btn('deleteCols').disabled = !n || completed.size > 0 || s.cols.size===columns.length;
+    btn('fill').disabled = !anchor || done || anchor.header || anchor.i>=edges().end-1;
+    btn('undoSheet').disabled = !undoSheet || done;
+    if (!logs) btn('autoMap').disabled = completed.size>0;
+    el('#sheetSelection').textContent = n ? n===1 ? opText('1 selected') : fmt(n)+' '+opText('selected') : '';
+    if (!s || done) return;
+    for (const j of s.cols) {
+      el('[data-select-col="'+j+'"]')?.closest('th').classList.add('selected');
+      for (let i=Math.max(start,s.first); i<Math.min(start+pageSize,s.end); ++i) {
+        const td = el('tbody').rows[i-start]?.cells[j+1];
+        td?.classList.add('selected');
+        if (!anchor.header && i===anchor.i && j===anchor.j) td?.classList.add('anchor');
+      }
+    }
+  }
+  function selectRange(i,j,extend=false,header=false,add=false) {
+    if (busy || completed.has(batch().index)) return;
+    if (!extend || !anchor || header!==anchor.header) anchor = {i,j,header};
+    const cols = new Set();
+    if (add && header && selection?.header) {
+      for (const c of selection.cols) if (c!==j) cols.add(c);
+      if (!selection.cols.has(j)) cols.add(j);
+    } else {
+      for (let k=Math.min(anchor.j,j); k<=Math.max(anchor.j,j); ++k) cols.add(k);
+    }
+    const {first,end} = edges();
+    selection = {header, cols, first:header?first:Math.min(anchor.i,i), end:header?end:Math.max(anchor.i,i)+1};
+    paintSelection();
+  }
+  function checkpoint() {
+    // One bounded, in-memory undo for a range edit. No imported data is put in
+    // browser storage or sent to the server before explicit validation.
+    undoSheet = {rows:rows.map(r=>r.slice()),columns:columns.map(c=>({...c})),
+      sourceHeader:sourceHeader?.slice() || null, well:wellSelect.value,dirty};
+  }
+  function finishRangeEdit() {
+    resetSelection();
+    dirtySheet();
+    invalidate();
+    renderGrid();
+  }
+  function restoreRange() {
+    if (!undoSheet || completed.has(batch().index)) return;
+    ({rows,columns,sourceHeader}=undoSheet);
+    wellSelect.value=undoSheet.well;
+    const wasDirty=undoSheet.dirty;
+    undoSheet=null;
+    finishRangeEdit();
+    dirtySheet(wasDirty);
+  }
+  function changeRange(op) {
+    if (busy || completed.has(batch().index)) return;
+    if (op==='autoMap' && !logs && !completed.size) {
+      checkpoint();
+      columns=model.autoMap(columns.map(c=>c.source),rows,wellIDs);
+      if (wellSelect.value) for (const c of columns) if (wellKey(c.key)) c.key='';
+    } else {
+      const s=selection;
+      if (!s?.cols.size) return;
+      if (op==='deleteCols') {
+        if (completed.size || s.cols.size===columns.length) return;
+        if (!confirm(opText('Remove the selected columns from this sheet?'))) return;
+        checkpoint();
+        const keep=(_,j)=>!s.cols.has(j);
+        columns=columns.filter(keep);
+        // Reindex sparse rows without compacting interior blanks.
+        const trim=r=>Array.from(r).filter(keep);
+        rows=rows.map(trim);
+        if (sourceHeader) sourceHeader=trim(sourceHeader);
+      } else {
+        checkpoint();
+        for (let i=s.first;i<s.end;i++) for (const j of s.cols) rows[i][j]='';
+      }
+    }
+    finishRangeEdit();
+  }
+  function fillTo(target) {
+    if (busy || !anchor || anchor.header || target===anchor.i || completed.has(batch().index)) return;
+    const {first,end}=edges();
+    if (target<first || target>=end || anchor.i<first || anchor.i>=end) return;
+    checkpoint();
+    const {i,j}=anchor;
+    model.fillColumn(rows,j,i,target);
+    finishRangeEdit();
+    selectRange(i,j);
+    selectRange(target,j,true);
+  }
+  grid.addEventListener('click', e=>{
+    const button=e.target.closest('[data-select-col]');
+    if (button) selectRange(0,+button.dataset.selectCol,e.shiftKey,true,e.metaKey||e.ctrlKey);
+  });
+  grid.addEventListener('focusin', e=>{
+    if (e.target.dataset.row!==undefined && !drag) selectRange(+e.target.dataset.row,+e.target.dataset.col);
+  });
+  grid.addEventListener('pointerdown',e=>{
+    if (busy || e.button!==0 || completed.has(batch().index)) return;
+    const fill=e.target.closest('.fill-handle');
+    const input=e.target.closest('td')?.querySelector('input');
+    if (!input) return;
+    const i=+input.dataset.row,j=+input.dataset.col;
+    if (fill || e.shiftKey) e.preventDefault();
+    if (!fill) selectRange(i,j,e.shiftKey);
+    if (e.pointerType==='touch' && !fill) return;
+    drag={fill:!!fill,i,j,end:i};
+    if (fill) fill.setPointerCapture(e.pointerId);
+  });
+  grid.addEventListener('pointermove', e=>{
+    if (!drag || !(e.buttons&1)) {drag=null; return;}
+    const input=document.elementFromPoint(e.clientX,e.clientY)?.closest('td')?.querySelector('input[data-row]');
+    if (!input || !grid.contains(input)) return;
+    const i=+input.dataset.row,j=drag.fill?drag.j:+input.dataset.col;
+    if (drag.end===i && (drag.col??drag.j)===j) return;
+    drag.end=i; drag.col=j;
+    selectRange(i,j,true);
+  });
+  grid.addEventListener('pointerup',()=>{
+    const last=drag;
+    drag=null;
+    if (last?.fill && last.end!==last.i) fillTo(last.end);
+  });
+  grid.addEventListener('pointercancel',()=>{drag=null;});
+  grid.addEventListener('dblclick',e=>{
+    if (!e.target.closest('.fill-handle')) return;
+    e.preventDefault();
+    fillTo(edges().end-1);
+  });
   function chooseBatch(index) {
+    resetSelection();
+    undoSheet=null;
     start = batch().limit * index;
     grid.scrollTop = 0;
     invalidate();
@@ -436,7 +630,7 @@ async function openImport(kind) {
     el('#sheetHint').textContent =
       (logs
         ? 'Use one row per well and depth. Enter each curve’s mnemonic and unit. Use 1 for a unitless curve.'
-        : 'New reports need oil, gas or GOR, and water or water cut. Hours default to 24. The multiplier scales only Qo, Qg and Qw in the selected column units.') +
+        : 'Enter oil and water or water cut. Gas is optional. A blank Qg uses GOR if supplied, otherwise gas stays unknown on new reports. Hours default to 24. Only volumes use the multiplier.') +
       (policy.value === 'upsert'
         ? logs
           ? ' Blank and ignored curves keep their saved values.'
@@ -484,14 +678,15 @@ async function openImport(kind) {
     const title = c.source || 'Column ' + letter;
     const choices = model.keys(kind).map((k) => [k, model.labels[k]]);
     return `<th scope="col" class="${c.key ? 'mapped' : ''}">
-      <div class="line"><b>${letter}</b><span title="${esc(title)}">${esc(title)}</span>
+      <div class="line"><button type="button" class="column-key" data-select-col="${j}" aria-label="Select column ${letter}">${letter}</button><span ${c.source ? 'translate="no"' : ''} title="${esc(title)}">${esc(title)}</span>
         <button type="button" data-sheet="delColumn-${j}" aria-label="Remove column ${letter}" class="tool">${icon('close')}</button>
       </div>
       <select data-map="${j}" aria-label="Map column ${letter}">${opts(choices, c.key)}</select>
       ${
         c.key === 'curve'
           ? `<div class="sheet-curve"><input data-code="${j}" value="${esc(c.mnemonic)}" maxlength="32" placeholder="Code" aria-label="Curve ${letter} mnemonic">
-          <input data-unit="${j}" value="${esc(c.unit)}" maxlength="32" placeholder="Unit" aria-label="Curve ${letter} unit"></div>`
+          <input data-unit="${j}" value="${esc(c.unit)}" maxlength="32" placeholder="Unit" aria-label="Curve ${letter} unit"></div>
+          <select data-main="${j}" aria-label="Main log for column ${letter}">${opts(LogPlots.choices(c.mnemonic), c.main || '')}</select>`
           : model.units(c.key).length
             ? `<select data-unit="${j}" aria-label="${c.key === 'day' ? 'Date format' : 'Units'} for column ${letter}">${opts(model.units(c.key), c.unit)}</select>`
             : `<small>${!c.key ? 'Excluded' : wellKey(c.key) ? model.labels[c.key] : 'Text'}</small>`
@@ -505,15 +700,15 @@ async function openImport(kind) {
     else delete editor.dataset.dirty;
   }
   function mayReplace() {
-    return !dirty || confirm('Replace the current import sheet and discard its unsaved changes?');
+    return !dirty || confirm(opText('Replace the current import sheet and discard its unsaved changes?'));
   }
   function renderGrid() {
     start = Math.min(Math.max(0, start), Math.floor((rows.length - 1) / pageSize) * pageSize);
     const b = batch();
-    const width = 58 + columns.length * 158;
+    const width = (logs ? 94 : 58) + columns.length * (logs ? 202 : 158);
     el('table').style.minWidth = width + 'px';
     el('thead').innerHTML =
-      `<tr><th scope="col"><small>Source<br>Map to<br>Unit</small></th>${columns.map(columnHeader).join('')}</tr>`;
+      `<tr><th scope="col"><small>Source<br>Map to<br>${logs ? 'Code / unit<br>Main log' : 'Unit'}</small></th>${columns.map(columnHeader).join('')}</tr>`;
     el('tbody').innerHTML = rows
       .slice(start, start + pageSize)
       .map((row, n) => {
@@ -523,7 +718,7 @@ async function openImport(kind) {
           columns
             .map(
               (c, j) => `<td class="${c.key ? '' : 'ignored'}"><input data-row="${i}" data-col="${j}"
-          value="${esc(row[j] ?? '')}" aria-label="${model.address(j)}${rowNumber(i)}" spellcheck="false" autocomplete="off"></td>`,
+          value="${esc(row[j] ?? '')}" aria-label="${model.address(j)}${rowNumber(i)}" spellcheck="false" autocomplete="off"><span class="fill-handle" title="Drag or double-click to fill down" aria-hidden="true"></span></td>`,
             )
             .join('') +
           '</tr>'
@@ -535,6 +730,12 @@ async function openImport(kind) {
     btn('prev').disabled = start === b.first;
     btn('next').disabled = start + pageSize >= b.end;
     drawBatches(b);
+    paintSelection();
+    const mapped=columns.map(c=>wellKey(c.key)?'well':c.key).filter(k=>k && k!=='curve');
+    const warning=el('#mapWarning');
+    const conflict=mapped.length!==new Set(mapped).size;
+    warning.hidden = !conflict && (logs || !columns.some(c=>!c.key && c.source));
+    warning.textContent = conflict ? 'Duplicate mappings. Choose one source for each value before saving.' : 'Some columns are excluded. Check the mappings and units before saving.';
     updateCount();
     highlight();
   }
@@ -559,6 +760,8 @@ async function openImport(kind) {
     const width = data.reduce((max, row) => Math.max(max, row.length), 0);
     if (!width || !data.length) throw Error('This sheet has no cells.');
     resizeCheck(data.length - Number(useHeader), width);
+    resetSelection();
+    undoSheet=null;
     completed.clear();
     savedKeys.clear();
     sourceHeader = useHeader ? data[0].slice() : null;
@@ -572,6 +775,7 @@ async function openImport(kind) {
     }
     rows = data.slice(+useHeader).map((row) => row.slice());
     if (!rows.length) rows = [[]];
+    if (!isTemplate && !logs) columns = model.autoMap(columns.map(c=>c.source),rows,wellIDs);
     start = 0;
     grid.scrollTop = grid.scrollLeft = 0;
     if (columns.some((c) => wellKey(c.key))) wellSelect.value = '';
@@ -580,8 +784,9 @@ async function openImport(kind) {
   }
   function clearSource() {
     sheets = [];
+    el('#sheetName').removeAttribute('translate');
     el('#sheetTabLabel').hidden = true;
-    el('#sheetName').textContent = 'Drop Excel or CSV here';
+    el('#sheetName').textContent = logs ? 'Drop Excel, CSV or LAS here' : 'Drop Excel or CSV here';
   }
   function reset() {
     clearSource();
@@ -633,6 +838,8 @@ async function openImport(kind) {
       (completed.has(batch().index) || i + block.length > batch().end || m > columns.length)
     )
       throw Error('Paste inside the current batch and existing columns.');
+    checkpoint();
+    resetSelection();
     while (rows.length < n) rows.push([]);
     while (columns.length < m) columns.push(model.column(kind, ''));
     block.forEach((values, r) => values.forEach((value, c) => (rows[i + r][j + c] = value)));
@@ -643,6 +850,13 @@ async function openImport(kind) {
   }
   async function load(file) {
     if (!file || !mayReplace()) return;
+    if(logs && /\.las$/i.test(file.name)){
+      if(file.size>15*1024*1024)throw Error('Choose a nonempty file up to 15 MiB.');
+      const parsed=OilExchange.parseLAS(await file.text());
+      replaceSheet(parsed);
+      el('#sheetName').setAttribute('translate','no');el('#sheetName').textContent=file.name;
+      return;
+    }
     const read = await window.SheetFiles.read(file);
     if (!read.length) throw Error('No worksheets found.');
     const index = read.findIndex((s) => s.rows.some(model.populated));
@@ -650,8 +864,9 @@ async function openImport(kind) {
     replaceSheet(read[index].rows);
     sheets = read;
     const tab = el('#sheetTab');
-    tab.innerHTML = opts([['', 'Choose worksheet'], ...sheets.map((s, i) => [i, s.name])], '');
+    tab.innerHTML = opts([['', 'Choose worksheet'], ...sheets.map((s, i) => [i, s.name])], '', true);
     el('#sheetTabLabel').hidden = sheets.length === 1;
+    el('#sheetName').setAttribute('translate', 'no');
     el('#sheetName').textContent = file.name;
     tab.value = tab.dataset.loaded = String(index);
   }
@@ -690,13 +905,18 @@ async function openImport(kind) {
     resultBox.innerHTML = `<b>${esc(field().name)} · ${b.count > 1 ? 'Batch ' + (b.index + 1) + ' · ' : ''}${fmt(result.rows)} rows reviewed</b>
       <div class="line wrap"><span>${fmt(result.inserts)} new</span><span>${fmt(result.updates)} updates</span>
       <span>${fmt(result.skipped)} skipped</span></div>`;
+    if (logs && Object.keys(payload.types).length) {
+      resultBox.insertAdjacentHTML('beforeend', '<p>Explicit types apply to the whole curve wherever readings are written.</p>' +
+        Object.entries(payload.types).map(([code, type]) =>
+          `<div><b translate="no">${esc(code)}</b> → <span>${esc(LogPlots.types[type].label)}</span></div>`).join(''));
+    }
     if (!logs && payload.rows.length) {
       const preview = document.createElement('div');
       const example = payload.rows.find((r) => ['oil','gas','water'].some(k => r[k] != null));
       refreshExample = () => {
         const u = operationUnits();
         const values = ['oil','gas','water'].filter((k) => example?.[k] != null)
-          .map((k) => fmt(u.show(k, example[k]), 5) + ' ' + u.unit(k,true) + ' ' + k);
+          .map((k) => fmt(u.show(k, example[k]), 5) + ' ' + u.unit(k,true) + ' ' + opText({oil:'Oil',gas:'Gas',water:'Water'}[k]));
         preview.textContent = 'Volume multiplier ×' + fmt(options.multiplier) + (example
           ? ' · First supplied volumes after conversion (' + example.day + ') · ' + values.join(' · ')
           : ' · No direct volumes in this batch.');
@@ -776,7 +996,7 @@ async function openImport(kind) {
   async function run(fn, message) {
     if (busy) return;
     const status = el('#sheetStatus'),
-      before = status.textContent;
+      before = opSource(status);
     if (message) {
       busy = editor.inert = true;
       editor.setAttribute('aria-busy', 'true');
@@ -790,18 +1010,23 @@ async function openImport(kind) {
       if (message) {
         busy = editor.inert = false;
         editor.removeAttribute('aria-busy');
-        if (status.textContent === message) status.textContent = before;
+        if (opSource(status) === message) status.textContent = before;
       }
     }
   }
   function edit(e) {
     const node = e.target,
       d = node.dataset;
+    undoSheet=null;
+    btn('undoSheet').disabled=true;
     if (d.row !== undefined) {
       rows[+d.row][+d.col] = node.value;
       updateCount();
-    } else if (d.code !== undefined) columns[+d.code].mnemonic = node.value;
-    else if (d.unit !== undefined) columns[+d.unit].unit = node.value;
+    } else if (d.code !== undefined) {
+      const c = columns[+d.code];
+      c.mnemonic = node.value;
+      el(`[data-main="${d.code}"]`).innerHTML = opts(LogPlots.choices(c.mnemonic), c.main || '');
+    } else if (d.unit !== undefined) columns[+d.unit].unit = node.value;
     else if (!['sheetNull', 'sheetLog'].includes(node.id)) return;
     dirtySheet();
     if (checked || !resultBox.hidden) invalidate();
@@ -818,6 +1043,8 @@ async function openImport(kind) {
       node.value = node.dataset.loaded = i;
       return;
     }
+    undoSheet=null;
+    btn('undoSheet').disabled=true;
     if (node === header) {
       const useHeader = node.checked;
       node.checked = !useHeader;
@@ -833,6 +1060,8 @@ async function openImport(kind) {
       if (c.key === 'curve') c.mnemonic = c.mnemonic ?? c.source.toUpperCase();
       if (wellKey(c.key)) wellSelect.value = '';
       renderGrid();
+    } else if (d.main !== undefined) {
+      columns[+d.main].main = node.value;
     } else if (node === wellSelect) {
       if (node.value) {
         for (const c of columns) if (wellKey(c.key)) c.key = '';
@@ -845,27 +1074,28 @@ async function openImport(kind) {
   }
   function remove(kind, i) {
     if (kind === 'delRow') {
-      if (model.populated(rows[i]) && !confirm(`Remove row ${rowNumber(i)} from this sheet?`)) return;
+      if (model.populated(rows[i]) && !confirm(opText(`Remove row ${rowNumber(i)} from this sheet?`))) return;
+      checkpoint();
       rows.splice(i, 1);
       if (!rows.length) rows = [[]];
     } else {
       if (columns.length <= 1) throw Error('Keep at least one column.');
       if (
         rows.some((r) => String(r[i] ?? '').trim()) &&
-        !confirm(`Remove column ${model.address(i)} from this sheet?`)
+        !confirm(opText(`Remove column ${model.address(i)} from this sheet?`))
       )
         return;
+      checkpoint();
       columns.splice(i, 1);
       sourceHeader?.splice(i, 1);
       rows.forEach((row) => row.splice(i, 1));
     }
-    dirtySheet();
-    invalidate();
-    renderGrid();
+    finishRangeEdit();
   }
   function addRow() {
     resizeCheck(rows.length + 1, columns.length);
     invalidate();
+    checkpoint();
     rows.push([]);
     start = Math.floor((rows.length - 1) / pageSize) * pageSize;
     renderGrid();
@@ -873,6 +1103,7 @@ async function openImport(kind) {
   }
   function addColumn() {
     resizeCheck(rows.length, columns.length + 1);
+    checkpoint();
     columns.push(model.column(kind, ''));
     invalidate();
     renderGrid();
@@ -880,7 +1111,13 @@ async function openImport(kind) {
   }
   function key(e) {
     const target = e.target;
-    if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || target.dataset.row === undefined) return;
+    if (e.isComposing || busy) return;
+    if ((e.key==='Delete' || e.key==='Backspace') && selection && (target.dataset.row!==undefined || target.dataset.selectCol!==undefined)
+        && (selection.header || selection.cols.size>1 || selection.end-selection.first>1)) {
+      e.preventDefault();
+      return changeRange('clearCells');
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey || target.dataset.row === undefined) return;
     let i = +target.dataset.row,
       j = +target.dataset.col;
     switch (e.key) {
@@ -932,6 +1169,14 @@ async function openImport(kind) {
     if (op === 'commit') return run(commit, 'Saving changes…');
     run(() => {
       switch (op) {
+        case 'autoMap':
+        case 'clearCells':
+        case 'deleteCols':
+          return changeRange(op);
+        case 'fill':
+          return fillTo(edges().end-1);
+        case 'undoSheet':
+          return restoreRange();
         case 'upload':
           return el('#sheetFile').click();
         case 'csv':

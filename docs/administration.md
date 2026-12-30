@@ -18,7 +18,17 @@ For upgrades from 1.1.0 the application identifies the creator from the original
 
 If a local connection file already points to an empty database, correct its settings from backup. The wizard refuses to replace an existing file. Never delete `sf_users` or drop tables to rerun setup.
 
-## Install the manuals with a signed upgrade
+## Upgrade Oil Pixels 1.4.0 to 1.5.0
+
+1. Confirm the source is 1.4.0 and record field, well and report counts and production totals. Back up and test restoration of the database, private configuration and files. Stop writes and telemetry ingestion. Use one instance in maintenance mode. An older installation must complete its documented upgrade to 1.4.0 first.
+2. Check available space, PHP sodium and ZIP support, upload limits and temporary write access to the application files. Set `upload_max_filesize` to at least 16M and `post_max_size` to at least 20M. Check proxy limits. For a database server, arrange temporary ALTER privileges for the gas column. For SQLite, keep the private database directory writable and allow space for a transactional table copy.
+3. Sign in as the original installer. In **Administration → Package upgrade**, select the unopened `Oil-Pixels-1.5.0-upgrade.zip`, choose **Verify package** and check the source and target. Confirm your backup and enter the installer password. Install. This signed package includes all six manuals. The documentation ZIP is an optional separate copy. External workers and deployment tools are in the full release.
+4. Refresh PHP workers if your host caches old code. Continue to **Upgrade database**. The installer-only migration makes daily gas nullable and records schema 1.5.0. MySQL DDL may commit separately. The upgrade checks the column on retry. It leaves measured zeros intact. Do not run a fresh installation over this database.
+5. Check both version numbers, report totals, login, **Documentation** and one imported report without gas. Restore file and database permissions before resuming traffic. In case of failure restore the matching database, configuration and application backup together.
+
+## Historical instructions for reaching 1.4.0
+
+### Install the manuals with a signed upgrade
 
 The original 1.1.0 bridge and 1.2.0 updater only accept executable code and web assets. The common 1.4.0 runtime package therefore excludes the manuals for every supported source, including 1.2.1 and 1.3.0. Download and verify both the signed runtime ZIP and `Oil-Pixels-1.4.0-documentation.zip`. Extract only the documentation ZIP at the root containing `public/` and `src/`. It places the six files under `public/documentation/1.4.0/`. Give the web process read access and keep the directory read-only. Upload the unopened runtime ZIP through the administrator page. Open **Documentation** at sign-in and check the version and links after the update. A full installation already contains the manuals.
 
@@ -42,7 +52,7 @@ If an existing site is below 1.1.0, first follow the [earlier upgrade procedure]
 
 ## Containers and Kubernetes
 
-The bundled containers deliberately use a read-only application filesystem. Replace the web image via [Deployment](deployment.md) and run the database step privately as the original installer if the current schema predates 1.3.0. The package screen can verify signatures on an installation with PHP zip and sodium. It cannot publish a container image, modify read-only layers or distribute files across pods. Keep the database, volumes, configuration and secrets. During migration keep the ingress in maintenance mode and run a single instance of the new release, with all old writers stopped. The readiness endpoint checks initial installation. It does not authorize reopening traffic before the new migration finishes.
+The bundled containers deliberately use a read-only application filesystem. Replace the web image via [Deployment](deployment.md) and run the database step privately as the original installer if the current schema predates 1.5.0. The package screen can verify signatures on an installation with PHP zip and sodium. It cannot publish a container image, modify read-only layers or distribute files across pods. Keep the database, volumes, configuration and secrets. During migration keep the ingress in maintenance mode and run a single instance of the new release, with all old writers stopped. The readiness endpoint checks initial installation. It does not authorize reopening traffic before the new migration finishes.
 
 ## Trust and recovery
 
@@ -54,12 +64,12 @@ Each replacement is written to a temporary file and renamed. The updater attempt
 
 Only the release maintainer needs the private key. Store it outside the web root and repository with owner-only permissions and a secure offline backup. Never upload it to the PHP server. Keep the trusted public key in place across updates. If the key is lost, distribution of a new trust anchor requires an independently authenticated deployment.
 
-Use a clean checkout with reviewed, tracked `src/` and `public/` files. Update the application version, any necessary schema migration and test coverage for the supported starting version before signing. For 1.4.0 built from the reviewed checkout, the commands are
+Use a clean checkout with reviewed, tracked `src/` and `public/` files. Update the application version, any necessary schema migration and test coverage for the supported starting version before signing. For 1.5.0 built from the reviewed checkout, the commands are
 
 ~~~sh
-php tools/documentation.php ../Oil-Pixels-1.4.0-documentation.zip
-php tools/package.php 1.1.0,1.2.0,1.2.1,1.3.0 "$HOME/.config/stratafield/releases.ed25519" ../Oil-Pixels-1.4.0-upgrade.zip
-php tests/release.php ../Oil-Pixels-1.4.0-upgrade.zip
+php tools/documentation.php ../Oil-Pixels-1.5.0-documentation.zip
+php tools/package.php 1.4.0 "$HOME/.config/stratafield/releases.ed25519" ../Oil-Pixels-1.5.0-upgrade.zip
+php tests/release.php ../Oil-Pixels-1.5.0-upgrade.zip
 ~~~
 
 The builder requires Git, sodium and zip. The tests compare all archived files with this checkout and reject modified contents and incompatible versions.

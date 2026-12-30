@@ -2,7 +2,7 @@
 
 A well currently flows under its own pressure. Could it support 1,550 stock-tank barrels of liquid per day? Follow the worked example from fluid properties through inflow, tubing loss and artificial lift. The reservoir, pipeline and monitoring examples address separate questions. All field cases here are synthetic.
 
-### Using Oil Pixels 1.4.0
+### Using Oil Pixels 1.5.0
 
 Choose **Field** or **Metric** before reviewing a case. Use **Modules** to run a custom calculation and **Engineering assistant** to prepare inputs. Try the synthetic examples in guest mode. To save changes, sign in to a training installation.
 
@@ -44,7 +44,7 @@ A well reported 800 STB of oil in 24 hours yesterday and 400 STB in 12 hours tod
 
 ### Check ratios before saving
 
-For daily volumes Qo in STB, Qg in Mscf and Qw in bbl, GOR = 1,000 Qg / Qo and water cut (%) = 100 Qw / (Qo + Qw). A zero denominator leaves the ratio undefined. For field GOR, divide summed gas by summed oil with the same unit factor. Averaging well ratios can overweight small wells.
+For daily volumes Qo in STB, Qg in Mscf and Qw in bbl, GOR = 1,000 Qg / Qo and water cut (%) = 100 Qw / (Qo + Qw). A zero denominator leaves a ratio undefined. Without Qg or GOR, new gas stays unknown and updates retain saved gas. One missing gas value leaves field gas and GOR unknown. A measured zero counts.
 
 Import actual calendar-day volumes. Hours do not rescale them. **Load well** in engineering converts applicable positive-hour reports to on-stream rates. The network uses the calendar-day values. Check for recycled lift gas before estimating formation GOR.
 
@@ -533,6 +533,159 @@ The command-line exporter prepares daily production records for a custom OSDU St
 For a handoff, reconcile the well identifiers, reporting dates, original units and totals. For example, 400 STB and 100 STB on consecutive days must give 500 STB after import into the receiving system. Check the gas scale independently. A 360 Mscf report represents 360,000 scf.
 
 <!-- page -->
+
+## Curve mapping and petrophysical checks
+
+### Prepare the depth index
+
+In **Well logs**, choose the well and select **Import logs**. Use an Excel worksheet, delimited text, pasted cells or an unwrapped LAS 2.0 file. MD must be in feet or metres. Review the well and depth column even when the source supplies a well name. The LAS importer uses the file’s NULL marker and the first depth curve. A unitless curve needs unit 1.
+
+### A three-track example
+
+A contractor supplies GRC, ILD, LLD, RHOB and NPHI. Assign GRC to gamma ray, ILD and LLD to deep resistivity, RHOB to bulk density and NPHI to neutron porosity. Keep the two resistivity codes distinct. After saving, choose **Triple combo**. Depth increases down all tracks. Nonpositive resistivities cannot be placed on a logarithmic axis. Check gaps against the source.
+
+Use **Map curves** to correct a type after import. The assignment belongs to the saved curve. Choose **Customize tracks** to change limits, direction or scale. **Save template** stores the layout in this browser for reuse on matching curves. Review units and unmatched curves before comparing wells.
+
+### Independent checks
+
+In **Data exchange**, choose **Petrophysics QC**. For GR = 45 API and clean and shale endpoints of 20 and 120 API, Vsh = (45 − 20)/(120 − 20) = 0.25. The result is bounded between zero and one.
+
+For a bulk density of 2.38 g/cm³, matrix density 2.65 g/cm³ and fluid density 1.00 g/cm³, density porosity is (2.65 − 2.38)/(2.65 − 1.00) = 0.1636. The clean-rock Archie case assumes a = 1 and m = n = 2. At Rt = 12 Ω·m and Rw = 0.08 Ω·m, Sw = √(Rw/Rt)/φ = 0.499. Values above one signal a consistency problem. Conductive shale can invalidate this estimate.
+
+See the [USGS LAS format guide](https://www.usgs.gov/programs/national-geological-and-geophysical-data-preservation-program/las-format) and the [AAPG Archie equation](https://wiki.aapg.org/Archie_equation).
+
+<!-- page -->
+
+## Pressure transients and fracture conductivity
+
+### Prepare a constant-rate oil test
+
+Open **Pressure transients**. Paste increasing elapsed hours and absolute bottomhole pressures. Use 5 to 5,000 rows. For drawdown enter initial pressure and zero prior hours. For buildup enter the final flowing pressure and the preceding flow duration tp. With a unit step response D, pressure recovery follows D(tp) + D(t) − D(tp + t).
+
+### Dimensionless model
+
+Use k in md, h and L in ft, time in h, viscosity μ in cP, porosity as a fraction, total compressibility ct in 1/psi, oil rate q in STB/d and B in rb/STB. L is fracture half-length xf for a vertical hydraulic fracture and well radius for the radial dual-porosity solutions.
+
+tD = 0.0002637 kt/(φ μ ct L²). The pressure change in psi is 141.2 q B μ pD/(k h). Dimensionless fracture conductivity is FCD = kf wf/(k xf). The model combines distributed formation inflow with fracture pressure loss. Twenty panels per wing and a ten-term numerical Laplace inversion approximate the response.
+
+**Check.** At tD = 0.001 and FCD = π the computed pD is about 0.2454. Table 1 in Cinco-Ley, Samaniego and Dominguez reports 0.2443. The difference is about 0.44%. The test suite compares several conductivities. Early bilinear flow can approach a quarter slope. A slope alone does not identify a fracture.
+
+### Test the recovery of a known model
+
+The default example has 45 synthetic readings. The best match gives k = 5 md, xf = 150 ft and FCD = π. The implied fracture conductivity is π × 5 × 150 = 2,356.2 md·ft. Compare the next matches and their errors before accepting an interpretation. The example tests inversion consistency and cannot establish field accuracy.
+
+Sources include [SPE 6014](https://doi.org/10.2118/6014-PA) and [SPE 10179](https://doi.org/10.2118/10179-MS).
+
+<!-- page -->
+
+## Natural fractures and model uncertainty
+
+### Select the transfer mechanism
+
+**Warren–Root** represents matrix and fracture storage with pseudosteady exchange. For Laplace variable s, fracture storage fraction ω and transfer coefficient λ, set u = (1 − ω)s/λ. The effective storage function is f = ω + (1 − ω)/(1 + u).
+
+**Transient slabs** replace 1/(1+u) with tanh(√(3u))/√(3u). This convention matches the leading small-s expansion. The radial line-source response uses K₀(√(sf))/s. **Coupled** uses the Warren–Root storage function in the hydraulic fracture solution. Enter λ at the model’s reference length. A coefficient defined at the well radius must be multiplied by (xf/rw)² when changing to the half-length basis.
+
+### Read the diagnostic
+
+Orange points estimate dΔp/d ln t with a weighted three-point difference. Endpoints have no derivative. Nonpositive derivatives are omitted from the log plot and retained in the CSV. Short intervals amplify gauge noise. Green points represent pressure changes. Gray lines give alternative fits.
+
+The search ranks root mean square differences in natural log pressure change for positive measurements. It samples about 120 points on long tests and reports pressure RMSE on the full series. Hydraulic cases search conductivity and refine k and xf. Radial cases search ω and λ and refine k at fixed radius. The coupled search holds ω and λ fixed.
+
+### Check a candidate
+
+Select the radial Warren–Root example. With a 0.30 ft radius, the reference has ω = 0.05 and λ = 0.00001. Compare the trough with the transient slab result. A weak transition can leave both parameters poorly constrained. A boundary warning calls for a different search range or a model review.
+
+The model assumes a slightly compressible single phase, a constant rate before shut-in and no outer boundary. Exclude intervals dominated by storage, skin or changing rates. See [Warren and Root, SPE 426](https://doi.org/10.2118/426-PA) and [Stehfest, Algorithm 368](https://doi.org/10.1145/361953.361969).
+
+<!-- page -->
+
+## Waterflood simulation with OPM Flow
+
+### Set up the deck
+
+Open **OPM Flow**. Use the synthetic case or a saved geomodel with a completed grid. The waterflood places an injector in the first column and a producer in the opposite corner across all layers. Inspect the local coordinates, permeability, porosity, saturation and pressure controls before interpreting a run.
+
+For the reference grid there are 100 cells measuring 50 m by 50 m by 10 m. At 20% porosity, PV = 100 × 50 × 50 × 10 × 0.20 = 500,000 m³. Initial water saturation is 0.25. The rock has 100 md horizontal permeability and a vertical to horizontal ratio of 0.1.
+
+### Conservation and controls
+
+For phase α the stored surface volume per bulk volume is φ Sα/Bα. Its rate of change equals net inward phase flux per bulk volume plus sources. Mobility is relative permeability divided by viscosity. Flow solves the pressure and saturation system with the deck’s relative permeability and fluid tables.
+
+Use **Metric**. Start at 250 bar absolute with a 300 bar injection control and a 200 bar production control. Choose 2 cP oil and 0.5 cP water. Use 365 days with 24 report steps.
+
+### Compare the result
+
+An isolated Debian run with Flow 2024.10 reached 256.867 bar field pressure and 29,080.51 standard m³ cumulative oil. Produced water was 1,509.47 standard m³. Injected water was 33,976.76 standard m³. The final oil rate was 85.925 standard m³/d. Numerical tolerances and solver versions can affect the result.
+
+The included reference retains the original settings. A changed case needs a new run. Export the DATA deck, or ask the installer to configure the separate Linux worker. Engineers can submit cases to the worker. Compare observations at matching elapsed days and review mean absolute error before tuning the model. GRDECL export covers geometry. See the [OPM Flow manuals](https://opm-project.org/?page_id=955).
+
+<!-- page -->
+
+## Fluid and thermal exchange
+
+### Validate a table
+
+Open **Data exchange** and inspect the column order. The table interface retains explicit source units. An IPR and VLP comparison requires ascending liquid rates and positive absolute pressures. Compute R = PIPR − PVLP. Between two rates, estimate a crossing by q₁ − R₁(q₂ − q₁)/(R₂ − R₁). For 600 and 1,000 STB/d with residuals of 300 and −470 psi, the crossing is 755.84 STB/d.
+
+**Boundary history** reports measured minus simulated pressure in psi. **Black oil PVT** validates ascending pressures, positive volume factor and viscosity, and nonnegative solution GOR. Export the exact input and output tables with their run identifier.
+
+### Fluid characterization
+
+Enter component mole percent, critical temperature in K, critical pressure in bar absolute, acentric factor, mixture temperature and pressure. Use one state for all rows. Mole percentages must sum to 100. The Peng–Robinson screen uses zero binary interaction and returns real roots with Z greater than the reduced covolume B.
+
+Z³ + (B − 1) Z² + (A − 3B² − 2B) Z − (AB − B² − B³) = 0.
+
+The separate Wilson estimate solves the Rachford–Rice material balance for a vapor fraction. For 80 mol% methane and 20 mol% normal butane at 300 K and 40 bar, the demonstration gives Z = 0.7952 and an estimated vapor fraction of 0.828. Use a calibrated equilibrium model to establish stable phases. See the [IDAES cubic equation guide](https://idaes-pse.readthedocs.io/en/2.11.0rc1/explanations/components/property_package/general/eos/cubic.html).
+
+### Steam delivery
+
+Heat loss in kW is U π D L ΔT / 1,000 for U in W/(m² K) and lengths in m. Subtract loss divided by mass rate and latent heat from inlet quality. At 3 kg/s, inlet quality 0.8 and latent heat 1,900 kJ/kg, a 509 kW loss reduces quality to 0.711. This steady screen holds pressure constant. It cannot resolve subcooling or transient heat storage.
+
+<!-- page -->
+
+## Field planning and acquisition economics
+
+### Reconcile operations
+
+Choose a field, then open **Operations dashboard**. Separate budget authorizations from actual spending. Record a work order and review the cost variance. A planned expense and the posted cost for that same job must appear only once in a valuation. Record partner interests and abandonment timing. Check whether the input is gross or net before transferring a scenario.
+
+**Example.** A facility produces 1,000 bbl/d of liquid at 60% water cut. Gross oil is 400 STB/d. A disposal rate of USD 2 per barrel of water costs USD 1,200 per day. At 75% working interest the expense share is USD 900 per day. An NRI of 60% assigns 240 STB/d of revenue before taxes. Do not deduct the same royalty twice.
+
+### Build an acquisition case
+
+In **Acquisition economics**, review the history and identify gaps before choosing a decline model. Separate developed production from risked upside. Check whether the rate stays below the latest tested deliverability. Use independent prices, basis adjustments, working interest, net revenue interest, taxes and operating costs.
+
+For end-of-month net cash flow CFm and an effective annual discount rate r, the present value is the sum of CFm/(1+r)^(m/12). PV-10 uses r = 0.10. IRR solves the zero-NPV equation for the specified cash flows. Cash flows with repeated sign changes may have multiple roots. Review the convention used for initial capital and the proposed purchase price.
+
+### Challenge the result
+
+Change oil price, water cost and decline one at a time. Check the economic limit date and the discounted retirement cost. Compare the developed base against the proposed price. Inspect the percentile convention before using a Monte Carlo range. A scenario haircut is a user assumption. The tear sheet records a screening result for review by the responsible team.
+
+Export the cash flow and the JSON evidence. Record the run ID, input basis and version. The engineering and economic examples are educational and use synthetic assumptions. Independent reserves, fiscal and commercial reviews remain essential.
+
+<!-- page -->
+
+## Verification and portable records
+
+### Choose a source
+
+In **Field lab**, change reservoir pressure, productivity index, wellhead pressure and water cut. The default sample well gives 1,050.13 STB/d liquid and 735.09 STB/d oil at 2,524.89 psia flowing bottomhole pressure. At a reservoir pressure of 3,400 psia, drawdown is 875.11 psi. The green marker locates the operating point. If no verified intersection exists, examine the curves before assuming a feasible rate.
+
+Select **Texas statewide**. Monthly crude volumes from the [Railroad Commission of Texas](https://www.rrc.texas.gov/oil-and-gas/research-and-statistics/production-data/texas-monthly-oil-gas-production/) exclude condensate. Divide by the calendar days in the month for the mean daily rate. For the EIA national series, multiply the published thousand bbl/d by 1,000 and then by days for the monthly volume. These two series have different geographical and reporting bases.
+
+### Preserve a study
+
+**App Store** displays the available tools. Inspect a manifest and check the engine, units, versions and tolerance. Select the entries for a study and export a bundle. Only the original installation administrator can install a formula in the workspace. A catalog description for an external worker does not install that worker.
+
+**Data exchange** records each route by field, pad, wellbore, completion, surface node, flowline and effective date. A later record changes the route as of that date. Select the report date to reconstruct connectivity. Export all revisions before handing the data to another team.
+
+### Reproduce a production workflow
+
+The appendix lists the 69 interactive examples in **Production workflows**. For each example, choose the PDF day and workflow, check the units, then select **Reset example**. The result updates automatically for the example. Change one input and select **Calculate**. Compare the result against the stated model and its limits. Input tables retain their explicit column units. The original course documents remain separate.
+
+<!-- page -->
+
 
 ## Bibliography and verification
 

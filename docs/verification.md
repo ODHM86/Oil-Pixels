@@ -1,5 +1,15 @@
 # Verification record
 
+## Oil Pixels 1.5.0
+
+The signed package installed over a disposable 1.4.0 SQLite workspace using the browser HTTP endpoints. All 1,080 sample reports, the session, the installer, a calculation module and dashboard totals survived the schema upgrade. All six embedded manuals matched their originals. The verifier rejected modified files, changed signatures and incompatible source versions. A separate MySQL 8.4.0 socket-only instance retained 1,080 reports through migration. The portable tests cover rollback, row ID sequences, repeated migration and undo. Percona 5.7.44-48 version parsing is covered. No live Percona or MariaDB upgrade was performed.
+
+Run `node tests/spreadsheet.cjs` with Playwright Chromium, PHP and PDO SQLite for an isolated test installation. Run `node tests/twin-fullscreen.cjs` to measure canvas geometry. The UI test imported 64 Spanish-header CSV rows without gas across two pages. It exercised fill by drag and double-click, noncontiguous column selection, clearing, undo and saving. Each report retained null gas. A LAS import retained edits through a language switch. The 3D viewport test covered eight sizes. At 1654 × 1035 the canvas grew from 460 to 878 pixels high and returned to 460 on exit. Queries and planning views used synthetic cases. The optional browser model adapter used a stub.
+
+The test suites include 1,148 engineering checks, 12 published dimensionless pressure checks, four synthetic PTA families and defaults for all 69 workflows in both display systems. The Android and iOS native apps are outside this release. The [OPM reference](opm.md) was run on Linux. Native Python libraries were tested in an isolated environment. The dependency-free run skips the two optional native-library cases. The 44-page engineering guide includes all 69 examples. Both slide decks have matching PDFs.
+
+The deployment review covered Apache configuration, shell syntax, PHP lint, YAML, image tags and a local HTTP smoke test. No container image or Kubernetes cluster was available. No live field, ERP system, hosted language model or OSDU tenant was used.
+
 ## Oil Pixels 1.4.0
 
 The PHP 8.4.23 checks covered module packages, calculator examples, the SQLite module lifecycle, hierarchy protection, undo, long periods, production imports and log updates. The database version parser passed 18 checks. A separate path test selected `oilpixels.sqlite` for a new site, recognized an existing `stratafield.sqlite` and stopped when both were present without changing either file.

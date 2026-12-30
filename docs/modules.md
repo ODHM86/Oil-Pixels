@@ -1,4 +1,4 @@
-# Installing and building calculators in Oil Pixels 1.4.0
+# Installing and building calculators in Oil Pixels 1.5.0
 
 Select **Modules** in the current section. The dialog opens over your workspace and starts with calculators assigned to this section. **Show all sections** reveals the rest of the catalog. Section tags help people find a calculator. They do not restrict access to its results.
 
@@ -64,3 +64,18 @@ The installer sees **Downloads → Purchased modules → Visit publisher**. The 
 `src/Modules.php` validates the manifest, evaluates arithmetic, checks permissions and handles the `modules` API. The `sf_modules` table holds up to 100 installed packages with their latest version, source, editor and timestamp. Include it in database backups. The browser dialog in `public/assets/modules.js` shares the unit conversions in `public/assets/engineering.js`. It receives input definitions for installed modules. Only the installer can retrieve the complete installed package through the API.
 
 Run `node tests/modules.js` for the dialog and unit checks. Run `php tests/modules.php` with the application's PHP dependencies for formula and package tests. With `pdo_sqlite` the latter also exercises install, export, update, execution, removal and audit records in memory.
+
+## App Store and manifest version 2
+
+Use **App Store** to search or filter the catalog, inspect required inputs and outputs, stage a selection and export a list. The three formula examples support the installer review path. Built-in tools open their existing workspace. A worker or CLI listing describes a separate deployment. A selection grants no account permissions or purchase rights.
+
+A formula package may add all four properties below to its existing version 1 keys. Keep `format`, field identifiers, input limits and formula definitions. The server validates the engine, units, tolerance in (0,1] and one to twelve domain names. The tolerance describes the publisher's numerical target. Test it against reference results separately. The runtime evaluates the same restricted arithmetic language for both versions.
+
+```json
+{
+  "schema_version": "2.0.0",
+  "domains": ["surveillance"],
+  "unit_systems": ["FIELD", "METRIC"],
+  "determinism": {"engine": "oilpixels.formula/1", "tolerance": 0.000001}
+}
+```

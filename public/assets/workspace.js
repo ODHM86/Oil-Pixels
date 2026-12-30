@@ -33,7 +33,7 @@ function operationForm(fields, values, volume = false) {
   let metric = !!window.sfUnits?.metric, units = operationUnits(metric);
   const pick = select('draftUnits', 'Entry units', [['field','Field'], ['metric','Metric']], metric ? 'metric' : 'field');
   const html = fields.map(([key, label]) =>
-    `<label>${esc(label)} · <span data-quantity="${key}"></span><input name="${key}" type="number" step="any" ${key === 'whp' ? '' : 'required'}></label>`
+    `<label>${esc(label)} · <span data-quantity="${key}"></span><input name="${key}" type="number" step="any" ${key === 'whp' || key === 'gas' ? '' : 'required'}></label>`
   ).join('');
   const form = () => $('form', panel);
   function fill(data) {
@@ -85,7 +85,7 @@ function emptyAssets() {
   if (!canWrite() || !db.unassigned?.length) return '';
   return `<section class="card emptyAssets"><div class="cap"><h2>Empty branches</h2><small>No linked assets</small></div>
     ${table(['Level','Parent','Name',''],db.unassigned.map((r) =>
-      `<tr><td>${r.kind}</td><td>${esc(r.parent) || '—'}</td><td>${esc(r.name)}</td><td>${deleteControl(r.kind, r)}</td></tr>`
+      `<tr><td>${r.kind}</td><td translate="no">${esc(r.parent) || '—'}</td><td translate="no">${esc(r.name)}</td><td>${deleteControl(r.kind, r)}</td></tr>`
     ).join(''))}</section>`;
 }
 document.addEventListener('click', guard(async (event) => {
@@ -93,11 +93,11 @@ document.addEventListener('click', guard(async (event) => {
   if (!button || !canWrite()) return;
   const { remove, name, id, version, undo } = button.dataset;
   if (remove) {
-    if (!confirm(`Delete ${remove} “${name}”? Linked assets and records prevent deletion.`)) return;
+    if (!confirm(opText(`Delete ${remove} “${name}”? Linked assets and records prevent deletion.`))) return;
     await api('deleteAsset', {kind:remove, name, id, version});
     if (remove === 'field' && db.field == id) period.field = 0;
   } else {
-    if (!db.undo || !confirm(`Undo your last change?\n\n${db.undo.summary}`)) return;
+    if (!db.undo || !confirm(opText(`Undo your last change?\n\n${db.undo.summary}`))) return;
     await api('undo', {id:undo});
   }
   resetWorkspace();
@@ -122,7 +122,8 @@ function productionBuckets(rows, start, end, interval) {
       if (r.day < cursor) continue;
       days++;
       oil += +r.oil;
-      gas += +r.gas;
+      // Keep partial gas totals and GOR out of downstream period plots.
+      gas = gas == null || r.gas == null ? null : gas + +r.gas;
       water += +r.water;
       if (r.whp != null) {
         const n = +(r.whp_n ?? 1);
@@ -168,12 +169,12 @@ function resetWorkspace() {
   currentCase = result = compare = null;
 }
 function discardImport() {
-  return !$('#importer')?.dataset.dirty || confirm('Discard changes to your import?');
+  return !$('#importer')?.dataset.dirty || confirm(opText('Discard changes to your import?'));
 }
 function showUpgrade() {
   document.body.className = 'auth';
   const admin = user.installer;
-  root.innerHTML = `<main class="authbox">${brand}<h1>Administration · ${esc(appVersion)}</h1>
+  root.innerHTML = `<main class="authbox">${brand}${opLanguage()}<h1>Administration · ${esc(appVersion)}</h1>
     <p>${admin ? 'Back up your database and stop other application versions before continuing. Finish the upgrade by adding the module registry and any missing project, installer and telemetry tables. Production, cases, logs and accounts are preserved. The database user needs CREATE and REFERENCES during this step.' : 'Ask the original installer to sign in and upgrade this workspace.'}</p>
     <p role="alert" id="issue" hidden></p>
     <div class="line">${button('logout', 'Sign out')}${admin ? '<button class="primary grow" id="upgrade">Upgrade database</button>' : ''}</div></main>`;
@@ -263,13 +264,13 @@ function assetPage() {
         ? undoControl() + button('editField', 'Edit field', 'edit') + button('newfield', 'Add field', 'plus', 'primary')
         : '',
     ) +
-    `<section class="card assetPath">${path.map(([k, label]) => `<div><small>${label}</small><strong>${esc(f[k])}</strong></div>`).join(icon('arrow'))}</section>
+    `<section class="card assetPath">${path.map(([k, label]) => `<div><small>${label}</small><strong translate="no">${esc(f[k])}</strong></div>`).join(icon('arrow'))}</section>
     <section class="card assetGroups"><div class="cap wrap"><h2>${groups.length} reservoirs · ${db.wells.length} wells</h2>
     ${canWrite() ? `<div class="line wrap">${button('addReservoir', 'Add reservoir', 'plus')}${button('well', 'Add well', 'plus', 'primary')}</div>` : ''}</div>
     ${
       groups
         .map(
-          (g) => `<div class="assetGroup"><div class="line between"><strong>${esc(g.name)}</strong><div class="line wrap">${deleteControl("reservoir",g)}
+          (g) => `<div class="assetGroup"><div class="line between"><strong translate="no">${esc(g.name)}</strong><div class="line wrap">${deleteControl("reservoir",g)}
       ${g.wells.length ? `<button class="link" data-reservoir="${g.id}">${icon('production')} Production</button>` : '<small>No wells assigned</small>'}</div></div>
       <div class="line wrap">${g.wells.map((w) => `<div class="wellChip">${button('detail', w.name, 'wells', 'link', w.id)}${canWrite() ? tool('well', 'Edit well or change reservoir', 'edit', w.id) + deleteControl('well', w) : ''}</div>`).join('')}</div></div>`,
         )
@@ -282,9 +283,9 @@ function assetPage() {
         .map(
           (row) => `<tr>${path
             .slice(0, 3)
-            .map(([k]) => `<td>${esc(row[k])}</td>`)
+            .map(([k]) => `<td translate="no">${esc(row[k])}</td>`)
             .join('')}
-    <td><button class="link" data-field="${row.id}">${esc(row.name)}${row.id === f.id ? ' · Selected' : ''}</button></td><td>${deleteControl('field', row)}</td></tr>`,
+    <td><button class="link" data-field="${row.id}"><span translate="no">${esc(row.name)}</span>${row.id === f.id ? ' · Selected' : ''}</button></td><td>${deleteControl('field', row)}</td></tr>`,
         )
         .join(''),
     )}</section>` + emptyAssets();
@@ -315,7 +316,7 @@ const scope = () => ({
   end: db.end,
   offset,
 });
-const gorValue = (r) => (+r.oil > 0 ? (1000 * r.gas) / r.oil : null);
+const gorValue = (r) => (+r.oil > 0 && r.gas != null ? (1000 * r.gas) / r.oil : null);
 const productionHeaders = (u) => [
   'Well',
   'Date',
@@ -434,9 +435,9 @@ async function logPage(turn) {
       field().name + ' · Daily volumes by well',
     ) +
     `<section class="card productionData"><div class="cap wrap"><div class="line wrap">
-      <select id="reservoirFilter" aria-label="Filter by reservoir">${opts([['', 'All reservoirs'], ...db.reservoirs.map((r) => [r.id, r.name])], reservoirFilter)}</select>
-      <select id="wellFilter" aria-label="Filter by well">${opts([['', 'All wells'], ...wells.map((w) => [w.id, w.name])], wellFilter)}</select>${dateBtn()}</div>
-      <small>Period totals &nbsp; ${['oil','gas','water'].map(k => fmt(u.show(k,total[k]),2)+' '+u.unit(k,true)+' '+k).join(' · ')}</small></div>
+      <select id="reservoirFilter" aria-label="Filter by reservoir">${opts([['', 'All reservoirs'], ...db.reservoirs.map((r) => [r.id, r.name])], reservoirFilter,true)}</select>
+      <select id="wellFilter" aria-label="Filter by well">${opts([['', 'All wells'], ...wells.map((w) => [w.id, w.name])], wellFilter,true)}</select>${dateBtn()}</div>
+      <small><span>Period totals</span> &nbsp; ${['oil','gas','water'].map(k => fmt(u.show(k,total[k]),2)+' '+u.unit(k,true)+' <span>'+({oil:'Oil',gas:'Gas',water:'Water'})[k]+'</span>').join(' · ')}</small></div>
       ${
         rows.length
           ? `<div class="plotTools line wrap" role="group" aria-label="Plot daily production">${icon('production')}<strong>Plot</strong>
@@ -475,47 +476,6 @@ async function logPage(turn) {
   if (rows.length) productionPlot(series);
 }
 
-function logTrack(rows, name, unit, factor) {
-  const nums = rows.map((r) => r.values[name]).filter(Number.isFinite);
-  if (!nums.length) return empty('No readings on this interval.');
-  const low = Math.min(...nums),
-    high = Math.max(...nums);
-  const top = rows[0].depth,
-    base = rows.at(-1).depth;
-  const x = (v) => 100 + 230 * (high === low ? 0.5 : (v - low) / (high - low));
-  const y = (d) => 32 + 350 * (base === top ? 0.5 : (d - top) / (base - top));
-  let grid = '',
-    dots = '',
-    path = '',
-    continuous = false;
-  for (let i = 0; i <= 10; i++) {
-    const py = 32 + 35 * i;
-    const d = top + (i * (base - top)) / 10;
-    grid += `<path d="M90 ${py}H340" stroke="#e2e9ee"/>`;
-    if (base !== top || i === 5)
-      grid += `<text x="81" y="${py + 4}" text-anchor="end">${fmt(d * factor, 3)}</text>`;
-  }
-  for (let i = 0; i <= 4; i++)
-    grid += `<path d="M${100 + 57.5 * i} 32v350" stroke="#e2e9ee" stroke-dasharray="4 4"/>`;
-  rows.forEach((r, i) => {
-    const v = r.values[name];
-    if (!Number.isFinite(v)) {
-      continuous = false;
-      return;
-    }
-    const px = x(v).toFixed(2),
-      py = y(r.depth).toFixed(2);
-    path += (continuous ? 'L' : 'M') + px + ' ' + py;
-    if (nums.length < 80 || (!continuous && !Number.isFinite(rows[i + 1]?.values[name]))) {
-      dots += `<circle cx="${px}" cy="${py}" r="3" fill="#008473"><title>${fmt(r.depth * factor, 5)} ${depthUnit} · ${v} ${esc(unit)}</title></circle>`;
-    }
-    continuous = true;
-  });
-  return `<svg viewBox="0 0 358 405" role="img" aria-label="${esc(name)} versus measured depth">
-    <text x="80" y="16" text-anchor="end">MD · ${depthUnit}</text>
-    <text x="100" y="16">${sig(low)}</text><text x="330" y="16" text-anchor="end">${sig(high)}</text>
-    ${grid}<path d="${path}" fill="none" stroke="#008473" stroke-linejoin="round" stroke-width="1.8"/>${dots}</svg>`;
-}
 async function wellLogsPage(turn) {
   if (!window.logContext) depthUnit = window.sfUnits?.metric ? 'm' : 'ft';
   const w = well(window.logContext?.well_id) || db.wells[0];
@@ -534,13 +494,17 @@ async function wellLogsPage(turn) {
     log_name: log?.log_name || '',
     range: same ? ctx.range : null,
     curve: same ? ctx.curve : null,
+    plot: same ? ctx.plot : null,
+    scratch: same ? ctx.scratch : null,
   });
   const factor = depthUnit === 'm' ? 0.3048 : 1;
   const depth = (d) => Number((d * factor).toFixed(7));
   const titles = logs.map((l) => [l.log_name, l.log_name + ' · ' + fmt(l.count)]);
+  const named = (key,title,options,current) =>
+    `<label>${title}<select name="${key}" translate="no">${opts(options,current)}</select></label>`;
   const filters = `<section class="card logFilters"><div class="line wrap">
-    ${select('logWell', 'Well', wellOpts(), w.id)}
-    ${log ? select('logName', 'Log set', titles, log.log_name) + select('depthUnit', 'Measured depth', ['ft', 'm'], depthUnit) : ''}
+    ${named('logWell', 'Well', wellOpts(), w.id)}
+    ${log ? named('logName', 'Log set', titles, log.log_name) + select('depthUnit', 'Measured depth', ['ft', 'm'], depthUnit) : ''}
     ${log ? `<small>${fmt(log.count)} depths · ${fmt(depth(log.min_depth), 4)}–${fmt(depth(log.max_depth), 4)} ${depthUnit}<br>${Object.keys(log.units).length} curves</small>` : ''}</div></section>`;
   $('#content').innerHTML =
     heading(
@@ -549,7 +513,7 @@ async function wellLogsPage(turn) {
           icon('download') +
           'CSV</button><button data-log-export="xlsx">' +
           icon('download') +
-          'Excel</button>'
+          'Excel</button><button data-log-export="las">LAS</button>'
         : '') + (canWrite() ? button('nav', 'Import logs', 'upload', 'primary', 'importLogs') : ''),
       [field().name, w.reservoir, w.name].join(' · '),
     ) +
@@ -613,6 +577,7 @@ async function wellLogsPage(turn) {
           );
         } while (out.length - 1 < total);
         if (out.length === 1) return toast('No readings in this range.');
+        if(b.dataset.logExport==='las') return opSave('well-'+w.id+'.las',OilExchange.lasFile(w.name,depthUnit,curves,log.units,out.slice(1)),'text/plain');
         return SheetFiles.download(w.name + '-' + log.log_name, out, b.dataset.logExport);
       })),
   );
@@ -626,21 +591,10 @@ async function wellLogsPage(turn) {
   }
   const sampleRows = rows.slice(offset - block, offset - block + 50);
   body.innerHTML = `<div class="logLayout">
-    <section class="card track"><div class="cap">${select(
-      'logCurve',
-      'Curve track',
-      curves.map((c, i) => [c, labels[i]]),
-      state.curve,
-    )}</div>
-    <div id="track"></div><small>Samples ${fmt(block + 1)}–${fmt(block + rows.length)} of ${fmt(count)} · MD increases down</small></section>
-    <section class="card samples"><div class="cap wrap"><h2>${esc(log.log_name)}</h2><small>${fmt(count)} depths in range</small></div>
-      ${table(['MD (' + depthUnit + ')', ...labels.map(esc)], sampleRows.map((r) => `<tr><td>${fmt(depth(r.depth), 7)}</td>${curves.map((k) => `<td>${r.values[k] ?? '—'}</td>`).join('')}</tr>`).join(''))}
+    <section class="card log-plots"><div id="logPlot"></div>
+    <small>Samples ${fmt(block + 1)}–${fmt(block + rows.length)} of ${fmt(count)} · MD increases down</small></section>
+    <section class="card samples"><div class="cap wrap"><h2 translate="no">${esc(log.log_name)}</h2><small>${fmt(count)} depths in range</small></div>
+      ${table(['MD (' + depthUnit + ')', ...labels.map(name=>`<span translate="no">${esc(name)}</span>`)], sampleRows.map((r) => `<tr><td>${fmt(depth(r.depth), 7)}</td>${curves.map((k) => `<td>${r.values[k] ?? '—'}</td>`).join('')}</tr>`).join(''))}
       ${pager(count)}</section></div>`;
-  const picker = $('[name=logCurve]');
-  const paint = () => {
-    state.curve = picker.value;
-    $('#track').innerHTML = logTrack(rows, state.curve, log.units[state.curve], factor);
-  };
-  picker.onchange = paint;
-  paint();
+  mountLogPlots($('#logPlot'), log, state, rows, factor, depthUnit, () => render());
 }

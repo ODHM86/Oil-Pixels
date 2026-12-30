@@ -1,4 +1,5 @@
 # Optional. Replace both hostnames, choose your IngressClass and provision TLS.
+# Allow a 20 MiB request body at your ingress controller (controller-specific).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

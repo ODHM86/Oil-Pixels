@@ -4,7 +4,7 @@ require_once __DIR__.'/version.php';
 require_once __DIR__.'/Updates.php';
 
 // Application patches can share the same migration history.
-const OILPIXELS_SCHEMA_VERSION='1.3.0';
+const OILPIXELS_SCHEMA_VERSION='1.5.0';
 
 function platformReady(): bool {
     return currentSchema() && one("SELECT version FROM sf_migrations WHERE version=?",[OILPIXELS_SCHEMA_VERSION])!==null;
@@ -20,9 +20,31 @@ function createPlatformTables(): void {
 function registerPlatform(int $installer): void {
     if (!one('SELECT installer_id FROM sf_installation WHERE singleton=1'))
         query('INSERT INTO sf_installation(singleton,installer_id) VALUES(1,?)',[$installer]);
-    if (!one("SELECT version FROM sf_migrations WHERE version='1.2.0'"))
-        query("INSERT INTO sf_migrations(version) VALUES('1.2.0')");
+    foreach (['1.2.0','1.3.0'] as $prior) {
+        if (!one("SELECT version FROM sf_migrations WHERE version=?",[$prior]))
+            query("INSERT INTO sf_migrations(version) VALUES(?)",[$prior]);
+    }
     query("INSERT INTO sf_migrations(version) VALUES(?)",[OILPIXELS_SCHEMA_VERSION]);
+}
+/**
+ * Under the installer lock, make daily gas nullable without rewriting known
+ * zeros. MySQL DDL may commit independently of the migration marker. Check the
+ * column on retry, including an interrupted installation with leftover tables.
+ * Portable DDL belongs to the same transaction as the migration marker.
+ */
+function prepareProductionSchema(): void {
+    global $db;
+    if (!isPortable()) {
+        $gas=one("SELECT IS_NULLABLE AS optional_gas, COLUMN_TYPE AS storage_type
+            FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
+            AND TABLE_NAME='sf_production' AND COLUMN_NAME='gas'");
+        if (!$gas || strtolower($gas['storage_type'])!=='decimal(14,3)')
+            throw new RuntimeException('Unexpected sf_production.gas definition.');
+        if ($gas['optional_gas']==='NO')
+            $db->exec('ALTER TABLE sf_production MODIFY COLUMN gas DECIMAL(14,3) NULL');
+    }
+    $db->beginTransaction();
+    if (isPortable()) makePortableGasOptional();
 }
 /**
  * Run table creation separately because MySQL DDL can commit implicitly.
@@ -40,22 +62,58 @@ function upgradePlatform(): void {
         if ($legacy) createAssetTables();
         createPlatformTables();
     }
-    $db->beginTransaction();
+    prepareProductionSchema();
     if ($legacy) populateAssets();
     registerPlatform($user['id']);
-    audit('Upgrade','Oil Pixels database '.OILPIXELS_SCHEMA_VERSION.' · module registry, installer administration, projects and telemetry');
+    audit('Upgrade','Oil Pixels database '.OILPIXELS_SCHEMA_VERSION.' · optional daily gas volumes');
     $db->commit();
 }
+const PROJECT_KINDS=['network','geomodel','twin','analytics','enterprise'];
 function projectKind(array $d): string {
-    return choice($d['kind']??null,['network','geomodel','twin','analytics'],'project type');
+    return choice($d['kind']??null,PROJECT_KINDS,'project type');
+}
+
+/**
+ * The operations board stores its exact input JSON as a string so decimal
+ * formatting and ordering survive a PHP/MySQL/SQLite round trip. A digest
+ * identifies this snapshot, not a signature or proof of source accuracy.
+ */
+function enterpriseIdentity(mixed $payload,int $field): string {
+    if (!is_string($payload) || strlen($payload)>3000000) fail('Invalid operations snapshot.',422);
+    $s=json_decode($payload,true,20);
+    if (($s['schema']??null)!==1 || ($s['engine']??null)!=='ops-1' || ($s['field']??null)!==$field ||
+        ($s['unit_system']??null)!=='FIELD' || !is_array($s['plan']??null)) fail('Invalid operations snapshot.',422);
+    foreach (['series','wells','layout','centers','orders','materials','partners','aro'] as $group) {
+        if (!is_array($s[$group]??null) || !array_is_list($s[$group])) fail('Invalid operations snapshot.',422);
+    }
+    $wells=array_fill_keys(array_column(allRows('SELECT id FROM sf_wells WHERE field_id=?',[$field]),'id'),true);
+    foreach (['wells','centers','orders','aro'] as $group) {
+        foreach ($s[$group] as $item) {
+            $well=$item[$group==='wells'?'id':'well_id']??null;
+            if (!is_int($well) || !($well===0 && in_array($group,['centers','orders'],true)) && !isset($wells[$well]))
+                fail('Check the field and well references.',422);
+        }
+    }
+    return 'ops-'.hash('sha256',$payload);
 }
 function readProjects(array $d): array {
     $field=(int)($d['field']??0);
     if ($d['action']==='projects') {
+        if (projectKind($d)==='enterprise') {
+            // On plain HTTP the browser may lack Web Crypto. Hash the same
+            // bytes using the server's standard SHA-256 implementation.
+            if (isset($d['fingerprint'])) return ['run_id'=>enterpriseIdentity($d['fingerprint'],$field)];
+            if (isset($d['history'])) {
+                $key=(int)$d['history'];
+                return ['rows'=>allRows("SELECT id,version,updated_at FROM sf_projects WHERE field_id=? AND kind='enterprise_rev' AND name LIKE ? ORDER BY version DESC",
+                    [$field,$key.'.%'])];
+            }
+        }
         return ['rows'=>allRows('SELECT id,name,updated_at,version FROM sf_projects WHERE field_id=? AND kind=? ORDER BY updated_at DESC,id DESC',[$field,projectKind($d)])];
     }
     $row=one('SELECT id,name,kind,data,updated_at,version FROM sf_projects WHERE id=? AND field_id=?',[(int)($d['id']??0),$field]);
-    if (!$row) fail('This project is unavailable in the selected field.',404);
+    if (!$row || !in_array($row['kind'],[...PROJECT_KINDS,'enterprise_rev'],true))
+        fail('This project is unavailable in the selected field.',404);
     $row['data']=json_decode($row['data'],false,32,JSON_THROW_ON_ERROR);
     return $row;
 }
@@ -66,6 +124,7 @@ function readProjects(array $d): array {
  */
 function saveProject(array $d): array {
     global $db,$user;
+    if (!in_array($user['role']??null,['admin','engineer'],true)) fail('Read-only account.',403);
     $kind=projectKind($d);
     $name=clean($d['name']??'','project name',100);
     $field=(int)($d['field']??0);
@@ -75,9 +134,27 @@ function saveProject(array $d): array {
     if (strlen($json)>3000000) fail('Limit saved models to 3 MB. Reduce the grid or history.',413);
     $id=(int)($d['id']??0);
     $version=1;
+    $run=null;
+    if ($kind==='enterprise') {
+        $run=enterpriseIdentity($d['data']['payload']??null,$field);
+        if ($run!==($d['data']['run_id']??null)) fail('Operations snapshot changed. Recalculate before saving.',409);
+    }
     $db->beginTransaction();
     if ($id) {
         $version=(int)($d['version']??0)+1;
+        if ($kind==='enterprise') {
+            // Archive the last accepted snapshot only when the writer holds
+            // the current version. The archive kind cannot be written by API.
+            $previous=one("SELECT data,updated_by,updated_at,version FROM sf_projects
+                WHERE id=? AND field_id=? AND kind='enterprise' AND version=? FOR UPDATE",[$id,$field,$version-1]);
+            if (!$previous) {
+                $db->rollBack();
+                fail('The project changed or belongs to another field. Reload before saving.',409);
+            }
+            query("INSERT INTO sf_projects(field_id,kind,name,data,updated_by,updated_at,version)
+                VALUES(?,'enterprise_rev',?,?,?,?,?)",[$field,$id.'.'.$previous['version'],$previous['data'],
+                    $previous['updated_by'],$previous['updated_at'],$previous['version']]);
+        }
         $q=query('UPDATE sf_projects SET name=?,data=?,updated_by=?,version=version+1 WHERE id=? AND field_id=? AND kind=? AND version=?',
             [$name,$json,$user['id'],$id,$field,$kind,$version-1]);
         if ($q->rowCount()!==1) {
@@ -88,7 +165,8 @@ function saveProject(array $d): array {
         query('INSERT INTO sf_projects(field_id,kind,name,data,updated_by) VALUES(?,?,?,?,?)',[$field,$kind,$name,$json,$user['id']]);
         $id=(int)$db->lastInsertId();
     }
-    audit('Saved model',"$kind · $name · field $field · revision $version");
+    audit('Saved model',"$kind · $name · field $field · revision $version",
+        $run===null?null:['project'=>$id,'run_id'=>$run,'field'=>$field,'version'=>$version]);
     $db->commit();
     return compact('id','version');
 }

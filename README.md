@@ -3,11 +3,11 @@
   <img alt="Oil Pixels" width="340" src="public/assets/oil-pixels-light.svg">
 </picture>
 
-# Oil Pixels 1.4.0
+# Oil Pixels 1.5.0
 
 [Logo files and colors](docs/branding.md) · [Download the logo kit](https://github.com/ODHM86/Oil-Pixels/releases/download/v1.4.0/Oil-Pixels-Logo.zip)
 
-A PHP workspace with MySQL, MariaDB and portable SQLite storage for field production, well performance and reservoir screening. The interface is in English. Consulte [Inicio rápido](docs/inicio.md) para leer las instrucciones de instalación en español.
+A PHP workspace with MySQL, MariaDB and portable SQLite storage for field production, well performance and reservoir screening. Choose English or Spanish at sign-in or in the workspace. Consulte [Inicio rápido](docs/inicio.md) para leer las instrucciones de instalación en español.
 
 [Oil Pixels on GitHub](https://github.com/ODHM86/Oil-Pixels) · [Release history](CHANGELOG.md) · [Branches, changes and releases](docs/version-control.md)
 
@@ -15,19 +15,29 @@ A PHP workspace with MySQL, MariaDB and portable SQLite storage for field produc
 
 Use **Documentation** on the sign-in page or in the workspace to read the PDFs online. On a deployed site, open `documentation.php` beside `index.php`. The public manuals contain synthetic and public examples only.
 
-| Guide for 1.4.0 | Read | Edit |
+| Guide for 1.5.0 | Read | Edit |
 | --- | --- | --- |
-| Product overview and pilot proposal | [PDF](public/documentation/1.4.0/Product-Overview.pdf) | [PowerPoint](public/documentation/1.4.0/Product-Overview.pptx) |
-| Workflow tutorials | [PDF](public/documentation/1.4.0/Workflow-Tutorials.pdf) | [PowerPoint](public/documentation/1.4.0/Workflow-Tutorials.pptx) |
-| Engineering equations, units, cases and references | [PDF](public/documentation/1.4.0/Engineering-Reference.pdf) | [Word](public/documentation/1.4.0/Engineering-Reference.docx) |
+| Product overview and pilot proposal | [PDF](public/documentation/1.5.0/Product-Overview.pdf) | [PowerPoint](public/documentation/1.5.0/Product-Overview.pptx) |
+| Workflow tutorials | [PDF](public/documentation/1.5.0/Workflow-Tutorials.pdf) | [PowerPoint](public/documentation/1.5.0/Workflow-Tutorials.pptx) |
+| Engineering equations, units, cases and references | [PDF](public/documentation/1.5.0/Engineering-Reference.pdf) | [Word](public/documentation/1.5.0/Engineering-Reference.docx) |
 
 [All editions](docs/releases.md) / [Code guide](docs/code-guide.md) / [Contribution and release requirements](CONTRIBUTING.md)
 
-The full installation and container include the manuals. **For a signed update from 1.1.0, 1.2.0, 1.2.1 or 1.3.0**, also extract `Oil-Pixels-1.4.0-documentation.zip` into the application root containing `public/`. Keep the signed runtime ZIP unopened for the updater.
+## New in 1.5.0
 
-## New in 1.4.0
+- [Import a production table](docs/import.md) without gas, match English and Spanish headers, fill a column by dragging or double-clicking, clear ranges, delete columns and undo a range operation. Blank gas is unknown on a new report. Blank gas and GOR retain a prior reading during an update.
+- Investigate production with [Ask your data](docs/queries.md), [Alert center](docs/alerts.md) and [twin site maps](docs/twin.md). The offshore 3D canvas resizes in fullscreen. Well log imports support curve families, plot templates and unwrapped LAS 2.0.
+- Run [pressure transient matching](docs/pta.md), [69 production workflows](docs/course-base.md), [OPM Flow](docs/opm.md) and [Python studies](docs/python.md). External simulations require the relevant worker.
+- Connect [planning](docs/enterprise.md) and [acquisition economics](docs/economics.md) to reviewed field records. See the [prototype and roadmap](docs/blueprint.md) for the scope of each integration.
+- The original core uses [Apache-2.0](LICENSE). Read [NOTICE](NOTICE) before distributing any component.
 
-Oil Pixels is the new name of this field engineering platform. The pixel wordmark and oil drop appear in the application, setup wizard and current manuals. Existing projects, accounts and field data stay in the same database. This release uses schema 1.3.0. The separate Oil Pixels mobile alpha uses a different database and cannot accept this upgrade package.
+### Upgrading an existing site
+
+For 1.4.0, back up files and the database, stop writers, then use the [installer procedure](docs/administration.md#upgrade-oil-pixels-140-to-150). Upload the unopened `Oil-Pixels-1.5.0-upgrade.zip` in **Administration → Package upgrade**. Continue to **Upgrade database** and check for schema 1.5.0. The signed ZIP includes all six new manuals. Containers use a [replacement image](docs/deployment.md). Older installations must reach 1.4.0 first.
+
+## Features introduced in 1.4.0
+
+Oil Pixels is the new name of this field engineering platform. The pixel wordmark and oil drop appear in the application, setup wizard and current manuals. Existing projects, accounts and field data stay in the same database. Version 1.4.0 used schema 1.3.0. The separate Oil Pixels mobile alpha uses a different database and cannot accept this upgrade package.
 
 ## Features introduced in 1.3.0
 
@@ -42,7 +52,7 @@ Oil Pixels is the new name of this field engineering platform. The pixel wordmar
 
 The setup wizard can reconnect an existing database when a PHP installation has lost its private connection file. If you see **Installation already complete**, open the normal site address first. If setup opens again, follow [Recover a connection](docs/administration.md#recover-a-connection). Keep your existing database and accounts.
 
-For 1.2.0, 1.2.1 and 1.3.0, back up the database, configuration and application files, stop other writers and follow [the signed upgrade procedure](docs/administration.md). Use **Administration → Package upgrade** with `Oil-Pixels-1.4.0-upgrade.zip`. For versions earlier than 1.3.0 the original installer must also complete **Upgrade database**. A working 1.3.0 database needs no new migration. Check for schema 1.3.0 and verify production totals. For 1.1.0 use the bridge described below.
+To reach 1.4.0 from 1.2.0, 1.2.1 or 1.3.0, back up the database, configuration and application files, stop other writers and follow [the signed upgrade procedure](docs/administration.md). Use **Administration → Package upgrade** with `Oil-Pixels-1.4.0-upgrade.zip`. For versions earlier than 1.3.0 the original installer must also complete **Upgrade database**. A working 1.3.0 database needs no new migration. Check for schema 1.3.0 and verify production totals. For 1.1.0 use the bridge described below.
 
 ## Features introduced in 1.2.0
 
@@ -122,6 +132,18 @@ Read [Engineering calculations and validation](docs/engineering.md) before using
 Node.js 20+ is only needed for the JavaScript tests. Spreadsheet features use the bundled [SheetJS Community Edition 0.20.3](https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz) with the [Apache 2.0 license](public/assets/vendor/LICENSE-SheetJS.txt). The application loads it from your own web server.
 
 ```sh
+php tests/gas.php
+php tests/opm.php
+node tests/alerts.js
+node tests/queries.js
+node tests/logs.js
+node tests/studies.js
+node tests/course-surface.js
+node tests/course-lift.js
+node tests/economics.js
+node tests/enterprise.js
+node tests/opm.js
+python3 -B tests/python_bridge.py
 php tests/engineering.php
 php tests/database-version.php
 php tests/bulk.php

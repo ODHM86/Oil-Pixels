@@ -25,7 +25,7 @@ final class OsduDaily {
     private string $type;
     public static function example(): array {
         return [
-            'mappingVersion'=>1, 'partition'=>'example', 'kind'=>'example:wks:DailyProduction:1.0.0',
+            'mappingVersion'=>2, 'partition'=>'example', 'kind'=>'example:wks:DailyProduction:2.0.0',
             'field'=>['id'=>1,'reference'=>'example:master-data--Field:F001'],
             'wells'=>[1=>'example:master-data--Well:W001',2=>'example:master-data--Well:W002'],
             'acl'=>['owners'=>['data.production.owners@example.invalid'],
@@ -52,7 +52,7 @@ final class OsduDaily {
     public function __construct(array $m) {
         $m+=['rename'=>[]];
         self::fields($m,array_keys(self::example()),'mapping');
-        if ($m['mappingVersion']!==1) throw new InvalidArgumentException('Expected mappingVersion 1.');
+        if (!in_array($m['mappingVersion'],[1,2],true)) throw new InvalidArgumentException('Expected mappingVersion 1 or 2.');
         $partition=self::match($m['partition'],'/^[a-z0-9][a-z0-9-]{0,62}$/D','partition');
         self::match($m['kind'],'/^[A-Za-z0-9._-]+:[A-Za-z0-9._-]+:[A-Za-z0-9._-]{1,160}:\d+\.\d+\.\d+$/D','versioned kind');
         $this->type=explode(':',$m['kind'])[2];
@@ -96,7 +96,10 @@ final class OsduDaily {
         $fields=[];
         foreach (self::DATA as $name=>$type) $fields[$name]=['type'=>$type];
         $fields['ReportDate']['format']='date';
-        $fields['MappingVersion']['const']=1;
+        $fields['MappingVersion']['const']=$this->m['mappingVersion'];
+        // V1 tenants still require a number. V2 requires the key even for
+        // unknown gas, so a blank cannot silently become a measured zero.
+        if ($this->m['mappingVersion']===2) $fields['GasVolume']['type']=['number','null'];
         foreach (['OilVolume','GasVolume','WaterVolume','ProducingHours'] as $name) $fields[$name]['minimum']=0;
         $fields['ProducingHours']['maximum']=24;
         $fields['Units']['const']=$this->units;
@@ -120,6 +123,9 @@ final class OsduDaily {
         if ((int)$r['field_id']!==$m['field']['id'] || !$well)
             throw new InvalidArgumentException('Missing field or well mapping for local well ID '.(int)$r['well_id'].'.');
         $day=ymd($r['day']);
+        if ($r['gas']===null && $m['mappingVersion']===1)
+            throw new InvalidArgumentException("Unknown gas on $day for local well ID ".$r['well_id'].
+                '. Agree on a nullable tenant kind and use mappingVersion 2.');
         $metric=$m['units']==='metric';
         $bbl=$metric?0.158987294928:1;
         $data=[
@@ -127,9 +133,9 @@ final class OsduDaily {
             'WellID'=>$well,'WellName'=>$r['well_name'],
             'SourceFieldID'=>(string)$r['field_id'],'SourceWellID'=>(string)$r['well_id'],
             'SourceReportID'=>(string)$r['report_id'],'SourceReportVersion'=>(int)$r['report_version'],
-            'SourceApplication'=>'Oil Pixels '.OILPIXELS_VERSION,'MappingVersion'=>1,'ReportDate'=>$day,
+            'SourceApplication'=>'Oil Pixels '.OILPIXELS_VERSION,'MappingVersion'=>$m['mappingVersion'],'ReportDate'=>$day,
             'OilVolume'=>num($r['oil'],'oil',0,1e11)*$bbl,
-            'GasVolume'=>num($r['gas'],'gas',0,1e11)*($metric?28.316846592:1),
+            'GasVolume'=>$r['gas']===null?null:num($r['gas'],'gas',0,1e11)*($metric?28.316846592:1),
             'WaterVolume'=>num($r['water'],'water',0,1e11)*$bbl,
             'ProducingHours'=>num($r['hours'],'producing hours',0,24),
             'WellheadPressure'=>$r['whp']===null?null:num($r['whp'],'pressure',0,1e7)*($metric?0.06894757293168:1),

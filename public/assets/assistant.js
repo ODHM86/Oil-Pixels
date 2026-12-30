@@ -92,13 +92,13 @@ function openAssistant(){
     mode=model.value;
     fields=schema[mode].fields;
     convert=EngineeringUnits.build(EngineeringUnits.preset(window.sfUnits.metric));
-    form.innerHTML=`<div class="pair">${fields.map(f=>`<label>${esc(f.label)} · <span></span><input type="number" step="any" name="${f.key}" required><small>${f.key}</small></label>`).join('')}</div><button class="primary">Run calculation</button>`;
+    form.innerHTML=`<div class="pair">${fields.map(f=>`<label>${esc(f.label)} · <span></span><input type="number" step="any" name="${f.key}" required><small translate="no">${f.key}</small></label>`).join('')}</div><button class="primary">Run calculation</button>`;
     EngineeringUnits.fill(form,fields,{},convert);
     form.querySelector('button').disabled=true;
     const ai=method.value==='model';
     source.value=fields.slice(0,3).map(f=>{
       const d=convert(f.unit),n=+(d.show(mode==='volumetrics'&&f.key==='porosity'?18:f.default)).toPrecision(10);
-      return ai?f.label+' '+n+' '+d.unit:f.key+'='+n;
+      return ai?(window.opText || String)(f.label)+' '+n+' '+d.unit:f.key+'='+n;
     }).join(', ');
     $('#ask-hint').textContent=ai?'Enter a description using the units shown. The browser may download its local model on first use.':'Use the names below each input. Numbers use the displayed units. This mode runs without AI.';
     $('#ai-status').textContent=ai?'Local AI requires a supported browser and a secure connection.':'';

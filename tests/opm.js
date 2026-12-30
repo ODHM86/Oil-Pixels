@@ -1,0 +1,22 @@
+'use strict';
+const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), path=require('node:path');
+const ctx=vm.createContext({window:{}});
+for (const name of ['sheets','ml','geomodel','opm'])
+  vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../public/assets',name+'.js'),'utf8'),ctx);
+const K=vm.runInContext('OpmCase',ctx), G=vm.runInContext('GeoKernel',ctx);
+const mesh=K.project({...G.defaults(),stage:2}), demo=K.synthetic();
+assert.equal(mesh.perm.length,768);
+assert.equal(mesh.tops.length,192);
+assert.equal(demo.dz.length,100);
+assert.ok(Math.abs(demo.dz.reduce((v,h,i)=>v+demo.dx*demo.dy*h*demo.phi[i],0)-500000)<1e-9);
+assert.throws(()=>K.project({...G.defaults(),stage:1}));
+assert.ok(Math.abs(K.factor('FPR',false)*.06894757293168-1)<1e-10);
+assert.ok(Math.abs(K.factor('FOPT',false)*.158987294928-1)<1e-10);
+const measured=[{TIME:1,FOPR:4},{TIME:3,FOPR:8}];
+assert.equal(K.match(measured,'1,6\n2,7','FOPR',true).mae,1.5);
+assert.ok(K.match(measured,'2,'+(6*K.factor('FOPT',false)),'FOPR',false).mae<1e-10);
+for (const bad of ['','1,','0,42','4,5','1,5\n1,6','1,0\n1.5,NaN']) assert.throws(()=>K.match(measured,bad,'FOPR',true));
+const sample=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../public/samples/opm-waterflood.json')));
+assert.equal(sample.result.length,27);
+assert.ok(Math.abs(sample.result.at(-1).FOPT-29080.51)<0.01);
+console.log('OPM geometry, units, reference series and time-aligned comparison passed.');

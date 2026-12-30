@@ -7,7 +7,7 @@ function wellInputs(w) {
     d.water_cut = cut(w).toFixed(3);
     if (+w.oil > 0) {
       d.qi = ((w.oil * 24) / w.hours).toFixed(3);
-      d.gor = ((1000 * w.gas) / w.oil).toFixed(3);
+      if (w.gas != null) d.gor = ((1000 * w.gas) / w.oil).toFixed(3);
     }
   }
   return d;
@@ -256,7 +256,7 @@ async function engineering(turn) {
     heading(button('nav', 'Saved cases', 'cases', '', 'cases'), m.description) +
     `<div class="eng"><section class="card controls"><div class="cap"><h2>Inputs</h2>${button('reset', 'Reset', '', 'link')}</div>
     ${unitControls(units)}
-    ${mode === 'volumetrics' ? '' : `<label>Load well<select id="source">${opts([['', 'Example inputs'], ...wellOpts()], activeWell)}</select></label>`}
+    ${mode === 'volumetrics' ? '' : `<label>Load well<select id="source">${opts([['', 'Example inputs'], ...wellOpts()], activeWell, true)}</select></label>`}
     <p class="hint">${esc(tip)}${exampleKeys.length ? '<br><b>* Example value. Verify before use.</b>' : ''}</p><form id="calc">${controls}<p role="alert" id="issue" hidden></p>
     <button class="primary wide">${icon('run')} Run calculation</button></form></section>
     <div class="eng-display"><section class="card equation" aria-labelledby="equation-title"></section>
@@ -312,6 +312,8 @@ async function engineering(turn) {
   form.applyPreset = changeUnits;
   showUnits(EngineeringUnits.load(), inputs);
   function markDirty() {
+    $('#results').parentElement.querySelector(':scope > .op-snapshot')?.remove();
+
     $('#results').classList.add('stale');
     $$('#results button,#results select').forEach((el) => (el.disabled = true));
     $('#dirty')?.remove();
@@ -354,6 +356,7 @@ function outputs() {
   const raw = result,
     el = $('#results');
   const expanded = $('details', el)?.open;
+  if (window.opCapture) opCapture(raw.mode,raw.inputs,raw,el.parentElement);
   const r = {
     ...raw,
     metrics: EngineeringUnits.metrics(raw.metrics, engineeringDisplay),
@@ -365,14 +368,14 @@ function outputs() {
   const prev = db.cases.filter((c) => c.mode === page && c.id !== currentCase?.id);
   const palette = ['#099d86', '#497fe8', '#e19830', '#9464c7', '#ba5a72'];
   el.innerHTML = `<section class="card output">
-    <div class="cap wrap"><h2>${currentCase ? esc(currentCase.name) : 'Results'}</h2>
+    <div class="cap wrap"><h2${currentCase ? ' translate="no"' : ''}>${currentCase ? esc(currentCase.name) : 'Results'}</h2>
     <div class="line">${button('resultsCsv', 'CSV', 'download')}${canWrite() ? button('saveCase', 'Save case', 'plus', 'save') : ''}</div></div>
     <div class="metrics">${r.metrics.map((m) => `<div><small>${esc(m.label)}</small><b>${sig(m.value)} <small>${esc(m.unit)}</small></b></div>`).join('')}</div>
     <p class="method">${esc(r.method)}</p></section>
     <div class="warning">Screening estimates only. Verify against field tests, PVT measurements and equipment limits before operational use. ${r.warnings.map((s) => '<br>' + esc(s)).join('')}</div>
     ${
       prev.length
-        ? `<section class="card compare"><label>Compare results<select id="compare">${opts([['', 'Choose another saved case'], ...prev.map((c) => [c.id, c.name + ' · ' + c.created_at])], compare?.id)}</select></label>${
+        ? `<section class="card compare"><label>Compare results<select id="compare">${opts([['', 'Choose another saved case'], ...prev.map((c) => [c.id, c.name + ' · ' + c.created_at])], compare?.id, true)}</select></label>${
             compare
               ? table(
                   ['Parameter', 'Current', 'Saved', 'Change'],

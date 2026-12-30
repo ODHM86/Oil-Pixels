@@ -2,6 +2,14 @@
 
 The first two tags reproduce the previously delivered ZIP files. They record the source at each release, including the bundled bibliography. They contain no site configuration or database records.
 
+## v1.5.0
+
+- Added optional gas to spreadsheet and single report entry. Preserved unknown readings separately from zeros across storage, undo, charts, exports and GOR. Schema 1.5.0 requires an installer migration.
+- Expanded automatic mapping for English and Spanish production data. Added drag and double-click fill, multi-column deletion, range clearing and undo.
+- Added English and Spanish controls, fullscreen canvas resizing, three site maps, well log templates, LAS support, bilingual data queries and an in-app alert view.
+- Added 69 production exercises, automated PTA, OPM Flow deck generation and a separate simulation worker. Added an optional Python bridge, app catalog, field lab, effective-dated routes, acquisition economics and a versioned operations dashboard.
+- Added six manuals. The signed package upgrades 1.4.0 and includes the manuals. See [upgrade instructions](docs/administration.md) and [verification](docs/verification.md).
+
 ## v1.4.0
 
 - Renamed the field engineering platform Oil Pixels. Added a pixel-letter wordmark with an oil drop and updated the setup wizard, application, engineering reference, product slides and tutorials.

@@ -4,7 +4,11 @@ Choose Compose for a single host or Kubernetes for a cluster. Both use PHP 8.4 w
 
 Run the commands from the unpacked project root. The examples use a POSIX shell, OpenSSL and curl. Save the project in a private location. The generated files contain secrets and belong outside source control, web roots and support bundles.
 
-For existing installations follow the [1.4.0 upgrade procedure](administration.md) before restoring traffic. Keep the database volume and secrets. For large imports allow JSON request bodies of up to 16,000,000 bytes through the reverse proxy or ingress.
+The **1.5.0** image includes the six current manuals. Its build checks the application version, edition labels and file formats. Use the full release checkout as your build context. The signed PHP update ZIP is for writable installations. Compose and Kubernetes keep the application read-only, so upgrades use a replacement web image and a separate installer-only database step.
+
+## Request sizes
+
+The JSON import limit is **16,000,000 bytes per batch**. The signed upgrade file limit is **16,000,000 compressed bytes**, including the manuals in the 1.4.0 → 1.5.0 package. The verifier separately limits individual unpacked files to 6,000,000 bytes and their combined size to 24,000,000 bytes. PHP allows a 16 MiB file and a 20 MiB POST in `deploy/php.ini`. Apache accepts a 20 MiB request. Set the reverse proxy and ingress body limits to **20 MiB (20,971,520 bytes)** on the import and administrative routes to allow for multipart form fields. These infrastructure limits leave the application checks in place. A controller that rejects a request before forwarding it can return HTTP 413. Split large imports into smaller batches and keep signed ZIP files intact.
 
 ## Upgrade an existing deployment
 
@@ -12,7 +16,16 @@ The examples below use new resource names for **fresh installations**. Before up
 
 - **Compose.** Keep the original project name, `.env` and `mysql-data` volume. If the extracted directory name changes, pass `-p <existing-project>` to every Compose command, using the exact project name shown by `docker compose ls`. Confirm the expected volume with `docker volume ls`. The new file accepts older `STRATA_*` credentials, port and HTTPS settings. Older generated files omit the database and user names, so the Compose fallback stays `stratafield`. The current generator explicitly sets `OILPIXELS_DB_NAME=oilpixels` and `OILPIXELS_DB_USER=oilpixels`. When providing a new environment manually, include both values. For a custom existing database, set them to its actual name and user. Preserve the existing passwords. Never regenerate the environment for an upgrade.
 - **Kubernetes.** Keep the original namespace, StatefulSet, volume claim, Service, selectors, database ConfigMap, Secret names and keys, and ingress configuration. Build the new web image, change the web image reference in your existing manifests and review the rendered diff before applying. Applying the fresh manifests to an older cluster could create a second database with a different claim. Keep the original database workload in place. Stop the old web replicas before starting a single updated replica in maintenance mode.
-- **Verification.** If setup unexpectedly offers to create an administrator, stop and check the connection and volume. Schema 1.3.0 is current for Oil Pixels 1.4.0. Earlier sites require the installer to complete the [database upgrade](administration.md). Check the original installer, fields, wells and production totals before reopening traffic. Adapt all resource names in backup examples to the running installation.
+
+### Upgrade a 1.4.0 database to 1.5.0
+
+1. Retain the previous image and a tested pre-upgrade backup. Record the numbers of wells, reports and zero-gas entries and the oil, gas and water totals. Keep traffic paused until the checks below pass.
+2. Start one **1.5.0** web instance. For Compose, use `docker compose up -d --build --no-deps web` with the original project and the existing database running. For Kubernetes, the supplied Deployment uses `Recreate`. With an older manifest, first scale the old web service to zero and wait for all old pods to exit. Apply the new web image with one replica. Keep the database running.
+3. Using the maintenance endpoint, sign in as the original installer and choose **Upgrade database**. If setup offers to create an administrator, stop and verify the existing volume and credentials. The MySQL account needs permission to create missing tables, create references and alter `sf_production`. The schema change allows unknown gas volumes. A previously reported zero stays zero. MySQL can commit the column change separately, so a failed upgrade needs investigation before a retry.
+4. Confirm **1.5.0** under **Administration → Database migrations** and verify the previous field totals, report counts, zero-gas entries and well assignments. Check **Documentation**, run `sh deploy/check.sh` against the updated site and test a representative import preview. The readiness probe checks initial installation and database access. A successful probe alone cannot confirm this migration.
+5. Restore normal permissions, web capacity and traffic. Restart telemetry after confirming the receiving field. If recovery is needed, keep writes stopped and restore the matching database backup, configuration and previous image together.
+
+For earlier deployments, review [Administration](administration.md) for version-specific prerequisites. Adapt all resource names in the backup examples to the running installation.
 
 ## Guest access and calculator downloads
 
@@ -42,7 +55,7 @@ Open [the browser installer](http://127.0.0.1:8080/install.php), paste the displ
 sh deploy/check.sh
 ```
 
-The scripts check the health endpoints, installer state, home page and HTTP restrictions on configuration, SQL and CSV paths. A 503 readiness result is expected before setup and a 200 afterward. The web port binds only to loopback. If 8080 is in use, add `OILPIXELS_PORT=8090` to `.env` before starting, then use port 8090 in the URL and pass `http://127.0.0.1:8090` as the check script's last argument.
+The scripts check the health endpoints, installer state, home page, documentation page, six release files and HTTP restrictions on configuration, SQL and CSV paths. A 503 readiness result is expected before setup and a 200 afterward. The web port binds only to loopback. If 8080 is in use, add `OILPIXELS_PORT=8090` to `.env` before starting, then use port 8090 in the URL and pass `http://127.0.0.1:8090` as the check script's last argument.
 
 Compose [waits for the database check](https://docs.docker.com/compose/how-tos/startup-order/) before starting Apache. To investigate a failure use `docker compose ps` and `docker compose logs --tail=100 db web`. To stop and start again, use `docker compose stop` followed by `docker compose up -d --wait` in the same directory. Preserve the project name, the `mysql-data` volume and `.env`. The `-v` option to `docker compose down` deletes the volume.
 
@@ -55,16 +68,16 @@ You need a configured kubectl context, permission to deploy in a dedicated names
 Replace the example registry with your own and choose a new tag for every release. Build for the architecture of the cluster. For example, on an ARM laptop deploying to x86 nodes, use `docker buildx build --platform linux/amd64 --push -t "$IMAGE" .` in place of the two Docker commands below.
 
 ```sh
-IMAGE=registry.example.com/engineering/oilpixels:1.4.0
+IMAGE=registry.example.com/engineering/oilpixels:1.5.0
 docker build -t "$IMAGE" .
 docker push "$IMAGE"
 ```
 
-In `deploy/kubernetes/kustomization.yaml`, set `newName` to the repository (for example `registry.example.com/engineering/oilpixels`) and `newTag` to the matching tag (for example `"1.4.0"`). If the registry needs authentication, configure an image pull secret in the target namespace and reference it under `spec.template.spec.imagePullSecrets` in the Deployment. For a local cluster with a preloaded `localhost/oilpixels:local` image, the supplied image settings can be used unchanged.
+In `deploy/kubernetes/kustomization.yaml`, set `newName` to the repository (for example `registry.example.com/engineering/oilpixels`) and `newTag` to the matching tag (for example `"1.5.0"`). If the registry needs authentication, configure an image pull secret in the target namespace and reference it under `spec.template.spec.imagePullSecrets` in the Deployment. For a local cluster with a preloaded `localhost/oilpixels:1.5.0` image, the supplied image settings can be used unchanged.
 
 ### 2. Provision a fresh namespace
 
-Confirm the active context before creating resources. The first four commands after the context check are for first installation only. If your organization manages secrets, supply the same three keys through its secret manager.
+Confirm the active context before creating resources. Use these commands for a fresh installation only. If your organization manages secrets, supply the same three keys through its secret manager.
 
 ```sh
 kubectl config current-context
@@ -112,7 +125,7 @@ After the switch, sign in over HTTPS. Secure cookies require HTTPS. Establish en
 ## Operational limits and recovery
 
 - One MySQL server is provisioned. Schedule encrypted off-host backups, monitor disk consumption and test restoration before trusting field records to the installation. Use a managed database or an operator with tested failover if downtime is unacceptable. Increasing the MySQL replica count creates independent data sets.
-- Installed application sessions live in MySQL. Increase the web Deployment's `replicas` after setup and reapply if needed. Benchmark your production history and concurrent calculation load before setting resource limits for real traffic.
+- Installed application sessions live in MySQL. For a standard MySQL installation, increase the web Deployment's `replicas` after setup if needed. The optional [OPM Flow worker](opm.md#enable-the-optional-worker) uses a local queue and requires one web replica and a co-located worker. The supplied manifests support deck export without a worker. Benchmark your production history and concurrent calculation load before setting resource limits for real traffic.
 - The generated files have mode 0600. Restrict Docker access, Kubernetes RBAC, access to logs and permission to create workloads. Enable [encryption at rest for Secrets](https://kubernetes.io/docs/concepts/security/secrets-good-practices/). Avoid printing the full interpolated Compose configuration in logs.
 - [MySQL image initialization](https://hub.docker.com/_/mysql) uses the environment on the first start with a fresh data directory. For password rotation, coordinate the MySQL account change, matching environment or Secret update and workload restart. Preserve working credentials until the new connection has been tested.
 - Before an upgrade, capture a backup, review any schema changes and validate a restored staging copy. Pin reviewed image digests in controlled production environments. Rebuild the web image for code or packaged CSV changes. An existing database retains its imported bibliography until an explicit data update.
@@ -147,4 +160,4 @@ OILPIXELS_PORT=8090 docker compose -p oilpixels-restore up --build -d --wait
 sh deploy/check.sh http://127.0.0.1:8090
 ```
 
-Sign in using an account from the backup. Verify field, well and production counts and reconcile totals against a known report before returning a restored system to service.
+Sign in using the original installer account from the backup. If the backup predates schema 1.5.0, complete the database upgrade privately. Verify field, well and production counts and reconcile totals against a known report before returning a restored system to service.

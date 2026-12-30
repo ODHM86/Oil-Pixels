@@ -24,6 +24,15 @@ expectBulk($changed['oil']===120.0 && $changed['whp']===210.2 && $changed['notes
     $changed['hours']===17.0 && $changed['water']===25.0 && $changed['gas']===75.0,'Blank and omitted cells preserve existing data');
 expectBulk(bulkProduction(['wcut'=>50],$old)['water']===100.0,'Derive water from stored oil');
 expectBulk(bulkProduction(['gor'=>500],$old)['gas']===50.0,'Derive gas from stored oil');
+foreach ([[],['gas'=>' '],['gas'=>null],['qg'=>'','gor'=>null]] as $blank) {
+    $input=$blank+['oil'=>100,'water'=>20];
+    expectBulk(bulkProduction($input,null)['gas']===null,'Absent gas stays unknown for a new report');
+    expectBulk(bulkProduction($input,$old)['gas']===75.0,'Absent gas preserves the prior value');
+}
+expectBulk(bulkProduction(['qg'=>0],$old)['gas']===0.0,'qg accepts measured zero');
+expectBulk(bulkProduction(['qg'=>'0.001','gas'=>''],$old)['gas']===.001,'qg is measured in Mscf');
+expectBulk(bulkProduction(['gas'=>'','gor'=>'0'],$old)['gas']===0.0,'Zero GOR derives zero gas');
+rejectBulk(fn()=>bulkProduction(['qg'=>10,'gas'=>5],$old),'Conflicting gas aliases accepted');
 expectBulk(bulkProduction(['wcut'=>20.01,'gor'=>750.5]+$first,null)===$first,'Allow rounding in redundant ratios');
 expectBulk(bulkProduction(['oil'=>0,'water'=>42,'gas'=>0,'wcut'=>100],null)['water']===42.0,'Pure water with measured amount');
 expectBulk(bulkProduction(['oil'=>0,'water'=>0,'gas'=>0,'hours'=>0],null)['hours']===0.0,'Shut-in day');
@@ -32,7 +41,7 @@ foreach ([
     ['oil'=>0,'gor'=>0],['oil'=>0,'water'=>0,'wcut'=>0],['wcut'=>100],['gas'=>'1,000'],['notes'=>[]],
     ['water'=>true],['gas'=>NAN],['gor'=>-1],['oil'=>1e10],['whp'=>-1],['qo'=>1]
 ] as $bad) rejectBulk(fn()=>bulkProduction($bad+$first,null),'Bad production accepted');
-foreach ([['oil'=>1,'gas'=>1],['oil'=>1,'water'=>1],['gas'=>1,'water'=>1],['oil'=>1,'gas'=>1,'wcut'=>100],[]] as $bad)
+foreach ([['oil'=>1,'gas'=>1],['gas'=>1,'water'=>1],['oil'=>1,'gas'=>1,'wcut'=>100],[]] as $bad)
     rejectBulk(fn()=>bulkProduction($bad,null),'Incomplete production accepted');
 
 $units=bulkUnits(['gr'=>'API','RHOB'=>'g/cm³','sp'=>'mV']);

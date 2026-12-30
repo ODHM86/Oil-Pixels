@@ -182,7 +182,7 @@ function setup(array $data): array {
     createAssetTables();
     createPlatformTables();
     }
-    $db->beginTransaction();
+    prepareProductionSchema();
     $uid=account($data['admin']??[],'admin');
     $user=['id'=>$uid];
     if (!empty($data['sample'])) sampleField($uid);

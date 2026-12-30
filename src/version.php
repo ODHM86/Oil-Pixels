@@ -1,3 +1,3 @@
 <?php
 declare(strict_types=1);
-const OILPIXELS_VERSION='1.4.0';
+const OILPIXELS_VERSION='1.5.0';

@@ -1,0 +1,57 @@
+'use strict';
+const assert=require('node:assert/strict');
+const model=require('../public/assets/enterprise.js');
+const data={field:1,start:'2024-01-01',end:'2024-01-03',wells:[{id:3,name:'A'}],
+  series:[{day:'2024-01-01',oil:100,gas:30,water:20,reports:1},{day:'2024-01-03',oil:20,gas:40,water:80,reports:1}]};
+const a=model.create(data);
+a.plan.target=100;
+Object.assign(a.centers[0],{op:1200,opActual:1000,cap:300,capActual:50});
+a.orders.push({id:1,center:1,well_id:3,title:'Repair',owner:'',cause:'',memo:'',due:'2024-01-02',status:'done',
+  closed:'2024-01-03',kind:'op',estimate:200,actual:260});
+a.orders.push({...a.orders[0],id:2,status:'active',closed:'',actual:0});
+a.orders.push({...a.orders[0],id:3,kind:'cap',closed:'2024-01-04'});
+a.materials.push({id:1,name:'Seal',order:2,unit:'pair',price:15,qty:2,lead:7,need:'2024-01-09',status:'draft'});
+a.partners.push({id:1,name:'ABC',wi:50,nri:40});
+a.aro.push({id:1,well_id:3,name:'Plug',date:'2028-01-03',cost:100000});
+const k=model.compute(a);
+assert.equal(k.days,3);
+assert.equal(k.reported,2);
+assert.equal(k.latest.gor,2000);
+assert.equal(k.latest.wc,80);
+assert.deepEqual(k.flags,['wc','gor','oil']);
+assert.equal(k.op,1260);
+assert.equal(k.cap,50);
+assert.equal(k.opVariance,60);
+assert.equal(k.sales,8610);
+assert.equal(k.margin,7350);
+assert.equal(k.economicLimit,300/70);
+assert.equal(k.partners[0].net,2789);
+assert.equal(k.unallocatedCost,655);
+assert.equal(k.pv,100000/1.1**4);
+assert.equal(k.partners[0].pv,k.pv/2);
+assert.equal(k.late,1);
+assert.equal(k.materials[0].requestBy,'2024-01-02');
+assert.equal(k.due,1);
+assert.equal(k.procurement,30);
+assert.equal(model.handoff(a,k,a.partners[0],'id').aro,100000);
+assert.equal(model.compute({...a,series:[]}).sales,null);
+assert.equal(model.compute({...a,series:[['2024-01-01',0,6,0,1]]}).latest.wc,null);
+assert.throws(()=>model.validate(a,2));
+assert.throws(()=>model.compute({...a,partners:[...a.partners,{id:2,name:'DEF',wi:51,nri:40}]}));
+assert.throws(()=>model.compute({...a,orders:[]}));
+assert.throws(()=>model.compute({...a,layout:['oil','oil']}));
+assert.throws(()=>model.compute({...a,wells:[]}));
+const partial=model.create({...data,series:[{...data.series[1],gas:null}]});
+const missing=model.compute(partial);
+for(const x of [missing.gas,missing.latest.gas,missing.latest.gor,missing.sales,missing.margin,missing.economicLimit])assert.equal(x,null);
+assert.ok(missing.flags.includes('gas'));
+partial.series[0][2]=0;
+assert.equal(model.compute(partial).sales,1400);
+assert.equal(model.compute(partial).latest.gor,0);
+async function fingerprint(){
+  const payload=JSON.stringify(a);
+  const expected='ops-'+require('node:crypto').createHash('sha256').update(payload).digest('hex');
+  assert.equal(await model.identity(payload,a.field),expected);
+  console.log('Passed operations, allocation, retirement, run identity and validation checks.');
+}
+fingerprint().catch(e=>{console.error(e);process.exitCode=1;});

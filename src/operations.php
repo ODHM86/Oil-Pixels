@@ -34,20 +34,30 @@ function saveWell(array $d): void {
     rememberAsset('well',$wellId,$name,$before);
     audit($before?'Updated well':'Added well',$name,['before'=>$before,'after'=>$values]);
 }
+/**
+ * Save one daily report in the authenticated writer transaction. Resolve
+ * optional gas after taking the revision lock, including in the legacy importer.
+ * The audit and undo snapshot must preserve null alongside numeric volumes.
+ */
 function writeProduction(array $d,?array &$legacyUndo=null): void {
     global $user,$db;
     $w=one('SELECT w.id,w.name,f.name AS field FROM sf_wells w JOIN sf_fields f ON f.id=w.field_id WHERE w.id=?',[$d['well_id']??0]);
     if (!$w) throw new InvalidArgumentException('Select a well in this field.');
     $day=ymd($d['day']??null);
-    $values=[];
-    foreach(['oil','gas','water','hours'] as $k) $values[$k]=round(num($d[$k]??null,$k,0,$k==='hours'?24:1000000000),3);
-    if (!$values['hours'] && array_sum($values)>0) throw new InvalidArgumentException('Nonzero volumes require positive producing hours.');
-    $values['whp']=($d['whp']??'')===''?null:round(num($d['whp'],'Wellhead pressure',.001,50000),3);
-    $values['notes']=clean($d['notes']??'','notes',500,true);
     $before=null;
     if (!empty($d['id'])) {
         $before=one('SELECT * FROM sf_production WHERE id=? FOR UPDATE',[$d['id']]);
         if (!$before || $before['version']!==(int)($d['version']??0)) fail('Another user changed this record. Reload and review it.',409);
+    }
+    $oil=round(num($d['oil']??null,'oil',0,1e9),3);
+    $gas=productionGas($d,$oil,$before);
+    $water=round(num($d['water']??null,'water',0,1e9),3);
+    $hours=round(num($d['hours']??null,'hours',0,24),3);
+    if (!$hours && ($oil>0 || $gas>0 || $water>0)) throw new InvalidArgumentException('Nonzero volumes require positive producing hours.');
+    $values=compact('oil','gas','water','hours');
+    $values['whp']=($d['whp']??'')===''?null:round(num($d['whp'],'Wellhead pressure',.001,50000),3);
+    $values['notes']=clean($d['notes']??'','notes',500,true);
+    if ($before) {
         query('UPDATE sf_production SET well_id=?, day=?,oil=?,gas=?,water=?,hours=?,whp=?,notes=?,updated_by=?,version=version+1 WHERE id=?',
           [$w['id'],$day,...array_values($values),$user['id'],$d['id']]);
     } else {
@@ -63,6 +73,7 @@ function writeProduction(array $d,?array &$legacyUndo=null): void {
  * Assemble a field overview as of an inclusive accounting date.
  * Each well can have a different most recent report. Daily totals must use the
  * actual date of every report, never carry forward a well's last observation.
+ * SUM ignores nulls, so require complete gas coverage for each reported group.
  */
 function dashboard(array $d): array {
     $fields=allRows("SELECT f.id,f.name,f.demo,b.name basin,r.name region,c.name country,a.version
@@ -85,7 +96,7 @@ function dashboard(array $d): array {
         LEFT JOIN sf_production p
         ON p.well_id=w.id AND p.day=(SELECT MAX(z.day) FROM sf_production z WHERE z.well_id=w.id AND z.day<=?)
         WHERE w.field_id=? ORDER BY w.name",[$end,$field]);
-    $series=allRows("SELECT p.day,SUM(p.oil) oil,SUM(p.gas) gas,SUM(p.water) water,COUNT(*) reports
+    $series=allRows("SELECT p.day,SUM(p.oil) oil,CASE WHEN COUNT(p.gas)=COUNT(*) THEN SUM(p.gas) END gas,SUM(p.water) water,COUNT(*) reports
         FROM sf_production p JOIN sf_wells w ON w.id=p.well_id WHERE w.field_id=? AND p.day BETWEEN ? AND ? GROUP BY p.day ORDER BY p.day",[$field,$start,$end]);
     $cases=allRows("SELECT c.id,c.name,c.mode,c.well_id,c.created_at,u.name AS author,w.name well,f.name field FROM sf_cases c
         JOIN sf_users u ON u.id=c.created_by LEFT JOIN sf_wells w ON w.id=c.well_id LEFT JOIN sf_fields f ON f.id=w.field_id ORDER BY c.id DESC");
@@ -101,11 +112,11 @@ function production(array $d): array {
         $where.=' AND EXISTS (SELECT 1 FROM sf_well_reservoirs a WHERE a.well_id=w.id AND a.reservoir_id=?)';
         $args[]=(int)$d['reservoir'];
     }
-    $total=one("SELECT COUNT(*) AS n, SUM(oil) oil, SUM(gas) gas, SUM(water) water $where",$args);
+    $total=one("SELECT COUNT(*) AS n, SUM(p.oil) oil, CASE WHEN COUNT(p.gas)=COUNT(*) THEN SUM(p.gas) END gas, SUM(p.water) water $where",$args);
     $offset=max(0,(int)($d['offset']??0));
     $limit=!empty($d['export'])?1000:50;
     $rows=allRows("SELECT p.*, w.name well $where ORDER BY day DESC, w.name LIMIT $limit OFFSET $offset",$args);
-    $series=!empty($d['export'])?[]:allRows("SELECT p.day,SUM(p.oil) oil,SUM(p.gas) gas,SUM(p.water) water,AVG(p.whp) whp,COUNT(p.whp) whp_n
+    $series=!empty($d['export'])?[]:allRows("SELECT p.day,SUM(p.oil) oil,CASE WHEN COUNT(p.gas)=COUNT(*) THEN SUM(p.gas) END gas,SUM(p.water) water,AVG(p.whp) whp,COUNT(p.whp) whp_n
         $where GROUP BY p.day ORDER BY p.day",$args);
     return compact('rows','total','series');
 }

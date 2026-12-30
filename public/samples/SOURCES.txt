@@ -1,4 +1,4 @@
-Oil Pixels 1.4.0 public examples
+Oil Pixels 1.5.0 public examples
 
 eia-oil.csv
 U.S. Energy Information Administration, U.S. Field Production of Crude Oil,
@@ -25,3 +25,10 @@ The facies label is excluded from the porosity model.
 
 These examples are independent of the synthetic Cedar Ridge and dome models.
 Their inclusion does not imply endorsement by the sources.
+
+texas-oil.csv
+Railroad Commission of Texas, Texas Monthly Oil & Gas Production.
+https://www.rrc.texas.gov/oil-and-gas/research-and-statistics/production-data/texas-monthly-oil-gas-production/
+Calendar months in 2020–2025, crude oil from oil wells in barrels.
+The reported values exclude lease condensate. Revisions are possible.
+Daily averages divide each total by the number of calendar days in that month.

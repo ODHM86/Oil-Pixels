@@ -1,0 +1,8 @@
+{
+  "operation": "hydrate",
+  "inputs": {
+    "pressure_bara": 100,
+    "temperature_K": 280,
+    "mole_fraction": {"methane": 0.90, "ethane": 0.05, "CO2": 0.02, "water": 0.03}
+  }
+}

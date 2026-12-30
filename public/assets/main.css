@@ -1378,3 +1378,43 @@ dialog .docs-link:hover,
     min-height: 42px;
   }
 }
+
+/* Language sits outside all submitted forms. Keep it available in the
+   navigation drawer on small screens without crowding the units selector. */
+.op-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.op-language select {
+  height: 34px;
+  min-height: 34px;
+  width: auto;
+  margin: 0;
+  font-size: 13px;
+  padding-block: 4px;
+}
+aside > .op-language, .docs-hero .op-language {
+  color: #c1d0dd;
+  margin: 10px 20px;
+}
+aside > .op-language select, .docs-hero .op-language select {
+  color-scheme: dark;
+  color: white;
+  border-color: #3c5b72;
+  background-color: #193449;
+  padding: 4px 9px;
+}
+.docs-hero [data-language-slot] { margin-left: auto; }
+html[lang="es"] nav button { white-space: normal; text-align: left; line-height: 1.25; }
+html[lang="es"] nav .ic { flex-shrink: 0; }
+html[lang="es"] #content button { white-space: normal; }
+@media (max-width: 1220px) {
+  html[lang="es"] .finder :is(span, kbd) { display: none; }
+}
+@media (max-height: 540px) {
+  aside > .op-language { margin-block: 3px; }
+}
