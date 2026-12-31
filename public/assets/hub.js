@@ -35,6 +35,7 @@ const opCatalog=[
  ['field-alert-center','Alert center|Centro de alertas','Surveillance','alerts','core','rule,well,severity'],
  ['eos-pvt-lab','Fluid characterization|Caracterización de fluidos','PVT & Reservoir','exchange','core','Z,phase split'],
  ['steam-eor-pilot','Steam heat loss|Pérdida térmica del vapor','Flow & Network','exchange','core','quality,heat loss'],
+ ['automated-pta','Automated PTA|PTA automatizado','PVT & Reservoir','autoPTA','extension','ranking,residuals,derivative,kh'],
  ['pta-well-test','Pressure transient analysis|Pruebas de presión','PVT & Reservoir','pta','core','k,xf,FCD,omega,lambda'],
  ['osdu-connector','OSDU production export|Exportación de producción OSDU','Data & AI','exchange','CLI','custom daily manifest'],
  ['las-log-viewer','LAS and petrophysics|LAS y petrofísica','Geomodel','logs','core','curves,MD'],
@@ -49,10 +50,15 @@ async function openStore(turn){
   const {t}=Study,selected=new Set();
   const catalog=await api('modules',{op:'list'}); if(turn!==requestId)return;
   const entries=await Promise.all(opCatalog.map(async ([id,name,domain,destination,kind,outputs])=>{
+    if(kind==='extension'){
+      const raw=await (await fetch('samples/automated-pta.opmodule.json?v=1.6.0')).text();
+      const spec=JSON.parse(raw);
+      return {id,name,domain,destination,kind,manifest:{...spec,license:'Apache-2.0'},spec,raw,source:null};
+    }
     const source=kind==='formula'?await (await fetch('samples/'+id+'.opmodule.json')).text():null;
     const spec=source?JSON.parse(source):null;
     const manifest={schema_version:'2.0.0',id,version:spec?.version||appVersion,domains:[domain],kind,
-      license:kind==='worker'?'external':(['eos-pvt-lab','ml-anomaly-watch','ops-dashboard-studio'].includes(id)?'Pro prototype':'Apache-2.0'),
+      license:kind==='worker'?'external':(['eos-pvt-lab','ml-anomaly-watch','ops-dashboard-studio','econ-valuation'].includes(id)?'Pro prototype':'Apache-2.0'),
       unit_systems:['FIELD','METRIC'],inputs:spec?.inputs||[{schema:destination,version:appVersion}],
       outputs:spec?.outputs||outputs.split(','),determinism:{engine:kind==='formula'?'oilpixels.formula/1':id,tolerance:1e-6}};
     const file=spec?{...spec,schema_version:manifest.schema_version,domains:manifest.domains,unit_systems:manifest.unit_systems,determinism:manifest.determinism}:null;
@@ -75,7 +81,7 @@ async function openStore(turn){
       const list=$('#store-list');
       list.innerHTML=entries.map((e,i)=>{
         if(filter!=='*'&&filter!==e.domain||!(e.name+' '+e.domain+' '+e.id).toLowerCase().includes(query.toLowerCase()))return '';
-        const installed=catalog.installed.some(a=>a.id===e.id);
+        const installed=e.kind==='extension'?user.automatedPTA:catalog.installed.some(a=>a.id===e.id);
         return `<section class="card study-box"><small>${e.domain} · ${e.manifest.license}</small>
         <h2>${esc(t(e.name))}</h2><p>${e.id} · v${e.manifest.version}</p>
         <div class="line wrap">
@@ -93,7 +99,7 @@ async function openStore(turn){
         const summary=`<pre style="max-height:50vh;overflow:auto" translate="no">${esc(JSON.stringify(item.manifest,null,2))}</pre>`;
         if(show!==undefined){
           modal('Manifest',summary+'<button type="button" id="manifest-download">JSON</button>');
-          $('#manifest-download').onclick=()=>opSave(item.id+(item.spec?'.opmodule.json':'.manifest.json'),item.spec||item.manifest);return;
+          $('#manifest-download').onclick=()=>opSave(item.id+(item.spec?'.opmodule.json':'.manifest.json'),item.raw||item.spec||item.manifest);return;
         }
         const source=item.source,review=await api('modules',{op:'preview',source});if(turn!==requestId)return;
         modal('Install',summary+`<small>SHA-256 · ${esc(review.digest)}</small>`, 'Confirm',async()=>{

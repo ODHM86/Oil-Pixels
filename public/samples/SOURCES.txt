@@ -1,4 +1,4 @@
-Oil Pixels 1.5.0 public examples
+Oil Pixels 1.6.0 public examples
 
 eia-oil.csv
 U.S. Energy Information Administration, U.S. Field Production of Crude Oil,

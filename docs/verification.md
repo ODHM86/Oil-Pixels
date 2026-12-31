@@ -1,5 +1,17 @@
 # Verification record
 
+## Oil Pixels 1.6.0
+
+The local checks used PHP 8.4.23, PDO SQLite, Node.js 24 and Playwright Chromium. The full ZIP passed a fresh SQLite installation, including all 64,074 catalog entries and direct HTTP retrieval of the six matching manuals. The 163 HTTP checks passed, followed by the bulk data and platform suites for gas handling, logs, permissions and project isolation. The original installer applied the signed 114-file package over an isolated 1.5.0 installation via the HTTP upgrade endpoints. All 1,080 production records, session, installer access, existing calculator and dashboard totals survived. The six manuals matched their source files. The new extension was initially inactive. Activating it exposed all 38 model IDs. No migration was requested. The verifier rejected invalid versions, altered payloads, extra files and changed signatures.
+
+- `php tests/pta-addon.php` checks package format, pinned digest, model identity and separation from formula packages. `node tests/pta-addon.cjs` covers bundled and uploaded activation, access roles, CSRF, stale review, data isolation, revision checks, removal and recovery. Browser checks include field and metric units, a 390-pixel Spanish view, five modes, 38 ranked responses, CSV validation and chart exports.
+- `node tests/pta-models.js` checks 38 kernels, 17 independent numerical inversion points and 12 published fracture points from SPE 6014. See the [model guide](pta-models.md) for tolerances. `node tests/pta-fit.js` checks test signs, time superposition, shared well radius, a centered log derivative, fit intervals, synthetic k recovery, AICc and the [two-file rate example](automated-pta.md#a-rate-change-followed-by-shut-in).
+- `node tests/spreadsheet.cjs` saved 64 reports with unknown gas after mapping and editing the worksheet. `node tests/twin-fullscreen.cjs` passed eight viewport sizes. At 1654 × 1035 the canvas grew from 460 to 878 pixels and returned to 460.
+- The PHP and JavaScript suites passed, including 1,148 engineering checks and defaults for 69 teaching exercises. The Python catalog tests passed. Two optional native-library checks were skipped in the dependency-free Python run.
+- `node portal/build-store.mjs --check` verifies the standalone App Store. `node tests/portal.cjs` runs offline Chromium checks. Tests at 1330, 375 and 320 pixels exercised search, languages, filters, manifests, bundle export and byte-for-byte downloads of all four installable packages.
+
+These results cover local synthetic tests and selected reference values. There was no new field validation, live MySQL or MariaDB upgrade, container rollout, customer site change, commercial simulator comparison or OSDU tenant ingestion in this release. The [audit](requirements-audit.md) separates remaining requirements from these checks.
+
 ## Oil Pixels 1.5.0
 
 The signed package installed over a disposable 1.4.0 SQLite workspace using the browser HTTP endpoints. All 1,080 sample reports, the session, the installer, a calculation module and dashboard totals survived the schema upgrade. All six embedded manuals matched their originals. The verifier rejected modified files, changed signatures and incompatible source versions. A separate MySQL 8.4.0 socket-only instance retained 1,080 reports through migration. The portable tests cover rollback, row ID sequences, repeated migration and undo. Percona 5.7.44-48 version parsing is covered. No live Percona or MariaDB upgrade was performed.

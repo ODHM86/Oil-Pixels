@@ -39,7 +39,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: oilpixels:1.5.0
+          image: oilpixels:1.6.0
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

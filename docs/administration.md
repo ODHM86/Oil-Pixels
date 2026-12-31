@@ -18,6 +18,20 @@ For upgrades from 1.1.0 the application identifies the creator from the original
 
 If a local connection file already points to an empty database, correct its settings from backup. The wizard refuses to replace an existing file. Never delete `sf_users` or drop tables to rerun setup.
 
+## Upgrade Oil Pixels 1.5.0 to 1.6.0
+
+The signed update starts at **application 1.5.0** and keeps **schema 1.5.0**. If the site still runs 1.4.0, complete the [previous upgrade](#upgrade-oil-pixels-140-to-150) first, including its database step. For Compose and Kubernetes use a [replacement web image](deployment.md#upgrade-an-existing-deployment).
+
+1. Verify both the application version and the latest entry under **Administration → Database migrations**. Record field, well and report counts and production totals. Back up the database, private configuration and files and test restoration. Stop all writers, including telemetry, and keep one instance in maintenance mode.
+2. On a writable PHP host, verify sodium and ZIP support. Allow at least 16M for `upload_max_filesize` and 20M for `post_max_size`, check proxy limits and allow temporary write access to application files. Preserve the database, configuration and installer identity.
+3. As the original installer, select the unopened `Oil-Pixels-1.6.0-upgrade.zip` in **Administration → Package upgrade**. Choose **Verify package**. Check that the signature is valid and the displayed change is **1.5.0 → 1.6.0**. Confirm the backup, enter the installer password and choose **Install version 1.6.0**. The signed update includes all six current manuals. Use the full release for external workers and deployment tools.
+4. Refresh cached PHP workers and reopen the workspace. Verify application **1.6.0**, schema **1.5.0**, the previous counts and totals, **Documentation** and **Engineering → Pressure transients**. No database upgrade is required on this path. If a migration prompt appears, check the selected database and previous migration history before proceeding.
+5. Remove temporary write permissions and restore traffic and telemetry after verification. To roll back, stop writes and restore the matching application, configuration and database backups together.
+
+### Optional Automated PTA installation
+
+The application update leaves Automated PTA off by default. In **Administration → Automated PTA**, the original installer can choose **Review bundled package**, verify the 38 models and checksum, then select **Install module → Open module**. The [installation guide](installation-pta.md) also covers file review, team permissions and removal. Removing the module suspends access to saved studies and preserves the studies themselves.
+
 ## Upgrade Oil Pixels 1.4.0 to 1.5.0
 
 1. Confirm the source is 1.4.0 and record field, well and report counts and production totals. Back up and test restoration of the database, private configuration and files. Stop writes and telemetry ingestion. Use one instance in maintenance mode. An older installation must complete its documented upgrade to 1.4.0 first.
@@ -64,12 +78,12 @@ Each replacement is written to a temporary file and renamed. The updater attempt
 
 Only the release maintainer needs the private key. Store it outside the web root and repository with owner-only permissions and a secure offline backup. Never upload it to the PHP server. Keep the trusted public key in place across updates. If the key is lost, distribution of a new trust anchor requires an independently authenticated deployment.
 
-Use a clean checkout with reviewed, tracked `src/` and `public/` files. Update the application version, any necessary schema migration and test coverage for the supported starting version before signing. For 1.5.0 built from the reviewed checkout, the commands are
+Use a clean checkout with reviewed, tracked `src/` and `public/` files. Update the application version, any necessary schema migration and test coverage for the supported starting version before signing. For 1.6.0 built from the reviewed checkout, run
 
 ~~~sh
-php tools/documentation.php ../Oil-Pixels-1.5.0-documentation.zip
-php tools/package.php 1.4.0 "$HOME/.config/stratafield/releases.ed25519" ../Oil-Pixels-1.5.0-upgrade.zip
-php tests/release.php ../Oil-Pixels-1.5.0-upgrade.zip
+php tools/documentation.php ../Oil-Pixels-1.6.0-documentation.zip
+php tools/package.php 1.5.0 "$HOME/.config/stratafield/releases.ed25519" ../Oil-Pixels-1.6.0-upgrade.zip
+php tests/release.php ../Oil-Pixels-1.6.0-upgrade.zip
 ~~~
 
 The builder requires Git, sodium and zip. The tests compare all archived files with this checkout and reject modified contents and incompatible versions.

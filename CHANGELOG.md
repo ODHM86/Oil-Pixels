@@ -2,6 +2,13 @@
 
 The first two tags reproduce the previously delivered ZIP files. They record the source at each release, including the bundled bibliography. They contain no site configuration or database records.
 
+## v1.6.0
+
+- Added [Automated PTA 1.0.0](docs/automated-pta.md) as an opt-in workspace module. Only the original installer can review the approved package, activate it or remove it. Prior cases stay intact during removal.
+- Added 38 pressure responses and variants, five test modes, a bounded fitter, corrected AIC ranking, diagnostic and Horner charts, signed rate histories, field cases and CSV, SVG and JSON downloads. See [model checks](docs/pta-models.md).
+- Added English and Spanish PTA controls, field and metric views, a standalone catalog for portal hosting and a [requirements audit](docs/requirements-audit.md).
+- Updated all six manuals. The [signed update](docs/administration.md#upgrade-oil-pixels-150-to-160) applies to 1.5.0 and retains its schema.
+
 ## v1.5.0
 
 - Added optional gas to spreadsheet and single report entry. Preserved unknown readings separately from zeros across storage, undo, charts, exports and GOR. Schema 1.5.0 requires an installer migration.

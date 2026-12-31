@@ -1,6 +1,15 @@
 # Oil Pixels code guide
 
-This guide follows requests through Oil Pixels 1.5.0. It is for maintainers changing a calculation, adding a field workflow or preparing a release. Read [Contributing](../CONTRIBUTING.md) for the documentation expected with changes.
+This guide follows requests through Oil Pixels 1.6.0. It is for maintainers changing a calculation, adding a field workflow or preparing a release. Read [Contributing](../CONTRIBUTING.md) for the documentation expected with changes.
+
+## Release 1.6.0
+
+The optional [Automated PTA module](installation-pta.md) uses the existing module and project tables. The core [pressure-transient tool](pta.md) has its own route and remains available when the module is absent.
+
+1. The Administration panel in [pta-admin.js](../public/assets/pta-admin.js) calls `ptaAddon` in [api.php](../public/api.php). [PtaAddon.php](../src/PtaAddon.php) checks installer identity and the approved package digest. Install and remove operations lock the workspace and audit changes to the reserved `@automated-pta` entry. `init` exposes activation as `user.automatedPTA`.
+2. [auto-pta.js](../public/assets/auto-pta.js) coordinates the study. [pta-models.js](../public/assets/pta-models.js) defines the [38 pressure responses](pta-models.md). [pta-worker.js](../public/assets/pta-worker.js) runs fitting with [pta-fit.js](../public/assets/pta-fit.js). [pta-charts.js](../public/assets/pta-charts.js) renders diagnostics. When changing the model catalog, check the package IDs, digest and release compatibility together.
+3. [Platform.php](../src/Platform.php) guards `auto_pta` projects on the server. Validate model, field, well, units, writer permissions and revision before saving. Removal preserves saved studies and suspends access until reinstallation.
+4. Run `php tests/pta-addon.php` and `node tests/pta-addon.cjs` to verify the package, permissions, saved cases and both installation paths. See the [test prerequisites](installation-pta.md#verification).
 
 ## Release 1.5.0
 
@@ -78,6 +87,6 @@ The gateway uses a separate credential and a fixed destination field. A browser 
 
 ## Version and migration boundaries
 
-The application version comes from `OILPIXELS_VERSION`. The latest required database migration is `OILPIXELS_SCHEMA_VERSION` in [Platform.php](../src/Platform.php). Version 1.2.1 used the 1.2.0 schema. Versions 1.3.0 and 1.4.0 both use migration 1.3.0 for the module store. The Oil Pixels name change keeps existing installation IDs and schema intact. A documentation or interface patch can advance the application version without adding a database migration. For schema changes, define the migration, test each supported starting version, and verify that a second invocation preserves the original installer and data.
+The application version comes from `OILPIXELS_VERSION`. The latest required database migration is `OILPIXELS_SCHEMA_VERSION` in [Platform.php](../src/Platform.php). Version 1.2.1 used the 1.2.0 schema. Versions 1.3.0 and 1.4.0 both use migration 1.3.0 for the module store. The Oil Pixels name change keeps existing installation IDs and schema intact. Versions 1.5.0 and 1.6.0 share schema 1.5.0. The [1.5.0 to 1.6.0 upgrade](administration.md#upgrade-oil-pixels-150-to-160) updates application files and manuals without running a migration. A documentation or interface patch can advance the application version without adding a database migration. For schema changes, define the migration, test each supported starting version, and verify that a second invocation preserves the original installer and data.
 
 Before releasing, follow the [documentation checklist](../CONTRIBUTING.md#prepare-the-documentation-for-each-version) and record the results in [verification](verification.md).

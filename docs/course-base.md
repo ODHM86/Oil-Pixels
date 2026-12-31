@@ -1,6 +1,6 @@
 # Production workflow guide
 
-Open **Engineering → Production workflows**. The 69 exercises cover topics in the supplied PETR 5316 handouts for days 1–17, 19 and 20 and the separate plunger training. The two copies of day 6 count once. No day 18 source was supplied. Page references use PDF page numbers. The [engineering reference](../public/documentation/1.5.0/Engineering-Reference.pdf) contains example inputs, equations and numerical checks for each exercise.
+Open **Engineering → Production workflows**. The 69 exercises cover topics in the supplied PETR 5316 handouts for days 1–17, 19 and 20 and the separate plunger training. The two copies of day 6 count once. No day 18 source was supplied. Page references use PDF page numbers. The [engineering reference](../public/documentation/1.6.0/Engineering-Reference.pdf) contains example inputs, equations and numerical checks for each exercise.
 
 Choose a day, select a workflow and review its example. Replace assumptions, then calculate. Read the source table units before pasting rows. The unit switch converts scalar values and results. Column units in pasted test and chart tables remain as printed. Save numerical results as CSV and the run as JSON. Changing a measurement requires a new calculation.
 

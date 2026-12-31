@@ -26,7 +26,7 @@ check_status() {
 check_status /health.php 200
 check_status /documentation.php 200
 for manual in Product-Overview.pdf Product-Overview.pptx Workflow-Tutorials.pdf Workflow-Tutorials.pptx Engineering-Reference.pdf Engineering-Reference.docx; do
-    check_status "/documentation/1.5.0/$manual" 200
+    check_status "/documentation/1.6.0/$manual" 200
 done
 if [ "$state" = setup ]; then
     check_status '/health.php?ready=1' 503

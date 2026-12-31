@@ -1,6 +1,8 @@
 'use strict';
 // Workspace labels and messages. Keep keys aligned with their English source.
 window.OilPixelsES = Object.assign(window.OilPixelsES || {}, {
+  "Automated PTA": "PTA automatizado",
+  "Install Automated PTA": "Instalar PTA automatizado",
   "Language": "Idioma",
   "Sign in": "Iniciar sesión",
   "Sign out": "Cerrar sesión",

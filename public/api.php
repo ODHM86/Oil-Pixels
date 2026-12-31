@@ -40,14 +40,17 @@ protect(function() {
     }
     if (preg_match('/^guest-[a-f0-9]{64}$/D',$cookie)) {
         if (getenv('SF_GUEST')==='0' || !installed() || !in_array('sqlite',PDO::getAvailableDrivers(),true)) fail('Sign in to continue.',401);
-        if (!in_array($action,['init','dashboard','production','compute','papers','telemetry','wellLogs','logSamples','projects','modules','opm','assetLinks','logout'],true))
+        if (!in_array($action,['init','dashboard','production','compute','papers','telemetry','wellLogs','logSamples','projects','modules','ptaAddon','opm','assetLinks','logout'],true))
             fail('Guest demo is read-only.',403);
         $user=guestWorkspace($sid,$action==='papers');
     } else $user=one('SELECT u.id,u.email,u.name,u.role,s.csrf FROM sf_sessions s JOIN sf_users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>NOW() AND u.enabled=1',[$sid]);
     if (!$user) fail('Sign in to continue.',401);
     if ($action==='init') {
         $user['installer']=$user['role']==='admin' && (int)$user['id']===installerId();
-        reply(['user'=>$user,'schema'=>Engineering::schema(),'upgrade'=>!platformReady(),'version'=>OILPIXELS_VERSION]);
+        $ready=platformReady();
+        // Older installations can reach the migration screen before sf_modules exists.
+        $user['automatedPTA']=$ready && empty($user['guest']) && PtaAddon::status()['installed'];
+        reply(['user'=>$user,'schema'=>Engineering::schema(),'upgrade'=>!$ready,'version'=>OILPIXELS_VERSION]);
     }
     if (!hash_equals($user['csrf'],$_SERVER['HTTP_X_CSRF']??'')) fail('Refresh this page to renew your session.',403);
     if ($action==='upgrade') {
@@ -57,6 +60,7 @@ protect(function() {
     if ($action!=='logout' && !platformReady()) fail('Sign in as the original installer to upgrade the database for Oil Pixels '.OILPIXELS_VERSION.'.',409);
     switch ($action) {
         case 'modules': reply(moduleRequest($d));
+        case 'ptaAddon': reply(PtaAddon::request($d));
         case 'opm': reply(opmRequest($d));
         case 'assetLinks': reply(assetLinks($d));
         case 'telemetry': reply(!empty($user['guest'])?['enabled'=>false,'now'=>time(),'rows'=>[]]:telemetryHistory($d));
@@ -65,7 +69,7 @@ protect(function() {
         case 'administration':
             requireInstaller();
             reply(['version'=>OILPIXELS_VERSION,'migrations'=>allRows('SELECT version,applied_at FROM sf_migrations ORDER BY applied_at DESC,version DESC'),
-                'gatewayField'=>telemetryField(),'signedPackages'=>class_exists('ZipArchive') && function_exists('sodium_crypto_sign_verify_detached')]);
+                'ptaAddon'=>PtaAddon::status(),'gatewayField'=>telemetryField(),'signedPackages'=>class_exists('ZipArchive') && function_exists('sodium_crypto_sign_verify_detached')]);
         case 'wellLogs': reply(wellLogs($d));
         case 'logSamples': reply(logSamples($d));
         case 'logout': query('DELETE FROM sf_sessions WHERE id=?',[$sid]); cookieSession('');reply(['ok'=>true]);

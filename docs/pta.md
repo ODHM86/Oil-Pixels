@@ -1,5 +1,7 @@
 # Pressure transient analysis
 
+For the optional 38-model library, see [Automated PTA](automated-pta.md). The guide below describes the original four-family tool.
+
 Use **Engineering → Pressure transients** for constant-rate drawdown or a single buildup following a constant-rate period. Select a model family, check the units and run the synthetic example before loading measurements. Review the pressure change and its log-time derivative together. Compare alternatives even when a curve looks convincing.
 
 ## Input and interpretation

@@ -22,6 +22,7 @@ async function openAdministration(turn) {
     <div><small>Installed release</small><h2>Oil Pixels ${esc(status.version)}</h2>
     <p>Inspect an upgrade package, verify its signature and install the release.</p></div>
     <a href="upgrade.php" class="button primary">${icon('upload')} Package upgrade</a></section>
+    <section id="pta-admin" class="card sf-info" translate="no"></section>
     <div class="sf-columns"><section class="card sf-info"><h2>Access and history</h2>
       <p>Only the account that installed this workspace can manage users, view the audit trail or apply updates.</p>
       <div class="line wrap">${button('nav', 'Team access', 'users', '', 'users')}${button('nav', 'Activity log', 'audit', '', 'audit')}</div></section>
@@ -31,6 +32,7 @@ async function openAdministration(turn) {
       <div class="line between"><span>Remote controls</span><strong>Simulation only</strong></div></section></div>
     <section class="card"><div class="cap"><h2>Database migrations</h2></div>
     ${table(['Schema version', 'Applied · UTC'], status.migrations.map((m) => `<tr><td>${esc(m.version)}</td><td>${esc(m.applied_at)}</td></tr>`).join(''))}</section>`;
+  mountPtaAdmin($('#pta-admin'),status.ptaAddon);
 }
 
 let intelligenceContext = null;

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/version.php';
 require_once __DIR__.'/Updates.php';
+require_once __DIR__.'/PtaAddon.php';
 
 // Application patches can share the same migration history.
 const OILPIXELS_SCHEMA_VERSION='1.5.0';
@@ -68,9 +69,16 @@ function upgradePlatform(): void {
     audit('Upgrade','Oil Pixels database '.OILPIXELS_SCHEMA_VERSION.' · optional daily gas volumes');
     $db->commit();
 }
-const PROJECT_KINDS=['network','geomodel','twin','analytics','enterprise'];
+const PROJECT_KINDS=['network','geomodel','twin','analytics','enterprise','auto_pta'];
+// Deactivation makes stored tests unavailable but never deletes field data.
+function requirePTAProject(): void {
+    global $user;
+    if (!empty($user['guest']) || !PtaAddon::status()['installed']) fail('Install Automated PTA first.',403);
+}
 function projectKind(array $d): string {
-    return choice($d['kind']??null,PROJECT_KINDS,'project type');
+    $kind=choice($d['kind']??null,PROJECT_KINDS,'project type');
+    if ($kind==='auto_pta') requirePTAProject();
+    return $kind;
 }
 
 /**
@@ -114,6 +122,7 @@ function readProjects(array $d): array {
     $row=one('SELECT id,name,kind,data,updated_at,version FROM sf_projects WHERE id=? AND field_id=?',[(int)($d['id']??0),$field]);
     if (!$row || !in_array($row['kind'],[...PROJECT_KINDS,'enterprise_rev'],true))
         fail('This project is unavailable in the selected field.',404);
+    if ($row['kind']==='auto_pta') requirePTAProject();
     $row['data']=json_decode($row['data'],false,32,JSON_THROW_ON_ERROR);
     return $row;
 }
@@ -130,6 +139,29 @@ function saveProject(array $d): array {
     $field=(int)($d['field']??0);
     if (!one('SELECT id FROM sf_fields WHERE id=?',[$field])) fail('Select a field.');
     if (!is_array($d['data']??null)) fail('Missing project data.');
+    // PTA projects are inert inputs for replay. Reject cross-field references
+    // and incorrect physical bases. The solver validates ranges on each run.
+    if ($kind==='auto_pta') {
+        $test=$d['data'];
+        if (($test['format']??null)!=='oilpixels.test/1' || ($test['units']??null)!=='FIELD' ||
+            ($test['field']??null)!==$field || !in_array($test['model']??null,PtaAddon::status()['models'],true) ||
+            !in_array($test['mode']??null,['drawdown','injection','buildup','falloff','history'],true) ||
+            !is_array($test['p']??null) || !is_array($test['params']??null)) fail('Invalid pressure test.');
+        if (($test['well']??null)!==0 && (!is_int($test['well']??null) ||
+            !one('SELECT id FROM sf_wells WHERE field_id=? AND id=?',[$field,$test['well']]))) fail('Check the source well.');
+        foreach (['rows'=>5000,'rates'=>100] as $key=>$limit) {
+            $series=$test[$key]??null;
+            if (!is_array($series)||!array_is_list($series)||count($series)>$limit ||
+                ($key==='rows'&&count($series)<8)) fail('Invalid pressure test length.');
+            $last=-1;
+            foreach ($series as $pair) {
+                if (!is_array($pair)||!array_is_list($pair)||count($pair)!==2) fail('Invalid pressure test pair.');
+                foreach ($pair as $v) if ((!is_int($v)&&!is_float($v))||!is_finite($v)) fail('Expected finite test values.');
+                if ($pair[0]<0 || $pair[0]<=$last || ($key==='rows'&&$pair[1]<=0)) fail('Check test samples.');
+                $last=$pair[0];
+            }
+        }
+    }
     $json=json_encode($d['data'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
     if (strlen($json)>3000000) fail('Limit saved models to 3 MB. Reduce the grid or history.',413);
     $id=(int)($d['id']??0);

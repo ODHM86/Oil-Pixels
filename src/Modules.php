@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/PtaAddon.php';
 
 /**
  * A module is a bounded series of arithmetic expressions in field units.
@@ -89,7 +90,7 @@ final class FieldModule {
         '°F','cP','kg/m³','kW','acres','rb/STB','rb/Mscf','%/yr','ft/s','h','d','mD','°API'];
     public const SECTIONS=['*','overview','assets','wells','production','logs','importProduction','importLogs','assistant',
         'twin','network','geomodel','intelligence','pvt','nodal','vlp','horizontal','lift','decline','volumetrics',
-        'cases','papers','administration','audit','users','enterprise','economics','pta','course','opm','lab','store','exchange'];
+        'cases','papers','administration','audit','users','enterprise','economics','pta','autoPTA','course','opm','lab','store','exchange'];
     private static function keys(mixed $obj,array $keys): void {
         if (!is_array($obj) || array_diff(array_keys($obj),$keys) || array_diff($keys,array_keys($obj)))
             throw new InvalidArgumentException('Required properties are '.implode(', ',$keys).'.');
@@ -210,7 +211,7 @@ function moduleRequest(array $d): array {
     $guest=!empty($user['guest']);
     if ($op==='list') {
         $list=[];
-        foreach (allRows('SELECT manifest FROM sf_modules ORDER BY slug') as $row)
+        foreach (allRows('SELECT manifest FROM sf_modules WHERE slug<>? ORDER BY slug',[PtaAddon::SLOT]) as $row)
             $list[]=FieldModule::summary(FieldModule::read($row['manifest']));
         $samples=[];
         foreach ($examples as $name) {
@@ -278,7 +279,7 @@ function moduleRequest(array $d): array {
             [...$args,$row['version'],$row['manifest']]);
         if ($q->rowCount()!==1) { $db->rollBack(); fail('Module changed. Reopen Modules.',409); }
     } else {
-        if ((int)one('SELECT COUNT(*) AS n FROM sf_modules')['n']>=100) { $db->rollBack(); fail('Remove an unused module before adding another.'); }
+        if ((int)one('SELECT COUNT(*) AS n FROM sf_modules WHERE slug<>?',[PtaAddon::SLOT])['n']>=100) { $db->rollBack(); fail('Remove an unused module before adding another.'); }
         query('INSERT INTO sf_modules(version,manifest,modified_by,modified_at,slug) VALUES(?,?,?,?,?)',$args);
     }
     audit($row?'Module updated':'Module installed',$m['id'].' '.$m['version'],['sha256'=>$digest,'from'=>$row['version']??null]);

@@ -1,7 +1,7 @@
 FROM php:8.4-apache-bookworm
 
 LABEL org.opencontainers.image.title="Oil Pixels" \
-      org.opencontainers.image.version="1.5.0"
+      org.opencontainers.image.version="1.6.0"
 
 # The official PHP image already provides mbstring and mysqlnd.
 RUN set -eux; \
@@ -27,7 +27,7 @@ RUN set -eux; \
     test -s data/papers.csv; \
     test -s public/install.php; \
     test -s public/health.php; \
-    php -r 'require "src/version.php"; if (OILPIXELS_VERSION !== "1.5.0") exit(1);'; \
+    php -r 'require "src/version.php"; if (OILPIXELS_VERSION !== "1.6.0") exit(1);'; \
     php tools/documentation.php; \
     find public src -name '*.php' -exec php -l '{}' +; \
     apache2ctl -t

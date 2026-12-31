@@ -13,6 +13,9 @@
 /data/*
 *.csv
 !/data/papers.csv
+# Public synthetic PTA tutorial, no customer pressure or rate files.
+!/examples/pta/pressure.csv
+!/examples/pta/rates.csv
 *.xlsx
 *.xls
 /exports/

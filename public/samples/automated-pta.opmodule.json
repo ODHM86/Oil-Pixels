@@ -1,0 +1,42 @@
+{
+  "format": "oilpixels.pta/1",
+  "id": "automated-pta",
+  "name": "Automated PTA",
+  "version": "1.0.0",
+  "publisher": "Oil Pixels",
+  "minimum_platform": "1.6.0",
+  "engine": "oilpixels.pta/1",
+  "schema_version": "2.0.0",
+  "domains": ["pvt_reservoir", "well_testing"],
+  "unit_systems": ["FIELD", "METRIC"],
+  "inputs": {
+    "format": "oilpixels.test/1",
+    "units": "FIELD",
+    "modes": ["drawdown", "buildup", "injection", "falloff", "history"],
+    "rows": ["h", "psia"],
+    "rates": ["h", "STB/d"],
+    "parameters": {"p0": "psia", "q": "STB/d", "tp": "h", "k": "md", "h": "ft", "phi": "fraction", "ct": "1/psi", "mu": "cP", "B": "RB/STB"}
+  },
+  "outputs": {
+    "ranking": "AICc",
+    "pressure": "psia",
+    "residual": "psi",
+    "derivative": "psi",
+    "k": "md",
+    "kh": "md ft"
+  },
+  "determinism": {
+    "engine": "oilpixels.pta/1",
+    "tolerance": 1e-9,
+    "criterion": "relative improvement stopping threshold",
+    "accuracy_claim": false
+  },
+  "models": [
+    "radial", "linesource", "skin", "storage", "composite", "leaky", "commingled",
+    "wr", "slab", "sphere", "triple", "wr_storage", "slab_storage", "wr_fault", "wr_closed",
+    "fault", "support", "corner", "mixed_corner", "open_corner", "wedge60",
+    "channel", "mixed_channel", "open_channel", "box", "box_open", "circle", "circle_open",
+    "hf", "combined", "ifrac", "ufrac", "multihf",
+    "horizontal", "horizontal_open", "partial", "limited_line", "spherical"
+  ]
+}

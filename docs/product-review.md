@@ -1,6 +1,6 @@
 # Integrated petroleum workflows
 
-This comparison uses published product descriptions. No proprietary files, commercial solvers or commercial test results were available for benchmarking. Oil Pixels 1.2.0 brings the following tasks into one field workspace. Numerical agreement and superiority over the reference products have not been established.
+This comparison uses published product descriptions. No proprietary files, commercial solvers or commercial test results were available for benchmarking. The original 1.2.0 review covered the workflows below. See the [1.6.0 audit](requirements-audit.md) for later changes, including OPM, the economics prototype and Automated PTA. Numerical agreement and superiority over the reference products have not been established.
 
 | Workflow and reference | Working Oil Pixels path | Important gap |
 | --- | --- | --- |
@@ -11,6 +11,10 @@ This comparison uses published product descriptions. No proprietary files, comme
 | Transient multiphase behavior in [SLB Olga](https://www.slb.com/products-and-services/delivering-digital-at-scale/software/olga) | Replay time histories and inspect simulated changes with quality and freshness flags. | Replay and simple response models do not solve transient multiphase conservation equations. Exclude slugging, surge and shutdown safety analysis. |
 | Reservoir, well and surface models in [Petroleum Experts IPM](https://petex.com/products/integrated-production-modelling-suite/) and [PROSPER](https://www.petex.com/products/integrated-production-modelling-suite/prosper/) | Reuse a field and its well data for IPR/VLP, nodal and artificial lift screening, volumetrics, flowlines, network scenarios and pressure depletion. | Modules share records and snapshots. Full bidirectional coupling, calibrated material balance and facility optimization remain outside this release. |
 | Fluid and well-performance analysis in [whitson+](https://whitson.com/faq/) | Start with black-oil correlations, compare saved calculations, evaluate changing inputs and forecast decline. | No tuned compositional equation of state, detailed rate-transient workflow or commercial simulator file compatibility. |
+
+## Pressure transient analysis in 1.6.0
+
+[KAPPA Saphir](https://www.kappaeng.com/software/saphir) was a workflow reference for pressure interpretation. The optional [Automated PTA](automated-pta.md) implementation uses its own browser solver and data format. It supports model comparison, pressure derivatives, variable rates and saved field cases. See the [model guide](pta-models.md) for numerical checks and limitations. A shared feature name does not establish equivalent results.
 
 ## Example review
 

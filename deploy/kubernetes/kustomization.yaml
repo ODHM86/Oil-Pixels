@@ -8,7 +8,7 @@ images:
   # Set these to a registry your nodes can access and a unique release tag.
   - name: oilpixels
     newName: localhost/oilpixels
-    newTag: "1.5.0"
+    newTag: "1.6.0"
 configMapGenerator:
   - name: oilpixels-database
     literals:

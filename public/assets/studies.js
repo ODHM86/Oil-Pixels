@@ -4,7 +4,7 @@
 const Study = (() => {
   const b=.158987294928, f=.3048, p=.06894757293168, g=f**3;
   const metric={
-    'psi/s':['bar/s',p],'in³/rev':['cm³/rev',16.387064],'USD/STB':['USD/m³',1/b],'USD/bbl':['USD/m³',1/b],
+    'bbl/psi':['m³/bar',b/p], 'psi/s':['bar/s',p],'in³/rev':['cm³/rev',16.387064],'USD/STB':['USD/m³',1/b],'USD/bbl':['USD/m³',1/b],
     'USD/Mscf':['USD/Sm³',1e-3/g],'USD/ft':['USD/m',1/f],'Mscf/STB':['Sm³/m³',g*1000/b],
     'bbl/d':['m³/d',b], 'STB/d':['m³/d',b], bbl:['m³',b],'gal/d':['L/d',b*1000/42],'in²':['cm²',6.4516],'lb/ft²':['kg/m²',.45359237/(f*f)],'μs/ft':['μs/m',1/f], STB:['m³',b],
     'Mscf/d':['Sm³/d',g*1e3], 'MMscf/d':['Sm³/d',g*1e6], Mscf:['Sm³',g*1e3], scf:['Sm³',g],

@@ -2,7 +2,7 @@
 
 A well currently flows under its own pressure. Could it support 1,550 stock-tank barrels of liquid per day? Follow the worked example from fluid properties through inflow, tubing loss and artificial lift. The reservoir, pipeline and monitoring examples address separate questions. All field cases here are synthetic.
 
-### Using Oil Pixels 1.5.0
+### Using Oil Pixels 1.6.0
 
 Choose **Field** or **Metric** before reviewing a case. Use **Modules** to run a custom calculation and **Engineering assistant** to prepare inputs. Try the synthetic examples in guest mode. To save changes, sign in to a training installation.
 
@@ -597,6 +597,95 @@ The search ranks root mean square differences in natural log pressure change for
 Select the radial Warren–Root example. With a 0.30 ft radius, the reference has ω = 0.05 and λ = 0.00001. Compare the trough with the transient slab result. A weak transition can leave both parameters poorly constrained. A boundary warning calls for a different search range or a model review.
 
 The model assumes a slightly compressible single phase, a constant rate before shut-in and no outer boundary. Exclude intervals dominated by storage, skin or changing rates. See [Warren and Root, SPE 426](https://doi.org/10.2118/426-PA) and [Stehfest, Algorithm 368](https://doi.org/10.1145/361953.361969).
+
+<!-- page -->
+
+## Automated PTA setup and test history
+
+### Activate the module
+
+Back up a 1.5.0 site. As the original installer, apply the signed 1.6.0 upgrade in **Administration**. No schema change is needed. In **Automated PTA**, select **Review bundled package** or **Choose package** for automated-pta.opmodule.json. Verify the version, model list and SHA-256 digest. Choose **Install module**.
+
+Members can open **Engineering → Automated PTA**. Guests retain the core tool. **Remove module** and **Confirm removal** disable the extension and preserve saved cases.
+
+### Prepare a pressure series
+
+Paste or import 8 to 5,000 pairs of increasing elapsed hours and absolute bottomhole pressure in psia at one datum. Include eight positive times in the fit interval.
+
+| Test | Reference pressure | Rate input |
+|---|---|---|
+| Drawdown or injection | Before the rate change | Positive magnitude |
+| Buildup or falloff | Just before shut-in | Prior rate and hours |
+| Rate history | Before the first step | Signed schedule |
+
+### Reproduce a change in production
+
+In **Rate history**, enter up to 100 start times in hours and total rates in STB/d. Start at hour zero. Production is positive, injection negative and shut-in zero. The last pressure reading must follow the final rate change.
+
+Enter 240 STB/d at hour 0, 360 at hour 12 and zero at hour 24. For unit step response G(t), the drop at hour 30 is 240 G(30) + 120 G(18) − 360 G(6). Copy the eight pairs below. At 12 md and 4,500 psia in the radial well on page 26, **Evaluate** should give a 70.105 psi drop.
+
+| Time, h | Bottomhole pressure, psia |
+|---|---|
+| 1 | 4164.694 |
+| 3 | 4129.024 |
+| 6 | 4106.516 |
+| 12 | 4084.006 |
+| 14 | 3900.095 |
+| 20 | 3866.004 |
+| 24 | 3853.500 |
+| 30 | 4429.895 |
+
+<!-- page -->
+
+## Automated PTA model selection
+
+Choose models that reflect the completion, fluid and well history. The 38 models use single-phase, slightly compressible flow. Keep rates, reference pressure and fluid properties consistent across candidates. Treat simplified fracture and boundary models as alternative explanations for the observed response.
+
+| Family | What to compare |
+|---|---|
+| Vertical wells | Finite radius, line source, storage, skin, zones and layers |
+| Naturally fractured | Warren–Root exchange, transient slabs or spheres and multiple storage regions |
+| Reservoir boundaries | Sealing faults, pressure support, channels, corners and closed drainage areas |
+| Hydraulic fractures | Cinco-Ley and Samaniego finite conductivity, infinite conductivity and uniform flux |
+| Completion geometry | Horizontal wells, partial penetration, finite lines and spherical flow |
+
+### Check a finite-radius vertical well
+
+Let k be permeability in md, φ porosity as a fraction, μ viscosity in cP, ct total compressibility in 1/psi and h net pay in ft. With hours as the time unit, hydraulic diffusivity in ft²/h is
+
+α = 0.0002637 k / (φ μ ct)
+
+For well radius rw in ft and Laplace variable s in 1/h, set x = rw √(s/α). The radial response uses the modified Bessel functions K₀ and K₁. Define Z = K₀(x) / [x K₁(x)]. Inverting Z/s gives the dimensionless pressure pD(t). The pressure drop at rate q in STB/d is 141.2 q B μ pD(t) / (k h) psi, where B is in RB/STB.
+
+### Check wellbore storage
+
+With dimensionless skin S and storage C in reservoir bbl/psi, replace Z with (Z + S) / [1 + 24 s C (141.2 μ / (k h)) (Z + S)]. Setting C and S to zero recovers the finite-radius response. See [Agarwal, Al-Hussainy and Ramey, SPE 2466](https://doi.org/10.2118/2466-PA) and [Cinco-Ley and colleagues, SPE 6014](https://doi.org/10.2118/6014-PA).
+
+<!-- page -->
+
+## Automated PTA fit and verification
+
+### Recover a known permeability
+
+Start with the synthetic radial **Drawdown**. The well produces 240 STB/d from 60 ft of pay at an initial pressure of 4,500 psia. The readings span 0.01 to 1,000 h. Use rw = 0.30 ft, φ = 0.18, ct = 0.000012/psi, μ = 1.2 cP and B = 1.15 RB/STB.
+
+Start at k = 8 md. Run **Screen models**, select **Infinite radial · finite radius** and use **Refine fit** with only k free. Expect about **12 md** and kh = **720 md·ft**. Use **Evaluate** to compare a fixed parameter set. At 12 md the diffusivity is 1,221 ft²/h. The late radial derivative approaches 141.2 × 240 × 1.15 × 1.2 / (2 × 720) = **32.48 psi** per unit of natural log time.
+
+### Compare models on the same interval
+
+The screen adjusts each model’s default parameters. Refinement adjusts the parameters you select. The fit uses measured pressures. Let RSS be the sum of squared pressure residuals in psi² over n readings, and m the number of free parameters plus one for the noise variance. The pressure error in psi and corrected Akaike information criterion are
+
+RMSE = √(RSS / n)
+
+AICc = n ln[max(RSS / n, 10^(-12))] + 2m + 2m(m + 1) / (n − m − 1)
+
+A lower AICc favors the model for the same data when n exceeds m + 1. Compare nearby results. A similar fit from a different model can leave the geometry uncertain.
+
+### Review the evidence
+
+Use **History** to check rate changes, **Semilog** to inspect the pressure trend and **Residuals** to find systematic departures. **Diagnostic** shows pressure change and its weighted derivative with respect to ln t. A wider spacing reduces noise but can conceal short transitions. Check geology and completion records before accepting a match.
+
+Export CSV and run JSON. Users with field write access can **Save case** for later review in **Open case**. See [Bourdet, Ayoub and Pirard](https://doi.org/10.2118/12777-PA) for pressure derivatives and [Hurvich and Tsai](https://doi.org/10.1093/biomet/76.2.297) for small-sample model selection.
 
 <!-- page -->
 

@@ -1,16 +1,30 @@
-# Guía rápida de Oil Pixels
+# Guía rápida de Oil Pixels 1.6.0
 
 La aplicación se instala desde el navegador y usa PHP, MySQL, CSS y JavaScript. Elige Español o English al entrar o en la barra superior. Puedes cambiar de idioma sin perder la hoja de importación.
 
+## Actualizar de 1.5.0 a 1.6.0
+
+Comprueba que la aplicación y la última migración indiquen 1.5.0. Haz una copia de seguridad de la base de datos, la configuración privada y los archivos. Comprueba que puedas restaurarla y detén las escrituras, incluida la telemetría. En un servidor PHP con permisos de escritura, inicia sesión con la cuenta del instalador original. En **Administración → Actualizar por paquete**, selecciona `Oil-Pixels-1.6.0-upgrade.zip` sin descomprimir y pulsa **Verify package**. Verifica la firma y el cambio de 1.5.0 a 1.6.0. Confirma el respaldo, escribe la contraseña y selecciona **Install version 1.6.0**.
+
+Vuelve a abrir el sitio. Comprueba la aplicación **1.6.0**, el esquema **1.5.0**, los seis manuales y los totales de producción antes de reanudar el servicio. Esta actualización no requiere migración. Si usas Docker Compose o Kubernetes, [sustituye la imagen web](deployment.md#upgrade-an-existing-deployment) y conserva la base de datos y las credenciales.
+
+## Instalar el módulo opcional de PTA automatizado
+
+Con la cuenta del instalador original, abre **Administración → PTA automatizado → Revisar paquete incluido**. Comprueba la versión, la suma de verificación y la lista de 38 modelos. Pulsa **Instalar módulo → Abrir módulo**. También puedes seleccionar **Elegir paquete** para revisar el [archivo original](../public/samples/automated-pta.opmodule.json). Los usuarios del equipo pueden actualizar la página y abrir **Ingeniería → PTA automatizado**. La herramienta básica de pruebas de presión sigue disponible de forma independiente. Consulta la [guía de instalación y permisos](installation-pta.md) y la [referencia de modelos](pta-models.md).
+
+## Actualizar primero de 1.4.0 a 1.5.0
+
 Desde 1.4.0, realiza una copia de seguridad y detén las escrituras. Como administrador original, sube `Oil-Pixels-1.5.0-upgrade.zip` sin descomprimir en Administración. Verifica el paquete, instálalo y ejecuta la actualización de la base de datos a 1.5.0. El paquete incluye los seis manuales. Para versiones anteriores primero actualiza a 1.4.0.
+
+## Importar producción
 
 En el registro de producción puedes importar sin Qg ni RGA. El gas queda sin dato en registros nuevos y se conserva en actualizaciones. El cero significa que se midió cero. Revisa las asignaciones automáticas, haz doble clic en la esquina inferior derecha para rellenar hacia abajo y usa Mayús + clic para seleccionar un rango. Ctrl o ⌘ + clic sobre las letras selecciona columnas separadas.
 
 ## Documentación
 
-Selecciona **Documentation** al iniciar sesión o dentro del espacio de trabajo. Puedes abrir los PDF en el navegador y descargar las versiones editables de Word y PowerPoint. Las guías están en inglés. El [archivo de versiones](releases.md) reúne las ediciones publicadas.
+Selecciona **Documentación** al iniciar sesión o dentro del espacio de trabajo. Puedes abrir los PDF en el navegador y descargar las versiones editables de Word y PowerPoint. Las guías están en inglés. El [archivo de versiones](releases.md) reúne las ediciones publicadas.
 
-La instalación completa incluye los manuales. Si actualizas desde 1.1.0, 1.2.0, 1.2.1 o 1.3.0, extrae también `Oil-Pixels-1.4.0-documentation.zip` en la raíz de la aplicación. Conserva el archivo firmado de actualización sin descomprimir para subirlo desde Administración.
+La instalación completa incluye los manuales. Si actualizas desde 1.1.0, 1.2.0, 1.2.1 o 1.3.0, en el paso a 1.4.0 extrae también `Oil-Pixels-1.4.0-documentation.zip` en la raíz de la aplicación. Conserva el archivo firmado de actualización sin descomprimir para subirlo desde Administración.
 
 ## Recuperar la conexión
 

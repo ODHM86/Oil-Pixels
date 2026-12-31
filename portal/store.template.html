@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Oil Pixels · App Store</title>
+<link rel="icon" href="data:image/svg+xml;base64,@@MARK@@">
+<style>
+:root{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#102e34;background:#f3f6f4;--green:#006754;--ink:#102e34;--gold:#ffbe46;--line:#dbe5e0;--muted:#526963}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}
+.wrap{width:min(1150px,92vw);margin:auto}
+header{color:#fff;background:#0c282e}
+nav,.actions,.line,.bar,.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav{padding:20px 0;border-bottom:1px solid #ffffff24}
+nav svg{width:155px;height:auto;margin-right:auto}
+a,button,select,input{font:inherit;color:inherit}
+a,button,select,input[type=checkbox],summary{cursor:pointer}
+button,a,select,input[type=search]{background:#fff;border:1px solid #cddad4;border-radius:8px;padding:10px 14px;font-weight:600;font-size:.9rem;line-height:1.35;text-decoration:none;min-height:41px}
+button:hover,a:hover{background:#ebf5f0}
+button:disabled{opacity:.52;cursor:default}
+:focus-visible{outline:3px solid #d7941d;outline-offset:3px}
+nav a,nav button,.hero button:not(.gold){border-color:#ffffff50;background:transparent}
+nav button:hover,nav a:hover,.hero button:not(.gold):hover{background:#ffffff19}
+.gold,.gold:hover{background:var(--gold);color:#192f2d;border-color:var(--gold)}
+.gold:hover{background:#ffce6e}
+.hero{display:grid;grid-template-columns:1.25fr .75fr;align-items:center;gap:34px;padding:40px 0 44px}
+h1{font-size:clamp(2.4rem,5vw,4.25rem);letter-spacing:-.055em;line-height:1.05;margin:8px 0 14px}
+.eyebrow,.domain{font:700 .76rem/1.4 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:#446b61}
+.eyebrow{color:#9ddbc5}
+.hero p{max-width:610px;color:#d1e6df;line-height:1.6;margin-bottom:20px;font-size:1.04rem}
+.hero strong{color:#fff}.hero svg{width:100%;display:block}
+main{padding:30px 0 50px}
+h2{font-size:1.6rem;letter-spacing:-.04em}
+.bar{justify-content:space-between;margin-bottom:15px}
+.green,.green:hover{background:var(--green);color:#fff;border-color:var(--green)}
+.green:hover{background:#004f40}
+.controls{display:grid;grid-template-columns:2fr 1fr 1fr}
+.controls>*{width:100%;min-width:0}
+input[type=search]{font-weight:400}
+details{margin:16px 0;color:var(--muted);font-size:.92rem}
+summary{color:var(--green);font-weight:650;width:fit-content}
+details p{margin-top:8px;max-width:850px}
+#result{margin:18px 0 10px;font-size:.87rem;color:var(--muted)}
+#list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+article{background:white;border:1px solid var(--line);border-radius:13px;padding:21px;display:flex;flex-direction:column;gap:11px}
+article:has(:checked){border-color:#007962;box-shadow:inset 0 0 0 1px #007962}
+h3{font-size:1.24rem;line-height:1.24;letter-spacing:-.025em}
+article p{font-size:.95rem;color:var(--muted);flex:1}
+article .line{justify-content:space-between}
+.type{color:#455b59;background:#eef3f1;padding:4px 8px;border-radius:6px;font-size:.78rem;font-weight:650}
+.install{color:#804a00;background:#fff0ca}
+.meta{font: .78rem/1.5 ui-monospace,monospace;color:#5b7069;overflow-wrap:anywhere}
+article label{border-top:1px solid var(--line);padding-top:13px;margin-top:2px;display:flex;align-items:center;gap:8px;color:#395953;font-size:.88rem;cursor:pointer}
+input[type=checkbox]{accent-color:var(--green);width:17px;height:17px;margin:0}
+article button{padding-inline:10px}
+article .actions{gap:7px}
+dialog{padding:24px;max-width:min(650px,94vw);width:100%;border:none;border-radius:16px;color:var(--ink)}
+dialog::backdrop{background:#0c282ebe}
+dialog h2{font-size:1.3rem;flex:1}
+dialog p{font-size:.92rem;margin:10px 0}
+code{overflow-wrap:anywhere;display:block;font-size:.79rem}
+pre{overflow:auto;background:#102d32;color:#daf6e9;padding:15px;border-radius:8px;font-size:.83rem;max-height:43vh}
+footer{margin-top:26px;border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font-size:.86rem}
+@media(max-width:990px){#list{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:1.5fr 1fr}}
+@media(max-width:730px){.hero{display:block;padding:28px 0}.hero svg{display:none}.controls{grid-template-columns:1fr 1fr}.controls input{grid-column:1/-1}#list{grid-template-columns:1fr}nav svg{width:118px}nav button,nav a{padding:8px;font-size:.8rem}nav{gap:6px}article{padding:17px}main{padding-top:20px}h2{font-size:1.35rem}.hero p{font-size:1rem}select{padding:10px 6px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<nav>@@LOGO@@<button id="lang" type="button">ES</button><a href="/OilPixels/public/" data-t="Open Oil Pixels ↗|Abrir Oil Pixels ↗">Open Oil Pixels ↗</a></nav>
+<div class="hero"><div>
+<div class="eyebrow" id="edition"></div>
+<h1 data-t="App Store|Tienda de aplicaciones">App Store</h1>
+<p id="feature"></p>
+<div class="actions"><button class="gold" id="pta" data-t="Download Automated PTA ↓|Descargar PTA automatizado ↓"></button><button id="about" data-t="View manifest|Ver manifiesto"></button></div>
+</div>
+<svg viewBox="0 0 414 202" aria-hidden="true" fill="none">
+<defs><pattern id="mesh" width="39" height="30" patternUnits="userSpaceOnUse"><path d="M39 0H0V30" stroke="#39615f" stroke-width=".9"/></pattern></defs>
+<rect width="410" height="195" fill="url(#mesh)"/>
+<path stroke="#5aa88e" d="M10 180H401M10 0V180"/>
+<path d="M10 157C50 154 91 144 130 106S225 54 259 51S341 50 400 13" stroke="#ffbe46" stroke-width="3"/>
+<path d="M10 173C70 167 121 103 161 92S200 120 259 121S351 115 400 63" stroke="#72cfb7" stroke-width="3"/>
+<path d="M70 139h8v8h-8zM126 102h8v8h-8zM205 55h8v8h-8zM273 46h8v8h-8zM354 29h8v8h-8z" fill="#ffbe46"/>
+<path d="M69 143h8v8h-8zM154 88h8v8h-8zM220 112h8v8h-8zM288 116h8v8h-8zM359 90h8v8h-8z" fill="#72cfb7"/>
+<text x="23" y="26" font-size="14" font-family="monospace" fill="#ffbe46">Δp</text><text x="23" y="48" font-size="14" font-family="monospace" fill="#72cfb7">dΔp / d ln(t)</text>
+<text x="400" y="198" text-anchor="end" font-size="11" font-family="monospace" fill="#b9d3cd" id="illustration"></text>
+</svg>
+</div></div></header>
+<main class="wrap">
+<div class="bar"><h2 data-t="Module catalog|Catálogo de módulos"></h2><div class="actions"><button id="clear" hidden data-t="Clear selection|Borrar selección"></button><button id="bundle" class="green" disabled></button></div></div>
+<div class="controls"><input type="search" id="search"><select id="domain"></select><select id="access"></select></div>
+<details><summary data-t="How to activate modules|Cómo activar los módulos"></summary>
+<p id="activation"></p>
+<p data-t="For formula packages, the original installer uses Modules → Install or update → Review package. Built-in tools run in the workspace. CLI connectors and simulation workers require host configuration. Pro denotes a proposed tier.|Para instalar fórmulas, el administrador original usa Módulos → Instalar o actualizar → Revisar paquete. Las herramientas integradas funcionan en la plataforma. Los conectores CLI y los procesos de simulación requieren configurar el servidor. Pro indica una categoría propuesta."></p>
+<p data-t="Bundles collect manifests and package data for study. To install a module, use its individual package. This page never activates software or sends field data.|Los paquetes de estudio reúnen manifiestos y datos de módulos. Para instalar un módulo, usa su archivo individual. Esta página no activa software ni envía datos de campo."></p>
+</details>
+<p role="status" id="result"></p><div id="list"></div>
+<noscript>Enable JavaScript to browse the offline catalog. Activa JavaScript para consultar el catálogo sin conexión.</noscript>
+<footer data-t="Oil Pixels · The catalog and downloads work offline. Opening the application requires a connection to its server.|Oil Pixels · El catálogo y las descargas funcionan sin conexión. Para abrir la aplicación se necesita acceso al servidor."></footer>
+</main>
+<dialog id="info" aria-labelledby="title"><div class="bar"><h2 id="title"></h2><button id="close" data-t="Close|Cerrar"></button></div><p id="how"></p><code id="hash"></code><pre id="manifest" tabindex="0"></pre><button class="green" id="get"></button></dialog>
+<script type="application/json" id="catalog">@@DATA@@</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {catalog,release}=JSON.parse($('catalog').textContent);
+const featured=catalog.find(e=>e.id==='automated-pta');
+const labels={
+ 'Flow & Network':'Flow & Network|Flujo y redes','PVT & Reservoir':'PVT & Reservoir|PVT y yacimientos',
+ 'Surveillance':'Surveillance|Vigilancia','Data & AI':'Data & AI|Datos e IA',Geomodel:'Geomodel|Geomodelado',
+ core:'Built-in|Integrado',CLI:'CLI',worker:'Worker|Proceso externo',formula:'Formula|Fórmula',extension:'Extension|Extensión'
+};
+const descriptions={
+ 'well-drawdown':'Calculate drawdown and liquid productivity from a stabilized well test.|Calcula el abatimiento y la productividad de líquidos en una prueba estabilizada.',
+ 'production-check':'Check gas and liquid rates and water cut from daily well data.|Verifica los caudales de gas y líquidos y el corte de agua del pozo.',
+ 'pore-volume':'Estimate pore volume from area, net pay and porosity.|Estima el volumen poroso a partir del área, el espesor neto y la porosidad.',
+ 'ai-query-plot-agent':'Filter records and plot time series for a selected field.|Filtra registros y grafica series de tiempo de un campo.',
+ 'field-alert-center':'Review field alerts by well, rule and severity.|Revisa las alertas por pozo, regla y gravedad.',
+ 'eos-pvt-lab':'Inspect gas compressibility and phase behavior.|Examina la compresibilidad del gas y el comportamiento de las fases.',
+ 'steam-eor-pilot':'Screen steam quality and heat loss along a flow path.|Estima la calidad del vapor y la pérdida de calor en el trayecto.',
+ 'automated-pta':'Rank pressure models and review residuals, derivatives and permeability.|Compara modelos de presión y revisa residuos, derivadas y permeabilidad.',
+ 'pta-well-test':'Interpret pressure transients and compare reservoir models.|Interpreta pruebas de presión y compara modelos de yacimiento.',
+ 'osdu-connector':'Prepare a custom daily production manifest for OSDU mapping.|Prepara un manifiesto de producción diaria para el mapeo a OSDU.',
+ 'las-log-viewer':'Review LAS curves and petrophysical data by measured depth.|Revisa curvas LAS y datos petrofísicos por profundidad medida.',
+ 'ml-anomaly-watch':'Compare field forecasts with observations and inspect average errors.|Compara pronósticos de producción con observaciones y revisa los errores medios.',
+ 'ops-dashboard-studio':'Track budgets and work orders in the operations dashboard.|Consulta presupuestos y órdenes de trabajo en el panel operativo.',
+ 'python-flow-geophysics-bridge':'Exchange study inputs and results with a configured Python process.|Intercambia datos y resultados con un proceso de Python configurado.',
+ 'opm-flow':'Submit reservoir simulations to a configured OPM Flow worker.|Envía simulaciones de yacimientos a un proceso configurado de OPM Flow.',
+ 'econ-valuation':'Evaluate asset cash flow, PV-10 and internal rate of return.|Evalúa el flujo de caja, el PV-10 y la tasa interna de retorno.',
+ 'course-workflows':'Follow guided production studies and review the results.|Sigue estudios guiados de producción y revisa los resultados.'
+};
+const selected=new Set();
+let es=(new URLSearchParams(location.search).get('lang')||navigator.language).startsWith('es');
+const t=s=>s.split('|')[es?1:0]||s.split('|')[0];
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const installable=e=>['formula','extension'].includes(e.kind);
+const group=e=>installable(e)?'install':e.kind==='core'?'core':'external';
+const data=e=>Uint8Array.from(atob(e.bytes),c=>c.charCodeAt(0));
+function download(filename,contents){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([contents],{type:'application/json'}));
+ a.download=filename;document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+// Study bundles mirror the in-app schema. The individual files above keep byte-for-byte identity.
+function exportBundle(){
+ const modules=catalog.filter(e=>selected.has(e.id)).map(e=>{
+   const manifest=e.manifest;
+   const spec=installable(e)?JSON.parse(new TextDecoder().decode(data(e))):null;
+   if(e.kind==='formula')for(const key of ['schema_version','domains','unit_systems','determinism'])spec[key]=manifest[key];
+   return {manifest,package:spec};
+ });
+ download('oil-pixels-bundle.json',JSON.stringify({schema_version:'2.0.0',release,modules},null,2));
+}
+function activation(){
+ return t('Automated PTA requires Oil Pixels |PTA automatizado requiere Oil Pixels ')+featured.manifest.minimum_platform+
+ t(' or newer. The original installation administrator opens Administration → Automated PTA → Choose package. Select the unchanged file for this release, verify SHA-256 and choose Install module.| o posterior. El administrador original abre Administración → PTA automatizado → Elegir paquete. Selecciona el archivo original de esta versión, verifica el SHA-256 y pulsa Instalar módulo.');
+}
+function inspect(e){
+ $('title').textContent=t(e.name);
+ $('how').textContent=e.kind==='extension'?activation():e.kind==='formula'?
+ t('The original installer can review this file in Modules → Install or update.|El administrador original puede revisar el archivo en Módulos → Instalar o actualizar.'):
+ e.kind==='core'?t('Included in Oil Pixels. This download describes the tool.|Incluido en Oil Pixels. La descarga describe la herramienta.'):
+ t('Requires host configuration. This download contains the manifest only.|Requiere configurar el servidor. La descarga solo contiene el manifiesto.');
+ $('hash').textContent=e.filename+' · SHA-256 '+e.sha256;
+ $('manifest').textContent=JSON.stringify(e.manifest,null,2);
+ $('get').textContent=installable(e)?t('Download package|Descargar paquete'):t('Download manifest|Descargar manifiesto');
+ $('get').onclick=()=>download(e.filename,data(e));$('info').showModal();$('manifest').scrollTop=0;
+}
+function selection(){
+ $('bundle').textContent=t('Export bundle|Exportar paquete')+' ('+selected.size+')';
+ $('bundle').disabled=!selected.size;$('clear').hidden=!selected.size;
+}
+function draw(){
+ const q=fold($('search').value.trim()),domain=$('domain').value,access=$('access').value;
+ const matches=catalog.filter(e=>(!domain||e.domain===domain)&&(!access||group(e)===access)&&
+   fold([e.id,e.name,labels[e.domain],labels[e.kind],descriptions[e.id],e.manifest.license].join(' ')).includes(q));
+ $('result').textContent=matches.length+t(' of | de ')+catalog.length+t(' modules| módulos');
+ $('list').innerHTML=matches.map(e=>`<article>
+ <div class="line"><span class="domain">${esc(t(labels[e.domain]||e.domain))}</span><span class="type ${installable(e)?'install':''}">${esc(t(labels[e.kind]))}</span></div>
+ <h3>${esc(t(e.name))}</h3><p>${esc(t(descriptions[e.id]||e.id))}</p>
+ <div class="meta">v${esc(e.manifest.version)} · ${esc(e.manifest.license)}</div>
+ <div class="actions"><button data-show="${e.id}">${t('Manifest|Manifiesto')}</button>
+ <button data-download="${e.id}" class="${installable(e)?'green':''}">${installable(e)?t('Package ↓|Paquete ↓'):'JSON ↓'}</button></div>
+ <label><input type="checkbox" value="${e.id}" ${selected.has(e.id)?'checked':''}>${t('Include in bundle|Incluir en paquete')}</label></article>`).join('')||
+ '<button id="reset">'+t('No matches · Reset filters|Sin resultados · Borrar filtros')+'</button>';
+ selection();
+}
+function options(id,choices){
+ const node=$(id),saved=node.value;
+ node.replaceChildren(...choices.map(([key,label])=>new Option(t(label),key)));
+ node.value=saved;node.setAttribute('aria-label',t(choices[0][1]));
+}
+function translate(){
+ document.documentElement.lang=es?'es':'en';
+ document.title='Oil Pixels · '+t('App Store|Tienda de aplicaciones');
+ document.querySelectorAll('[data-t]').forEach(n=>n.textContent=t(n.dataset.t));
+ $('lang').textContent=es?'EN':'ES';$('lang').setAttribute('aria-label',es?'English':'Español');
+ $('edition').textContent='Oil Pixels '+release+'   /   '+t('Module library|Biblioteca de módulos');
+ $('feature').innerHTML='<strong>'+esc(t(featured.name))+'</strong> · '+t('Compare |Compara ')+featured.manifest.models.length+
+ t(' pressure-transient models in one study. Inspect the fit, residuals and pressure derivative.| modelos de pruebas de presión en un estudio. Revisa el ajuste, los residuos y la derivada de presión.');
+ $('illustration').textContent=t('Illustration · log time|Ilustración · tiempo logarítmico');
+ $('activation').textContent=activation();
+ $('search').placeholder=t('Search tools or keywords|Buscar herramientas o palabras clave');
+ $('search').setAttribute('aria-label',$('search').placeholder);
+ options('domain',[['','All domains|Todos los dominios'],...Array.from(new Set(catalog.map(e=>e.domain)),key=>[key,labels[key]||key])]);
+ options('access',[['','All types|Todos los tipos'],['install','Installable|Instalables'],['core','Built-in|Integrados'],['external','External|Externos']]);draw();
+}
+$('search').oninput=draw;$('domain').onchange=$('access').onchange=draw;
+$('lang').onclick=()=>{es=!es;translate()};
+$('pta').onclick=()=>download(featured.filename,data(featured));
+$('about').onclick=()=>inspect(featured);
+$('close').onclick=()=>$('info').close();
+$('bundle').onclick=exportBundle;
+$('clear').onclick=()=>{selected.clear();draw()};
+$('list').onchange=({target:n})=>{if(n.checked)selected.add(n.value);else selected.delete(n.value);selection()};
+$('list').onclick=({target:n})=>{
+ if(n.id==='reset'){$('domain').value=$('access').value=$('search').value='';draw();return}
+ const e=catalog.find(item=>item.id===(n.dataset.show||n.dataset.download));
+ if(!e)return;
+ if(n.dataset.show)inspect(e);else download(e.filename,data(e));
+};
+translate();
+</script>
+</body></html>

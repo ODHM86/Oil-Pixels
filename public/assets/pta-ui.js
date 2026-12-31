@@ -54,7 +54,7 @@ function openPTA(){
   function paint(){
     displayed=window.sfUnits.metric;
     active=params();
-    $('#content').innerHTML=heading('',t('Constant-rate oil tests · single-phase, infinite-acting reservoir|Pruebas de aceite a caudal constante en un yacimiento monofásico infinito'))+
+    $('#content').innerHTML=heading(user.automatedPTA?button('nav','Automated PTA','autoPTA','primary','autoPTA'):user.installer?button('nav','Install Automated PTA','plus','','administration'):'',t('Constant-rate oil tests · single-phase, infinite-acting reservoir|Pruebas de aceite a caudal constante en un yacimiento monofásico infinito'))+
     `<div class="study" translate="no"><div class="card study-select">
       ${select('model',t('Type curve family|Familia de curvas tipo'),methods.map(([id,label])=>[id,t(label)]),family)}
       ${select('strategy',t('Matching|Ajuste'),[['auto',t('Automatic match|Ajuste automático')],['manual',t('Evaluate specified values|Evaluar valores indicados')]],manual?'manual':'auto')}
@@ -108,7 +108,7 @@ function openPTA(){
       rows=OilPTA.parse(samples,{...data,p0:u.show(data.p0)}).map(([a,b])=>[a,u.base(b)]);
       $('#pta-status').textContent=t('Evaluating type curves…|Evaluando curvas tipo…');
       $('#pta-results').replaceChildren();
-      const task=worker=new Worker('assets/pta.js?v=1.5.0');
+      const task=worker=new Worker('assets/pta.js?v=1.6.0');
       task.onmessage=e=>{if(task!==worker)return;cancel();if(e.data.error)return fail(e.data.error);fit=e.data;results();};
       task.onerror=()=>{cancel();fail();};
       task.postMessage({inputs:data,rows});

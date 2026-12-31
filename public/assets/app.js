@@ -36,6 +36,7 @@ const paths = {
   opm: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
   queries: 'M16 16l6 6M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M6 12v-2m4 2V6m4 6V9',
   alerts: 'M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4',
+  autoPTA: 'M3 3v18h18M5 15c5 0 3-9 8-9s3 9 8 9M6 18l4-4 4 2 6-6',
   pta: 'M3 3v18h18M6 5c0 16 8 8 15 11M6 18L20 5',
   course: 'M2 7l10-4 10 4-10 5zM5 9v7q7 6 14 0V9M22 7v11',
   twin: 'M3 4h18v16H3zM3 12h4l2-5 4 10 2-5h6',
@@ -87,7 +88,7 @@ function icon(k) {
   return `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k] || ''}"/></svg>`;
 }
 // Light artwork sits on the white installer and login cards, dark on the sidebar.
-const wordmark = surface => `<div class="brand"><img src="assets/oil-pixels-${surface}.svg?v=1.5.0" width="206" height="34" alt="Oil Pixels"></div>`;
+const wordmark = surface => `<div class="brand"><img src="assets/oil-pixels-${surface}.svg?v=1.6.0" width="206" height="34" alt="Oil Pixels"></div>`;
 const brand = wordmark('light');
 // Keep the working tab open so reading a manual never discards an import or an unsaved case.
 const documentationLink = `<a class="button docs-link" href="documentation.php" target="_blank" rel="noopener" aria-label="Documentation (opens in a new tab)">${icon('documentation')}Documentation${icon('external')}</a>`;
@@ -257,6 +258,7 @@ const titles = {
   queries: 'Ask your data',
   alerts: 'Alert center',
   pta: 'Pressure transients',
+  autoPTA: 'Automated PTA',
   course: 'Production workflows',
   network: 'Surface network',
   geomodel: 'Geomodeling',
@@ -265,7 +267,7 @@ const title = (p) => schema[p]?.label || titles[p];
 const navGroups = () => [
   ['Operations', ['overview', 'lab', 'assets', 'wells', 'production', 'logs', 'queries', 'alerts']],
   ['Modeling', ['assistant', 'twin', 'network', 'geomodel', 'opm', 'intelligence']],
-  ['Engineering', ['pta', 'course', 'pvt', 'nodal', 'vlp', 'horizontal', 'lift', 'decline', 'volumetrics', 'cases']],
+  ['Engineering', ['pta', ...(user.automatedPTA ? ['autoPTA'] : []), 'course', 'pvt', 'nodal', 'vlp', 'horizontal', 'lift', 'decline', 'volumetrics', 'cases']],
   ['Planning', ['economics', 'enterprise']],
   ['Workspace', ['store', 'exchange', 'papers', ...(user.installer ? ['administration'] : [])]],
 ];
@@ -387,6 +389,7 @@ async function render() {
   else if (page === 'queries') await openQueries(turn);
   else if (page === 'alerts') await openAlerts(turn);
   else if (page === 'pta') openPTA();
+  else if (page === 'autoPTA') await openAutoPTA(turn);
   else if (page === 'course') openCourse();
   else if (page === 'twin') await openTwin(turn);
   else if (page === 'geomodel') await openGeomodel(turn);

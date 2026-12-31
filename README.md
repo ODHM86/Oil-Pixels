@@ -3,7 +3,7 @@
   <img alt="Oil Pixels" width="340" src="public/assets/oil-pixels-light.svg">
 </picture>
 
-# Oil Pixels 1.5.0
+# Oil Pixels 1.6.0
 
 [Logo files and colors](docs/branding.md) · [Download the logo kit](https://github.com/ODHM86/Oil-Pixels/releases/download/v1.4.0/Oil-Pixels-Logo.zip)
 
@@ -15,15 +15,27 @@ A PHP workspace with MySQL, MariaDB and portable SQLite storage for field produc
 
 Use **Documentation** on the sign-in page or in the workspace to read the PDFs online. On a deployed site, open `documentation.php` beside `index.php`. The public manuals contain synthetic and public examples only.
 
-| Guide for 1.5.0 | Read | Edit |
+| Guide for 1.6.0 | Read | Edit |
 | --- | --- | --- |
-| Product overview and pilot proposal | [PDF](public/documentation/1.5.0/Product-Overview.pdf) | [PowerPoint](public/documentation/1.5.0/Product-Overview.pptx) |
-| Workflow tutorials | [PDF](public/documentation/1.5.0/Workflow-Tutorials.pdf) | [PowerPoint](public/documentation/1.5.0/Workflow-Tutorials.pptx) |
-| Engineering equations, units, cases and references | [PDF](public/documentation/1.5.0/Engineering-Reference.pdf) | [Word](public/documentation/1.5.0/Engineering-Reference.docx) |
+| Product overview and pilot proposal | [PDF](public/documentation/1.6.0/Product-Overview.pdf) | [PowerPoint](public/documentation/1.6.0/Product-Overview.pptx) |
+| Workflow tutorials | [PDF](public/documentation/1.6.0/Workflow-Tutorials.pdf) | [PowerPoint](public/documentation/1.6.0/Workflow-Tutorials.pptx) |
+| Engineering equations, units, cases and references | [PDF](public/documentation/1.6.0/Engineering-Reference.pdf) | [Word](public/documentation/1.6.0/Engineering-Reference.docx) |
 
 [All editions](docs/releases.md) / [Code guide](docs/code-guide.md) / [Contribution and release requirements](CONTRIBUTING.md)
 
-## New in 1.5.0
+## New in 1.6.0
+
+[Automated PTA](docs/automated-pta.md) screens 38 single-phase models and variants against drawdown, buildup, injection, falloff or a signed rate history. Compare pressure, derivatives and residuals, then refine a model and save a field case. The [model reference](docs/pta-models.md) covers assumptions and published checks. The original four-family tool remains available.
+
+1. On an existing 1.5.0 server, back up the database, configuration and application files. Pause writes and use **Administration → Package upgrade** with `Oil-Pixels-1.6.0-upgrade.zip`. The [signed update](docs/administration.md#upgrade-oil-pixels-150-to-160) keeps schema 1.5.0 and includes this edition of all six manuals. Containers use a [replacement image](docs/deployment.md). Earlier versions must first reach 1.5.0.
+2. As the original installer, open **Administration → Automated PTA → Review bundled package → Install module**. Alternatively choose the [approved JSON package](public/samples/automated-pta.opmodule.json) in that panel. Read the [installation and removal guide](docs/installation-pta.md).
+3. Open **Engineering → Automated PTA**, set the example permeability to 8 md and choose **Screen models**. The synthetic drawdown should recover approximately 12 md and 720 md·ft. Verify competing explanations before using a fit.
+
+The [standalone App Store](portal/README.md) is an optional static page for the public site. It works offline and ships in the full archive.
+
+See the [requirements audit](docs/requirements-audit.md) for outstanding work, including the limits of the engineering models, public portal, OSDU exchange and well surveillance.
+
+## Features introduced in 1.5.0
 
 - [Import a production table](docs/import.md) without gas, match English and Spanish headers, fill a column by dragging or double-clicking, clear ranges, delete columns and undo a range operation. Blank gas is unknown on a new report. Blank gas and GOR retain a prior reading during an update.
 - Investigate production with [Ask your data](docs/queries.md), [Alert center](docs/alerts.md) and [twin site maps](docs/twin.md). The offshore 3D canvas resizes in fullscreen. Well log imports support curve families, plot templates and unwrapped LAS 2.0.
@@ -31,7 +43,7 @@ Use **Documentation** on the sign-in page or in the workspace to read the PDFs o
 - Connect [planning](docs/enterprise.md) and [acquisition economics](docs/economics.md) to reviewed field records. See the [prototype and roadmap](docs/blueprint.md) for the scope of each integration.
 - The original core uses [Apache-2.0](LICENSE). Read [NOTICE](NOTICE) before distributing any component.
 
-### Upgrading an existing site
+### Upgrading from 1.4.0 to 1.5.0
 
 For 1.4.0, back up files and the database, stop writers, then use the [installer procedure](docs/administration.md#upgrade-oil-pixels-140-to-150). Upload the unopened `Oil-Pixels-1.5.0-upgrade.zip` in **Administration → Package upgrade**. Continue to **Upgrade database** and check for schema 1.5.0. The signed ZIP includes all six new manuals. Containers use a [replacement image](docs/deployment.md). Older installations must reach 1.4.0 first.
 
@@ -132,6 +144,13 @@ Read [Engineering calculations and validation](docs/engineering.md) before using
 Node.js 20+ is only needed for the JavaScript tests. Spreadsheet features use the bundled [SheetJS Community Edition 0.20.3](https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz) with the [Apache 2.0 license](public/assets/vendor/LICENSE-SheetJS.txt). The application loads it from your own web server.
 
 ```sh
+php tests/pta-addon.php
+node portal/build-store.mjs --check
+node tests/pta-models.js
+node tests/pta-fit.js
+# Playwright Chromium, PHP and PDO SQLite required for the next test.
+node tests/pta-addon.cjs
+node tests/portal.cjs
 php tests/gas.php
 php tests/opm.php
 node tests/alerts.js

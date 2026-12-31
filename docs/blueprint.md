@@ -1,6 +1,6 @@
-# Oil Pixels 1.5.0 implementation guide
+# Oil Pixels 1.6.0 implementation guide
 
-The application and database release are both 1.5.0. The number 2.0.0 identifies selected interfaces proposed for the next platform generation. It does not identify a server release. The [core license](../LICENSE) is Apache-2.0. [NOTICE](../NOTICE) distinguishes the original core from separately held features, datasets, manuals and dependencies. The repository remains private.
+The 1.6.0 application retains database schema 1.5.0. See the [requirements audit](requirements-audit.md) for checks and remaining work. The number 2.0.0 identifies selected interfaces proposed for the next platform generation. It does not identify a server release. The [core license](../LICENSE) is Apache-2.0. [NOTICE](../NOTICE) distinguishes the original core from separately held features, datasets, manuals and dependencies. The repository remains private.
 
 ## Try a field review
 
@@ -8,7 +8,7 @@ The application and database release are both 1.5.0. The number 2.0.0 identifies
 2. In **Field lab**, change one inflow or outflow assumption and check the updated intersection. Compare the national and Texas monthly series separately. The [Texas Railroad Commission](https://www.rrc.texas.gov/oil-and-gas/research-and-statistics/production-data/texas-monthly-oil-gas-production/) series excludes condensate. Monthly volumes reconstructed from daily average rates depend on the number of calendar days. These are dated local series.
 3. In **App Store**, inspect a calculation's declared inputs, outputs and engine. Save the selection and review the [module installation boundaries](modules.md) before adding any package.
 4. On a disposable writable field, [import reports](import.md), inspect gaps and [ask a production question](queries.md). Review the filters before running the plot. Open **Alert center** and use **Open twin** to inspect the selected well.
-5. Evaluate a [fracture interpretation](pta.md), a nodal case and a [waterflood](opm.md). Check the relationship between the completion and surface route. Save runs and use a reviewed production series in [acquisition economics](economics.md). Reconcile costs and responsibilities in the [operations dashboard](enterprise.md).
+5. Evaluate a [fracture interpretation](pta.md) or a [multi-rate test](automated-pta.md), a nodal case and a [waterflood](opm.md). Check the relationship between the completion and surface route. Save runs and use a reviewed production series in [acquisition economics](economics.md). Reconcile costs and responsibilities in the [operations dashboard](enterprise.md).
 
 ## Engineering data and portability
 

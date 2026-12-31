@@ -18,8 +18,8 @@ Run these commands from the field engineering checkout to review the release and
 ```sh
 git fetch origin --tags
 git log --oneline --decorate --graph --all
-git diff --stat v1.3.0 v1.4.0
-git archive --format=zip --prefix=Oil-Pixels/ --output=../Oil-Pixels-1.4.0.zip v1.4.0
+git diff --stat v1.5.0 v1.6.0
+git archive --format=zip --prefix=Oil-Pixels/ --output=../Oil-Pixels-1.6.0.zip v1.6.0
 ```
 
 Git stores the application source and the public DOI catalog. Keep deployment secrets, production exports and backups outside Git. Back up MySQL separately using the [deployment guide](deployment.md). For SQLite, stop all writers and back up the entire private `config/` directory. Checking out an older tag leaves the database schema unchanged.
@@ -56,8 +56,8 @@ Update the changelog and version references in the reviewed changes. After testi
 ```sh
 git switch main
 git pull --ff-only
-git tag -a v1.4.1 -m "Oil Pixels 1.4.1"
-git push origin v1.4.1
+git tag -a v1.6.1 -m "Oil Pixels 1.6.1"
+git push origin v1.6.1
 ```
 
 Use a new tag for each release. The tags track the code. Deployment is a separate step.

@@ -1,6 +1,12 @@
-# Installing and building calculators in Oil Pixels 1.5.0
+# Modules and calculators in Oil Pixels 1.6.0
 
 Select **Modules** in the current section. The dialog opens over your workspace and starts with calculators assigned to this section. **Show all sections** reveals the rest of the catalog. Section tags help people find a calculator. They do not restrict access to its results.
+
+## Install Automated PTA
+
+After [upgrading from 1.5.0](administration.md#upgrade-oil-pixels-150-to-160) or installing 1.6.0, the original installer can open **Administration → Automated PTA → Review bundled package**. Verify the checksum and model list, then choose **Install module → Open module**. Alternatively, select **Choose package** and review the unchanged [model package](../public/samples/automated-pta.opmodule.json). Its `oilpixels.pta/1` format requires the dedicated Administration panel. The formula editor below accepts calculator packages only.
+
+The optional package adds **Engineering → Automated PTA** for workspace members. The core **Pressure transients** tool remains available independently. See [installation, permissions and removal](installation-pta.md) and [model assumptions](pta-models.md).
 
 ## Try a calculation
 
@@ -61,7 +67,7 @@ The installer sees **Downloads → Purchased modules → Visit publisher**. The 
 
 ## Code and verification
 
-`src/Modules.php` validates the manifest, evaluates arithmetic, checks permissions and handles the `modules` API. The `sf_modules` table holds up to 100 installed packages with their latest version, source, editor and timestamp. Include it in database backups. The browser dialog in `public/assets/modules.js` shares the unit conversions in `public/assets/engineering.js`. It receives input definitions for installed modules. Only the installer can retrieve the complete installed package through the API.
+`src/Modules.php` validates the manifest, evaluates arithmetic, checks permissions and handles the `modules` API. The `sf_modules` table holds up to 100 installed formula packages with their latest version, source, editor and timestamp. The reserved `@automated-pta` entry is separate from that limit. [PtaAddon.php](../src/PtaAddon.php) verifies the approved model package and handles its activation and removal. Include it in database backups. The browser dialog in `public/assets/modules.js` shares the unit conversions in `public/assets/engineering.js`. It receives input definitions for installed modules. Only the installer can retrieve the complete installed package through the API.
 
 Run `node tests/modules.js` for the dialog and unit checks. Run `php tests/modules.php` with the application's PHP dependencies for formula and package tests. With `pdo_sqlite` the latter also exercises install, export, update, execution, removal and audit records in memory.
 

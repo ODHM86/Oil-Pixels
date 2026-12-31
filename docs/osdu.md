@@ -83,3 +83,11 @@ For example, two wells report 100 and 80 STB on the same day. One reports 50 Msc
 3. Have the receiving team validate a small sample in an approved test partition through its normal ingestion workflow. Confirm the resulting references and searchable values. Apply the tenant's batch limits, governance and transport controls before handling the full file.
 
 Run `php tests/osdu.php` with PDO SQLite to check both mapping versions, failure cleanup, stable IDs and gas nulls in synthetic records. Run `php tests/gas.php` to check the portable database upgrade, rollback, import, correction and undo. Both tests run in memory. Neither contacts or certifies a live tenant.
+
+## Automated PTA cases
+
+The Oil Pixels 1.6.0 extension stores local field projects of kind `auto_pta` using `oilpixels.test/1`. The field ID and optional well ID refer to this installation. A well value of zero means unassigned. Revisions use the stored project ID and expected version. Sample pairs contain elapsed hours and absolute pressure in psia. Rate steps use hours and total STB/d with positive withdrawal. A single-rate test uses a magnitude and test direction instead. Missing pressure values must be resolved before analysis. A reported zero rate is a real shut-in.
+
+The comparison JSON includes the selected case, rate and pressure inputs, solver settings, package digest, ranking, numerical series, UTC export time and run ID. Export time is distinct from the gauge time origin. A tenant handoff still needs that origin and datum, stable tenant wellbore and test references, a versioned kind, unit references, source and revision identifiers, access groups and legal tags. The daily production exporter never turns these transient samples into daily production. No tenant mapping or ingestion has been verified for PTA.
+
+Run `node tests/pta-fit.js` for rate and timing conventions and `node tests/pta-addon.cjs` for cross-field rejection, access checks, revision conflicts and case recovery.
