@@ -47,13 +47,13 @@ protect(function() {
 ?>
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="assets/mark.svg?v=1.6.0"><title>Package upgrade · Oil Pixels</title>
-<link rel="stylesheet" href="assets/main.css?v=1.6.0"><script defer src="assets/upgrade.js?v=1.6.0"></script><script defer src="assets/es.js?v=1.6.0"></script>
-<script defer src="assets/more-es.js?v=1.6.0"></script>
-<script defer src="assets/language.js?v=1.6.0"></script>
+<link rel="icon" href="assets/mark.svg?v=1.7.0"><title>Package upgrade · Oil Pixels</title>
+<link rel="stylesheet" href="assets/main.css?v=1.7.0"><script defer src="assets/upgrade.js?v=1.7.0"></script><script defer src="assets/es.js?v=1.7.0"></script>
+<script defer src="assets/more-es.js?v=1.7.0"></script>
+<script defer src="assets/language.js?v=1.7.0"></script>
 </head>
 <body class="auth"><main class="authbox wizard">
-<div class="brand"><img src="assets/oil-pixels-light.svg?v=1.6.0" width="206" height="34" alt="Oil Pixels"></div>
+<div class="brand"><img src="assets/oil-pixels-light.svg?v=1.7.0" width="206" height="34" alt="Oil Pixels"></div>
 <div data-language-slot></div><small>Administration &nbsp; / &nbsp; Installed version <?=htmlspecialchars($current)?></small>
 <h1>Package upgrade</h1>
 <form id="upgradeForm" data-csrf="<?=htmlspecialchars($user['csrf'])?>">

@@ -108,7 +108,7 @@ function openPTA(){
       rows=OilPTA.parse(samples,{...data,p0:u.show(data.p0)}).map(([a,b])=>[a,u.base(b)]);
       $('#pta-status').textContent=t('Evaluating type curves…|Evaluando curvas tipo…');
       $('#pta-results').replaceChildren();
-      const task=worker=new Worker('assets/pta.js?v=1.6.0');
+      const task=worker=new Worker('assets/pta.js?v=1.7.0');
       task.onmessage=e=>{if(task!==worker)return;cancel();if(e.data.error)return fail(e.data.error);fit=e.data;results();};
       task.onerror=()=>{cancel();fail();};
       task.postMessage({inputs:data,rows});

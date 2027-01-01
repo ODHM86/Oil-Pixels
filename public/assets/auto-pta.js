@@ -118,7 +118,7 @@ async function openAutoPTA(turn){
       if(method==='refine'&&!keys.length)throw Error('free');
       invalidate();test=F.test(data);
       seed={method,model:id,params:{...params},keys:[...keys],ids};
-      const worker=task=new Worker('assets/pta-worker.js?v=1.6.0');
+      const worker=task=new Worker('assets/pta-worker.js?v=1.7.0');
       status(t('Starting solver…|Iniciando cálculo…'));
       worker.onmessage=({data:packet})=>{
         if(!alive()||worker!==task)return;
@@ -179,7 +179,7 @@ async function openAutoPTA(turn){
         spacing=T.spacing;start=T.from||'';stop=T.to===1e7?'':T.to;
         wellId=a.well;dataText=encode(T.rows,'psia');rateText=encode(T.rates,'STB/d');
         scope='*';caseRef={id:r.id,version:r.version,name:r.name};
-        origin=a.origin==='demo'?'demo':'user';edited=false;
+        origin=typeof a.origin==='string'?a.origin:'user';edited=false;
         view=mode==='history'?'history':'diagnostic';paint();run('fixed');
       });
   }
@@ -264,9 +264,9 @@ async function openAutoPTA(turn){
       ${select('aptMode',t('Test type|Tipo de prueba'),modes.map(([v,n])=>[v,t(n)]),mode)}
       <label>${t('Compare|Comparar')}<select id="apt-scope">${opts([['*',t('All models|Todos los modelos')+' ('+models.length+')'],...groups.map((g,i)=>[i,t(g)])],scope)}</select></label>
       <button class="primary" type="button" data-run="screen">${t('Screen models|Comparar modelos')}</button>
-      ${ui('example','Load example|Cargar ejemplo')+(db.field?ui('open','Open case|Abrir caso'):'')}
+      ${ui('library','Pressure library|Biblioteca de presión')+ui('example','Load example|Cargar ejemplo')+(db.field?ui('open','Open case|Abrir caso'):'')}
       </section>
-      <div class="line wrap apt-state"><small>${origin==='demo'?t('Synthetic example|Ejemplo sintético'):t('User data|Datos del usuario')}${caseRef?' · '+esc(caseRef.name):''}</small>
+      <div class="line wrap apt-state"><small>${origin==='demo'?t('Synthetic example|Ejemplo sintético'):origin==='user'?t('User data|Datos del usuario'):esc(origin)}${caseRef?' · '+esc(caseRef.name):''}</small>
         <span id="apt-status" role="status"></span>${ui('cancel','Cancel|Cancelar')}</div>
       <div class="apt-layout">
       <form id="apt-form" class="card study-box">
@@ -306,6 +306,18 @@ async function openAutoPTA(turn){
     if(tab){view=tab;output();return;}
     if(row){collect();choose(+row.dataset.rank);return;}
     if(apt==='cancel'){cancel();invalidate();return;}
+    if(apt==='library')return pressureLibrary(async (entry,curves)=>{
+      if(!alive()||!askReplace())return;
+      invalidate();mode=entry.mode;p=F.initial();
+      for(const k of Object.keys(p))p[k]=entry.parameters?.[k]??'';
+      // Unused values still need a valid base for saved-case replay.
+      if(!F.shut(mode))p.tp=F.common.tp[2];
+      if(mode==='history')p.q=F.common.q[2];
+      id='radial';params={};keys=['k'];dataText=encode(curves.pressure.rows,'psia');
+      rateText=curves.rates?encode(curves.rates.rows,'STB/d'):'';
+      spacing=.15;start=stop='';wellId=0;caseRef=null;origin=entry.id;edited=true;
+      view='history';notice='Review reference pressure, well and fluid properties before evaluating.|Revise presión de referencia, pozo y propiedades antes de evaluar.';paint();
+    });
     if(apt==='example'){if(askReplace())example();return;}
     if(apt==='open'){if(askReplace())await open();return;}
     if(apt==='save'&&match&&canWrite())return save();

@@ -1,8 +1,8 @@
 ## Choosing a calculation and a unit basis
 
-A well currently flows under its own pressure. Could it support 1,550 stock-tank barrels of liquid per day? Follow the worked example from fluid properties through inflow, tubing loss and artificial lift. The reservoir, pipeline and monitoring examples address separate questions. All field cases here are synthetic.
+A well currently flows under its own pressure. Could it support 1,550 stock-tank barrels of liquid per day? Follow the worked example from fluid properties through inflow, tubing loss and artificial lift. The reservoir, pipeline and monitoring examples address separate questions. The pressure library also includes field observations.
 
-### Using Oil Pixels 1.6.0
+### Using Oil Pixels 1.7.0
 
 Choose **Field** or **Metric** before reviewing a case. Use **Modules** to run a custom calculation and **Engineering assistant** to prepare inputs. Try the synthetic examples in guest mode. To save changes, sign in to a training installation.
 
@@ -604,7 +604,7 @@ The model assumes a slightly compressible single phase, a constant rate before s
 
 ### Activate the module
 
-Back up a 1.5.0 site. As the original installer, apply the signed 1.6.0 upgrade in **Administration**. No schema change is needed. In **Automated PTA**, select **Review bundled package** or **Choose package** for automated-pta.opmodule.json. Verify the version, model list and SHA-256 digest. Choose **Install module**.
+Back up a 1.6.0 site. As the original installer, apply the signed 1.7.0 upgrade in **Administration**. The schema stays at 1.5.0. If Automated PTA 1.0.0 is already active, keep it. Otherwise, follow these steps. In **Automated PTA**, select **Review bundled package** or **Choose package** for automated-pta.opmodule.json. Verify the version, model list and SHA-256 digest. Choose **Install module**.
 
 Members can open **Engineering → Automated PTA**. Guests retain the core tool. **Remove module** and **Confirm removal** disable the extension and preserve saved cases.
 
@@ -686,6 +686,32 @@ A lower AICc favors the model for the same data when n exceeds m + 1. Compare ne
 Use **History** to check rate changes, **Semilog** to inspect the pressure trend and **Residuals** to find systematic departures. **Diagnostic** shows pressure change and its weighted derivative with respect to ln t. A wider spacing reduces noise but can conceal short transitions. Check geology and completion records before accepting a match.
 
 Export CSV and run JSON. Users with field write access can **Save case** for later review in **Open case**. See [Bourdet, Ayoub and Pirard](https://doi.org/10.2118/12777-PA) for pressure derivatives and [Hurvich and Tsai](https://doi.org/10.1093/biomet/76.2.297) for small-sample model selection.
+
+<!-- page -->
+
+## Pressure library and rate checks
+
+### Inspect a record before using it
+
+Open **Engineering → Automated PTA → Pressure library**. Select a curve and review the source, units, time origin and quality flags. Download the CSV to compare the exported values with the source record. Keep the original file and the assumptions used to interpret it.
+
+A bottomhole gauge, an acoustic fluid level and a surface pressure sensor measure different quantities. Check which instrument produced each curve. Gauge pressure requires a known atmospheric reference. A change in hydraulic head alone cannot establish absolute bottomhole pressure.
+
+### Permian Basin buildup, series 11
+
+Open the record for **Permian 012**. At shut-in the reported bottomhole pressure was 994.48 psia. After 98.6356 h it was 1,480.34 psia. The investigators calculated the pressures from acoustic fluid levels. The net recovery over the interval was
+
+ΔP = 1,480.34 − 994.48 = 485.86 psi
+
+The original study reports oil at 30 bbl/d and water at 300 bbl/d. At the same surface volume basis these sum to **330 bbl/d of liquid**. Selecting oil alone understates that sum by a factor of eleven. Gas was also present. Neither figure alone defines a valid single-phase test rate for this well.
+
+The workbook and the study disagree on oil viscosity and formation volume factor. Check the fluid measurements and nearby well activity before interpreting the curve. The late pressure trend includes interference from offset production.
+
+### Transfer an eligible record
+
+For an eligible record choose **Use in test**. Verify the test type, rate basis, reference pressure, prior flow duration, well dimensions and fluid properties. Supply missing inputs from independent records. Only then choose **Evaluate**. Reference records remain available for quality checks and CSV review.
+
+**Sources.** [Mejia-Riquer and colleagues, Mendeley Data, series 11](https://doi.org/10.17632/prpx7bh97z.1), CC BY 4.0. The library converts the workbook to CSV. [Stephen Cassel, Southwestern Petroleum Short Course, 1998, tables 7–8](https://www.swpshortcourse.org/sites/default/files/papers/1998027.pdf) describes the measurements and rates.
 
 <!-- page -->
 
@@ -803,3 +829,7 @@ These sources describe the underlying methods. The equations and worked examples
 - [13] Huang, G.-B., Zhu, Q.-Y. and Siew, C.-K. (2006). [Extreme learning machine theory and applications](https://doi.org/10.1016/j.neucom.2005.12.126).
 - Public examples use [EIA monthly oil data](https://www.eia.gov/dnav/pet/hist_xls/MCRFPUS2m.xls) and [SEG tutorial logs](https://github.com/seg/tutorials-2016/tree/master/1610_Facies_classification). Source notes accompany the sample CSV files.
 - Reproduce the checks with tests/engineering.php, tests/units.js, tests/network.js, tests/geomodel.js, tests/twin.js, tests/ml.js, tests/modules.js and tests/modules.php in the corresponding release. Software checks establish reproducibility. Field calibration requires measured data.
+
+## Custom dashboards
+
+Under Planning, add or drag a tile onto a new dashboard. Map X and Y to daily field values or paste your own table with named columns and units. Reorder by dragging the handle or using arrows. Save dashboards retains the layout and any pasted table for this browser, account and field.

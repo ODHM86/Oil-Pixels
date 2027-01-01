@@ -2,6 +2,10 @@
 
 The first two tags reproduce the previously delivered ZIP files. They record the source at each release, including the bundled bibliography. They contain no site configuration or database records.
 
+## v1.7.0
+
+- Added personal drag-and-drop dashboards and a pressure library of 188 traces. The release includes full-resolution CSVs, source attribution and a signed application upgrade from 1.6.0.
+
 ## v1.6.0
 
 - Added [Automated PTA 1.0.0](docs/automated-pta.md) as an opt-in workspace module. Only the original installer can review the approved package, activate it or remove it. Prior cases stay intact during removal.

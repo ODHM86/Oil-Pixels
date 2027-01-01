@@ -39,17 +39,17 @@ foreach ($manuals as [$name, , , $editable]) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Documentation · Oil Pixels <?=$version?></title>
-  <link rel="icon" href="assets/mark.svg?v=1.6.0">
+  <link rel="icon" href="assets/mark.svg?v=1.7.0">
   <link rel="stylesheet" href="assets/main.css?v=<?=$version?>">
-<script defer src="assets/es.js?v=1.6.0"></script>
-<script defer src="assets/more-es.js?v=1.6.0"></script>
-<script defer src="assets/language.js?v=1.6.0"></script>
+<script defer src="assets/es.js?v=1.7.0"></script>
+<script defer src="assets/more-es.js?v=1.7.0"></script>
+<script defer src="assets/language.js?v=1.7.0"></script>
 </head>
 <body class="docs">
   <div class="docs-hero">
     <div class="docs-width">
       <div class="line between wrap">
-        <div class="brand"><img src="assets/oil-pixels-dark.svg?v=1.6.0" width="206" height="34" alt="Oil Pixels"></div>
+        <div class="brand"><img src="assets/oil-pixels-dark.svg?v=1.7.0" width="206" height="34" alt="Oil Pixels"></div>
         <div data-language-slot></div><a href="./">Open workspace <span aria-hidden="true">→</span></a>
       </div>
       <div class="docs-release">Version <?=$version?></div>

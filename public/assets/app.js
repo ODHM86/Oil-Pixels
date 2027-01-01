@@ -29,6 +29,7 @@ const cut = (r) => (+r.oil + +r.water > 0 ? (100 * r.water) / (+r.oil + +r.water
 const obj = (f) => Object.fromEntries(new FormData(f));
 const paths = {
   economics: 'M3 20V4m0 16h18M6 16l4-5 4 2 6-8m-5 1 5-1 0 5',
+  dashboards: 'M3 4h7v9H3zM14 4h7v4h-7zM3 17h7v3H3zM14 12h7v8h-7z',
   enterprise: 'M3 4h7v9H3zM14 4h7v4h-7zM3 17h7v3H3zM14 12h7v8h-7z',
   lab: 'M4 4h16v16H4zM6 11h12M8 8h3M8 15h7',
   store: 'M3 4h18l1 5H2zM4 9v11h16V9M9 20v-6h6v6',
@@ -88,7 +89,7 @@ function icon(k) {
   return `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k] || ''}"/></svg>`;
 }
 // Light artwork sits on the white installer and login cards, dark on the sidebar.
-const wordmark = surface => `<div class="brand"><img src="assets/oil-pixels-${surface}.svg?v=1.6.0" width="206" height="34" alt="Oil Pixels"></div>`;
+const wordmark = surface => `<div class="brand"><img src="assets/oil-pixels-${surface}.svg?v=1.7.0" width="206" height="34" alt="Oil Pixels"></div>`;
 const brand = wordmark('light');
 // Keep the working tab open so reading a manual never discards an import or an unsaved case.
 const documentationLink = `<a class="button docs-link" href="documentation.php" target="_blank" rel="noopener" aria-label="Documentation (opens in a new tab)">${icon('documentation')}Documentation${icon('external')}</a>`;
@@ -250,6 +251,7 @@ const titles = {
   intelligence: 'Field intelligence',
   twin: 'Digital twin',
   enterprise: 'Operations dashboard',
+  dashboards: 'Custom dashboards',
   economics: 'Acquisition economics',
   lab: 'Field lab',
   store: 'App Store',
@@ -268,7 +270,7 @@ const navGroups = () => [
   ['Operations', ['overview', 'lab', 'assets', 'wells', 'production', 'logs', 'queries', 'alerts']],
   ['Modeling', ['assistant', 'twin', 'network', 'geomodel', 'opm', 'intelligence']],
   ['Engineering', ['pta', ...(user.automatedPTA ? ['autoPTA'] : []), 'course', 'pvt', 'nodal', 'vlp', 'horizontal', 'lift', 'decline', 'volumetrics', 'cases']],
-  ['Planning', ['economics', 'enterprise']],
+  ['Planning', ['economics', 'enterprise','dashboards']],
   ['Workspace', ['store', 'exchange', 'papers', ...(user.installer ? ['administration'] : [])]],
 ];
 function navigate(k) {
@@ -381,6 +383,7 @@ async function render() {
   else if (page === 'cases') cases();
   else if (page === 'papers') await library(turn);
   else if (page === 'economics') await openEconomics();
+  else if (page === 'dashboards') openDashboardBuilder();
   else if (page === 'enterprise') await openEnterprise(turn);
   else if (page === 'lab') await openLab(turn);
   else if (page === 'store') await openStore(turn);
@@ -432,6 +435,7 @@ function chart(
   series,
   {
     dates = [],
+    categories = false,
     ends = [],
     type = 'line',
     zero = true,
@@ -498,7 +502,7 @@ function chart(
   for (let i = 0; i <= n; i++) {
     let v = minX + ((maxX - minX) * i) / (n || 1);
     if (dates.length) v = Math.round(v);
-    svg += `<text x="${x(v)}" y="${top + h + 22}" text-anchor="${i === n && !rightLabel ? 'end' : 'middle'}">${dates.length ? date(dates[v], dates[0].slice(0,4) !== dates.at(-1).slice(0,4)) : tick(v)}</text>`;
+    svg += `<text x="${x(v)}" y="${top + h + 22}" text-anchor="${i === n && !rightLabel ? 'end' : 'middle'}">${dates.length && categories ? esc(dates[v]) : dates.length ? date(dates[v], dates[0].slice(0,4) !== dates.at(-1).slice(0,4)) : tick(v)}</text>`;
   }
   if (xLabel) svg += `<text x="${left + w / 2}" y="${height - 1}" text-anchor="middle">${esc(xLabel)}</text>`;
   series.forEach((s, i) => {
@@ -546,7 +550,7 @@ function chart(
       : xs.reduce((a, b) => (Math.abs(b - target) < Math.abs(a - target) ? b : a));
     cross.setAttribute('d', `M${x(near)} ${top}v${h}`);
     tip.innerHTML =
-      `<strong>${dates.length ? date(dates[near], true) + (ends[near] && ends[near] !== dates[near] ? ' – ' + date(ends[near], true) : '') : esc(xLabel) + ' · ' + sig(near)}</strong>` +
+      `<strong>${dates.length && categories ? esc(dates[near]) : dates.length ? date(dates[near], true) + (ends[near] && ends[near] !== dates[near] ? ' – ' + date(ends[near], true) : '') : esc(xLabel) + ' · ' + sig(near)}</strong>` +
       series
         .map((s) => {
           const p = dates.length ? s.points[near] : s.points.find((p) => p && Math.abs(p[0] - near) < 1e-7);

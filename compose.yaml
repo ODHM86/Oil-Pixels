@@ -28,7 +28,7 @@ services:
 
   web:
     build: .
-    image: localhost/oilpixels:1.6.0
+    image: localhost/oilpixels:1.7.0
     restart: unless-stopped
     depends_on:
       db:
