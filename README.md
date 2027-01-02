@@ -3,7 +3,7 @@
   <img alt="Oil Pixels" width="340" src="public/assets/oil-pixels-light.svg">
 </picture>
 
-# Oil Pixels 1.7.0
+# Oil Pixels 1.8.0
 
 [Logo files and colors](docs/branding.md) · [Download the logo kit](https://github.com/ODHM86/Oil-Pixels/releases/download/v1.4.0/Oil-Pixels-Logo.zip)
 
@@ -15,13 +15,17 @@ A PHP workspace with MySQL, MariaDB and portable SQLite storage for field produc
 
 Use **Documentation** on the sign-in page or in the workspace to read the PDFs online. On a deployed site, open `documentation.php` beside `index.php`. The public manuals contain synthetic and public examples only.
 
-| Guide for 1.7.0 | Read | Edit |
+| Guide for 1.8.0 | Read | Edit |
 | --- | --- | --- |
-| Product overview and pilot proposal | [PDF](public/documentation/1.7.0/Product-Overview.pdf) | [PowerPoint](public/documentation/1.7.0/Product-Overview.pptx) |
-| Workflow tutorials | [PDF](public/documentation/1.7.0/Workflow-Tutorials.pdf) | [PowerPoint](public/documentation/1.7.0/Workflow-Tutorials.pptx) |
-| Engineering equations, units, cases and references | [PDF](public/documentation/1.7.0/Engineering-Reference.pdf) | [Word](public/documentation/1.7.0/Engineering-Reference.docx) |
+| Product overview and pilot proposal | [PDF](public/documentation/1.8.0/Product-Overview.pdf) | [PowerPoint](public/documentation/1.8.0/Product-Overview.pptx) |
+| Workflow tutorials | [PDF](public/documentation/1.8.0/Workflow-Tutorials.pdf) | [PowerPoint](public/documentation/1.8.0/Workflow-Tutorials.pptx) |
+| Engineering equations, units, cases and references | [PDF](public/documentation/1.8.0/Engineering-Reference.pdf) | [Word](public/documentation/1.8.0/Engineering-Reference.docx) |
 
 [All editions](docs/releases.md) / [Code guide](docs/code-guide.md) / [Contribution and release requirements](CONTRIBUTING.md)
+
+## New in 1.8.0
+
+[Practice fields](docs/practice-fields.md) adds three real-field datasets. Custom dashboards have an explicit drop target for new charts. The signed upgrade starts at 1.7.0 and retains schema 1.5.0.
 
 ## New in 1.7.0
 

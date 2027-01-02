@@ -118,7 +118,7 @@ async function openAutoPTA(turn){
       if(method==='refine'&&!keys.length)throw Error('free');
       invalidate();test=F.test(data);
       seed={method,model:id,params:{...params},keys:[...keys],ids};
-      const worker=task=new Worker('assets/pta-worker.js?v=1.7.0');
+      const worker=task=new Worker('assets/pta-worker.js?v=1.8.0');
       status(t('Starting solver…|Iniciando cálculo…'));
       worker.onmessage=({data:packet})=>{
         if(!alive()||worker!==task)return;

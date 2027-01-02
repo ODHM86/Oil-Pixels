@@ -1,5 +1,9 @@
 # Verification record
 
+## Oil Pixels 1.8.0
+
+The browser test selected Volve and verified its three published drill-stem test entries. It dropped a chart on an empty dashboard using native drag, mapped a custom table, reordered populated tiles and reopened the saved dashboard. The regulator snapshot was checked for wellbore ID consistency. The Norne benchmark accompanies the release for external use.
+
 ## Oil Pixels 1.6.0
 
 The local checks used PHP 8.4.23, PDO SQLite, Node.js 24 and Playwright Chromium. The full ZIP passed a fresh SQLite installation, including all 64,074 catalog entries and direct HTTP retrieval of the six matching manuals. The 163 HTTP checks passed, followed by the bulk data and platform suites for gas handling, logs, permissions and project isolation. The original installer applied the signed 114-file package over an isolated 1.5.0 installation via the HTTP upgrade endpoints. All 1,080 production records, session, installer access, existing calculator and dashboard totals survived. The six manuals matched their source files. The new extension was initially inactive. Activating it exposed all 38 model IDs. No migration was requested. The verifier rejected invalid versions, altered payloads, extra files and changed signatures.

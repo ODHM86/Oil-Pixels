@@ -51,7 +51,7 @@ async function openStore(turn){
   const catalog=await api('modules',{op:'list'}); if(turn!==requestId)return;
   const entries=await Promise.all(opCatalog.map(async ([id,name,domain,destination,kind,outputs])=>{
     if(kind==='extension'){
-      const raw=await (await fetch('samples/automated-pta.opmodule.json?v=1.7.0')).text();
+      const raw=await (await fetch('samples/automated-pta.opmodule.json?v=1.8.0')).text();
       const spec=JSON.parse(raw);
       return {id,name,domain,destination,kind,manifest:{...spec,license:'Apache-2.0'},spec,raw,source:null};
     }

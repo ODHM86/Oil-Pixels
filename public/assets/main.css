@@ -1418,3 +1418,8 @@ html[lang="es"] #content button { white-space: normal; }
 @media (max-height: 540px) {
   aside > .op-language { margin-block: 3px; }
 }
+
+.dashboard-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;padding:14px 0}
+.dashboard-drop {grid-column:1/-1;order:100;display:grid;place-items:center;min-height:82px;border:2px dashed #91adb1;border-radius:12px;color:#335b61;background:#f5faf9}
+.dashboard-grid.dragging .dashboard-drop {background:#d9f3ec;border-color:#008670}
+[data-add],[data-grip] {cursor:grab}

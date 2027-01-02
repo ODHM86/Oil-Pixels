@@ -89,7 +89,7 @@ function icon(k) {
   return `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k] || ''}"/></svg>`;
 }
 // Light artwork sits on the white installer and login cards, dark on the sidebar.
-const wordmark = surface => `<div class="brand"><img src="assets/oil-pixels-${surface}.svg?v=1.7.0" width="206" height="34" alt="Oil Pixels"></div>`;
+const wordmark = surface => `<div class="brand"><img src="assets/oil-pixels-${surface}.svg?v=1.8.0" width="206" height="34" alt="Oil Pixels"></div>`;
 const brand = wordmark('light');
 // Keep the working tab open so reading a manual never discards an import or an unsaved case.
 const documentationLink = `<a class="button docs-link" href="documentation.php" target="_blank" rel="noopener" aria-label="Documentation (opens in a new tab)">${icon('documentation')}Documentation${icon('external')}</a>`;
@@ -252,6 +252,7 @@ const titles = {
   twin: 'Digital twin',
   enterprise: 'Operations dashboard',
   dashboards: 'Custom dashboards',
+  fieldLibrary: 'Practice fields',
   economics: 'Acquisition economics',
   lab: 'Field lab',
   store: 'App Store',
@@ -271,7 +272,7 @@ const navGroups = () => [
   ['Modeling', ['assistant', 'twin', 'network', 'geomodel', 'opm', 'intelligence']],
   ['Engineering', ['pta', ...(user.automatedPTA ? ['autoPTA'] : []), 'course', 'pvt', 'nodal', 'vlp', 'horizontal', 'lift', 'decline', 'volumetrics', 'cases']],
   ['Planning', ['economics', 'enterprise','dashboards']],
-  ['Workspace', ['store', 'exchange', 'papers', ...(user.installer ? ['administration'] : [])]],
+  ['Workspace', ['store', 'fieldLibrary', 'exchange', 'papers', ...(user.installer ? ['administration'] : [])]],
 ];
 function navigate(k) {
   if (!discardImport()) return;
@@ -383,6 +384,7 @@ async function render() {
   else if (page === 'cases') cases();
   else if (page === 'papers') await library(turn);
   else if (page === 'economics') await openEconomics();
+  else if (page === 'fieldLibrary') await openFieldLibrary(turn);
   else if (page === 'dashboards') openDashboardBuilder();
   else if (page === 'enterprise') await openEnterprise(turn);
   else if (page === 'lab') await openLab(turn);

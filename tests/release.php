@@ -16,8 +16,8 @@ if (!releasePath($base.'Engineering-Reference.docx',OILPIXELS_VERSION) ||
     releasePath($base.'../Engineering-Reference.pdf',OILPIXELS_VERSION) ||
     releasePath($base.'Workflow-Tutorials.php',OILPIXELS_VERSION))
     throw new RuntimeException('Unexpected documentation package path.');
-$supported=['1.1.0','1.2.0','1.2.1','1.3.0','1.4.0','1.5.0','1.6.0'];
-$expected=isset($argv[2])?explode(',',$argv[2]):['1.6.0'];
+$supported=['1.1.0','1.2.0','1.2.1','1.3.0','1.4.0','1.5.0','1.6.0','1.7.0'];
+$expected=isset($argv[2])?explode(',',$argv[2]):['1.7.0'];
 if (array_diff($expected,$supported)) throw new InvalidArgumentException('Unsupported source version.');
 foreach ($expected as $source) $ok=validateRelease($argv[1],$source);
 foreach (array_diff($supported,$expected) as $source) rejectPackage($argv[1],$source);
